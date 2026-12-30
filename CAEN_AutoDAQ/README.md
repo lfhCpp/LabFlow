@@ -1,5 +1,7 @@
 # LabFlow 0.16.0 · Linux 自动化实验工作台
 
+[English guide](../README.md) · [中文快速启动](../README.zh-CN.md) · 在「视图 → Language / 语言」中切换语言，重启生效。
+
 [Agent 接入与交接](docs/PLANNING.md) · 由 Codex 或其他 Agent 规划。LabFlow 负责呈现、确认与记录。任务面板的「… → 实验交接摘要」显示当前条件和待办。
 
 可选[预先约定研究验收与换机复算](docs/RESEARCH_RUN.md) · [设备异常核对](docs/DEVICES.md)

@@ -12,6 +12,8 @@ from labflow import lxi_browser
 from labflow.devices import discover
 from PySide6 import QtCore as C
 
+from .i18n import ui_text
+
 
 def browser_command():
     script = str(Path(lxi_browser.__file__).resolve())
@@ -77,7 +79,7 @@ class Discovery(C.QObject):
         self.rows = []
         self.lan = []
         self.local = []
-        self.platform = "启动中"
+        self.platform = ui_text("启动中")
         self.last = 0
         self.browser = C.QProcess(self)
         self.browser.readyReadStandardOutput.connect(self.read)
@@ -90,7 +92,7 @@ class Discovery(C.QObject):
             self.devices = self.pool.submit(local_devices)
             self.timer.start()
         else:
-            self.platform = "已暂停"
+            self.platform = ui_text("已暂停")
 
     def tick(self):
         if self.command.done() and self.browser.state() == C.QProcess.NotRunning:
@@ -118,16 +120,20 @@ class Discovery(C.QObject):
             self.host.device_manager.discovery_label.setText(self.status())
         if rows != self.rows:
             self.rows = rows
-            self.host.note("实时发现 · " + str(len(rows)) + " 个候选接口")
+            self.host.note(ui_text("实时发现 · ") + str(len(rows)) + ui_text(" 个候选接口"))
             self.changed.emit()
-        self.host.find_devices.setText(f"设备连接  ({len(rows)})" if rows else "设备连接")
+        self.host.find_devices.setText(
+            ui_text("设备连接  ({})").format(len(rows)) if rows else ui_text("设备连接")
+        )
         self.host.find_devices.setToolTip(self.status())
 
     def status(self):
-        if self.platform == "已暂停":
-            return "离线模式"
+        if self.platform == ui_text("已暂停"):
+            return ui_text("离线模式")
         return self.platform + (
-            " · LXI 监听中" if time.monotonic() - self.last < 12 else " · 未收到监听心跳"
+            ui_text(" · LXI 监听中")
+            if time.monotonic() - self.last < 12
+            else ui_text(" · 未收到监听心跳")
         )
 
     def close(self):

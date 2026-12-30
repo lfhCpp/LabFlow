@@ -1,34 +1,54 @@
 # LabFlow
 
-Ubuntu 实验工作台，提供接线画布、设备共享、任务记录和 MCP 接口。实验人员或外部 Agent 规划实验。WaveDAQ 负责采集，Analysis Studio 负责离线分析。
+**English** · [简体中文](README.zh-CN.md)
 
-## Ubuntu 快速启动
+LabFlow is an Ubuntu desktop workbench for detector experiments. Draw the signal path, bind instruments to the diagram, acquire waveforms in WaveDAQ and inspect saved data in Analysis Studio. An AI agent can use the same workspace through the Model Context Protocol (MCP).
 
-已有 LabFlow 环境时，在仓库根目录运行 `./LabFlow`。首次安装需要 Python 3.11 以上及 venv，推荐 Ubuntu 24.04 桌面版。
+![LabFlow canvas showing a detector and pulse generator connected to a preamplifier, splitter, digitizer and oscilloscope](CAEN_AutoDAQ/docs/canvas-en.png)
+
+## Run on Ubuntu
+
+Use Python 3.11 or newer with venv. Ubuntu 24.04 Desktop is recommended. To install missing system dependencies, run `sudo apt install python3-venv libxcb-cursor0 libgl1 fonts-noto-cjk`.
 
 ```bash
 git clone https://github.com/lfhCpp/LabFlow.git
 cd LabFlow
 ./LabFlow --install
-./LabFlow
+./LabFlow --lang en
 ```
 
-若缺少系统组件，可先执行 `sudo apt install python3-venv libxcb-cursor0 libgl1 fonts-noto-cjk`。安装程序只安装 Python 依赖与应用。默认复用 `~/.local/share/caen-autodaq/venv`，可用 AUTODAQ_HOME 自定义环境路径。启动后选择可见的实验根目录。建议放在代码目录之外。
+The installer uses `~/.local/share/caen-autodaq/venv` by default. Set `AUTODAQ_HOME` to use another location. Choose an experiment directory outside the repository when the desktop opens.
 
-| 命令 | 用途 |
+**Language** — Choose **View → Language / 语言** and restart the desktop to save your preference across launches. The initial language is Simplified Chinese. Use `./LabFlow --lang en` or `./LabFlow --lang zh` for a single launch. Put the option before any subcommand, e.g. `./LabFlow --lang en studio`.
+
+## Try the wiring canvas
+
+```bash
+./LabFlow --lang en CAEN_AutoDAQ/configs/wiring.en.example.json
+```
+
+Drag modules from the library, connect their ports and double-click a module to inspect its parameters. A warning highlights incompatible ports without preventing a connection. The diagram records intended wiring. Check it against the physical setup before operating instruments.
+
+| Command | Purpose |
 | --- | --- |
-| `./LabFlow` | 打开实验画布 |
-| `./LabFlow CAEN_AutoDAQ/configs/wiring.example.json` | 打开接线示例 |
-| `./LabFlow connections` | 打开连接管理器 |
-| `./LabFlow wavedaq` | 独立采集窗口 |
-| `./LabFlow studio` | 离线分析 |
-| `./LabFlow mcp --portable` | 为 MCP 客户端启动 stdio 服务 |
-| `./LabFlow agent agent_handoff` | 读取正在运行的桌面工作台的交接信息 |
-| `./LabFlow --help` | 查看命令行选项 |
+| `./LabFlow` | Open the canvas with the saved language |
+| `./LabFlow connections` | Discover instruments and manage connections |
+| `./LabFlow wavedaq` | Open the acquisition window |
+| `./LabFlow studio` | Analyze archived waveforms and spectra |
+| `./LabFlow mcp --portable` | Start the stdio MCP server for an agent |
+| `./LabFlow agent agent_handoff` | Read the running desktop’s experiment context |
+| `./LabFlow --help` | List CLI commands |
 
-## 连接仪器与 Agent
+## Instruments and analysis
 
-打开画布或使用离线分析不需要厂商 SDK。CAEN 实物接入另需安装官方 Linux SDK、准备开发环境并编译扩展。仓库不包含厂商库、用户连接配置和实测数据。默认 MCP 权限为只读。使用硬件前请先核实设备、接线和权限。
+- The canvas and offline analysis do not need the CAEN SDK. Physical CAEN DT5740 acquisition requires the official Linux SDK and the C++ extension. Check firmware compatibility before capture.
+- LabFlow includes definitions for Tektronix MDO3000/4000 oscilloscopes and AFG31000 generators. Store model definitions in `Instruments/` and individual connection profiles in `Devices/` under the experiment root.
+- Import CoMPASS ROOT data or open a closed LabFlow HDF5 archive. Inspect noise, shape pulses, fit spectra and review coincidences. Verify the sampling interval before specifying shaping times in microseconds.
 
-- [实验工作台](CAEN_AutoDAQ/README.md) · [CAEN 接入](CAEN_AutoDAQ/docs/HARDWARE_INTEGRATION_GUIDE.md) · [驱动规范](CAEN_AutoDAQ/docs/drivers-v1/README.md)
-- [Agent 接入与交接](CAEN_AutoDAQ/docs/PLANNING.md) · [上下文](CAEN_AutoDAQ/docs/CONTEXT.md) · [存储](CAEN_AutoDAQ/docs/STORAGE.md)
+## Connect an agent
+
+Keep the desktop open. Set the executable path in the [MCP configuration example](CAEN_AutoDAQ/configs/mcp.example.json). The default permission is read-only. Start with `agent_handoff` to check the active run, bindings, outstanding checks and jobs before requesting any action. A supervised `create_run` records an operator-reviewed plan without starting hardware. Use `run_analysis` for desktop-managed analysis that can survive a client disconnect.
+
+The repository excludes vendor binaries, local device profiles and experimental data. Detailed guides are currently in Chinese.
+
+[Workbench](CAEN_AutoDAQ/README.md) · [Driver specification](CAEN_AutoDAQ/docs/drivers-v1/README.md) · [CAEN hardware](CAEN_AutoDAQ/docs/HARDWARE_INTEGRATION_GUIDE.md) · [Agent handoff](CAEN_AutoDAQ/docs/PLANNING.md) · [Data format](CAEN_AutoDAQ/docs/STORAGE.md)

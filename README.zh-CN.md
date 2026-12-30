@@ -1,0 +1,54 @@
+# LabFlow
+
+[English](README.md) · **简体中文**
+
+LabFlow 是面向探测器实验的 Ubuntu 桌面工作台。你可以画出信号路径、绑定实物仪器，用 WaveDAQ 采集波形，再到 Analysis Studio 分析归档数据。Codex 等智能体也能通过 MCP 读取同一份实验上下文。
+
+![前放测试接线示例，包含探测器、信号发生器、前放、分路器、采集卡与示波器](CAEN_AutoDAQ/docs/canvas-zh.png)
+
+## 在 Ubuntu 上运行
+
+需要 Python 3.11 或更高版本及 venv，推荐 Ubuntu 24.04 桌面版。如缺少系统组件，可执行 `sudo apt install python3-venv libxcb-cursor0 libgl1 fonts-noto-cjk`。
+
+```bash
+git clone https://github.com/lfhCpp/LabFlow.git
+cd LabFlow
+./LabFlow --install
+./LabFlow
+```
+
+安装程序默认使用 `~/.local/share/caen-autodaq/venv`。通过环境变量 `AUTODAQ_HOME` 可更换位置。首次打开时，建议在代码仓库之外选择实验根目录。
+
+**界面语言**默认为简体中文。在「视图 → Language / 语言」选择后，重启桌面程序生效。也可以用 `./LabFlow --lang en` 或 `./LabFlow --lang zh` 临时指定本次语言。语言参数放在子命令前面，例如 `./LabFlow --lang en studio`。
+
+## 试用接线画布
+
+```bash
+./LabFlow CAEN_AutoDAQ/configs/wiring.example.json
+```
+
+从模块库拖入仪器，拖动端口接线，双击模块查看参数。接口不匹配时画布给出提示，仍然可以连线和保存。图中接线代表实验设计，操作仪器前需要现场核实。
+
+| 命令 | 用途 |
+| --- | --- |
+| `./LabFlow` | 使用已保存的语言打开画布 |
+| `./LabFlow connections` | 发现仪器、管理连接 |
+| `./LabFlow wavedaq` | 打开独立采集窗口 |
+| `./LabFlow studio` | 分析归档波形与能谱 |
+| `./LabFlow mcp --portable` | 为智能体启动 stdio MCP 服务 |
+| `./LabFlow agent agent_handoff` | 读取当前桌面工作台的实验交接信息 |
+| `./LabFlow --help` | 查看命令行选项 |
+
+## 仪器与分析
+
+- 画布与离线分析无需 CAEN SDK。用 CAEN DT5740 实物采集需要安装官方 Linux SDK 并编译 C++ 扩展，采集前应核实固件兼容性。
+- 内置泰克 MDO3000/4000 示波器和 AFG31000 信号发生器定义。型号文件放入实验根目录的 `Instruments/`，每台实物的连接配置放入 `Devices/`。
+- 可导入 CoMPASS ROOT 数据，或打开已关闭的 LabFlow HDF5 归档，检查噪声、进行数字成形、拟合能谱和分析符合事件。使用微秒指定成形时间前，先核实采样间隔。
+
+## 接入智能体
+
+保持桌面开启，按[MCP 配置示例](CAEN_AutoDAQ/configs/mcp.example.json)填写启动器的绝对路径。默认权限为只读。先调用 `agent_handoff` 核实当前运行、设备绑定、待办和已提交作业。监督模式下，`create_run` 经实验人员确认后只建立记录。需要跨会话接手的离线分析请使用 `run_analysis`，客户端断开后由桌面继续托管。
+
+公开仓库不含厂商二进制文件、本机实物配置和实验数据。
+
+[实验工作台](CAEN_AutoDAQ/README.md) · [驱动规范](CAEN_AutoDAQ/docs/drivers-v1/README.md) · [CAEN 接入](CAEN_AutoDAQ/docs/HARDWARE_INTEGRATION_GUIDE.md) · [Agent 交接](CAEN_AutoDAQ/docs/PLANNING.md) · [数据格式](CAEN_AutoDAQ/docs/STORAGE.md)

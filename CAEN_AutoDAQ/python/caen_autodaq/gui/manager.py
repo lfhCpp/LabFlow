@@ -11,15 +11,16 @@ from ..devices import api
 from ..storage import asjson
 from .common import action, label
 from .found import Found
+from .i18n import model_text, ui_text
 from .workspace_ui import DIALOG_STYLE
 
 PROTOCOLS = {
-    "auto": ("自动 · 网口 / USB / 串口", "输入 IP、IP:端口、VISA 或串口路径"),
-    "caen_usb": ("CAEN USB", "USB 索引，例如 0"),
-    "visa_usb": ("USB · VISA", "USB0::厂商号::产品号::序列号::INSTR"),
-    "visa_tcpip": ("LAN · VXI-11", "IP 或 VXI-11 资源名"),
-    "tcp_socket": ("TCP Socket", "主机:端口"),
-    "serial": ("串口", "/dev/serial/by-id/... 或 /dev/ttyUSB0"),
+    "auto": (ui_text("自动 · 网口 / USB / 串口"), ui_text("输入 IP、IP:端口、VISA 或串口路径")),
+    "caen_usb": ("CAEN USB", ui_text("USB 索引，例如 0")),
+    "visa_usb": ("USB · VISA", ui_text("USB0::厂商号::产品号::序列号::INSTR")),
+    "visa_tcpip": ("LAN · VXI-11", ui_text("IP 或 VXI-11 资源名")),
+    "tcp_socket": ("TCP Socket", ui_text("主机:端口")),
+    "serial": ("串口", ui_text("/dev/serial/by-id/... 或 /dev/ttyUSB0")),
 }
 
 
@@ -27,7 +28,7 @@ class DeviceManager(Found, W.QDialog):
     def __init__(self, host):
         super().__init__(host)
         self.host = host
-        self.setWindowTitle("LabFlow · 设备连接管理")
+        self.setWindowTitle(ui_text("LabFlow · 设备连接管理"))
         self.setStyleSheet(DIALOG_STYLE)
         self.resize(1160, 760)
         outer = W.QVBoxLayout(self)
@@ -35,14 +36,14 @@ class DeviceManager(Found, W.QDialog):
         outer.setSpacing(14)
         bar = W.QHBoxLayout()
         outer.addLayout(bar)
-        bar.addWidget(label("设备连接", True))
+        bar.addWidget(label(ui_text("设备连接"), True))
         self.status = label()
         self.status.setObjectName("muted")
         bar.addWidget(self.status, 1)
-        bar.addWidget(action("启动服务", lambda: self.execute(api.ensure)))
-        bar.addWidget(action("导入定义或设备", self.import_file))
-        bar.addWidget(action("刷新", self.refresh))
-        bar.addWidget(action("本机接口与 IP", self.resources))
+        bar.addWidget(action(ui_text("启动服务"), lambda: self.execute(api.ensure)))
+        bar.addWidget(action(ui_text("导入定义或设备"), self.import_file))
+        bar.addWidget(action(ui_text("刷新"), self.refresh))
+        bar.addWidget(action(ui_text("本机接口与 IP"), self.resources))
         body = W.QHBoxLayout()
         outer.addLayout(body, 1)
         body.setSpacing(18)
@@ -51,7 +52,7 @@ class DeviceManager(Found, W.QDialog):
         body.addLayout(left, 3)
         self.found_ui(left)
         self.table = W.QTreeWidget()
-        self.table.setHeaderLabels(["编号", "连接地址", "状态"])
+        self.table.setHeaderLabels([ui_text("编号"), ui_text("连接地址"), ui_text("状态")])
         self.table.setRootIsDecorated(False)
         self.table.setAlternatingRowColors(True)
         self.table.setColumnWidth(0, 124)
@@ -60,13 +61,13 @@ class DeviceManager(Found, W.QDialog):
         left.addWidget(self.table)
         row = W.QHBoxLayout()
         left.addLayout(row)
-        self.connect_btn = action("连接并核对身份", lambda: self.link(True))
-        self.disconnect_btn = action("断开", lambda: self.link(False))
+        self.connect_btn = action(ui_text("连接并核对身份"), lambda: self.link(True))
+        self.disconnect_btn = action(ui_text("断开"), lambda: self.link(False))
         row.addWidget(self.connect_btn)
         row.addWidget(self.disconnect_btn)
         row.addStretch()
-        row.addWidget(action("新建设备", lambda: self.select(None)))
-        self.auto = W.QCheckBox("启动时自动连接此网口设备")
+        row.addWidget(action(ui_text("新建设备"), lambda: self.select(None)))
+        self.auto = W.QCheckBox(ui_text("启动时自动连接此网口设备"))
         self.auto.clicked.connect(self.toggle_auto)
         left.addWidget(self.auto)
         self.output = W.QPlainTextEdit()
@@ -88,24 +89,24 @@ class DeviceManager(Found, W.QDialog):
         f.setFieldGrowthPolicy(W.QFormLayout.AllNonFixedFieldsGrow)
         f.setContentsMargins(1, 0, 2, 8)
         f.setVerticalSpacing(11)
-        self.editor_title = label("添加设备", True)
+        self.editor_title = label(ui_text("添加设备"), True)
         f.addRow(self.editor_title)
-        self.advanced = W.QCheckBox("高级设置")
+        self.advanced = W.QCheckBox(ui_text("高级设置"))
         for k, title in (
-            ("type", "连接方式"),
-            ("address", "地址"),
-            ("instrument", "仪器定义"),
-            ("id", "设备编号"),
-            ("name", "显示名称"),
-            ("serial", "序列号"),
-            ("model", "实际型号"),
-            ("firmware", "固件标识"),
-            ("timeout_ms", "超时 ms"),
-            ("termination", "结束符"),
-            ("baudrate", "波特率"),
-            ("databits", "数据位"),
-            ("parity", "校验"),
-            ("stopbits", "停止位"),
+            ("type", ui_text("连接方式")),
+            ("address", ui_text("地址")),
+            ("instrument", ui_text("仪器定义")),
+            ("id", ui_text("设备编号")),
+            ("name", ui_text("显示名称")),
+            ("serial", ui_text("序列号")),
+            ("model", ui_text("实际型号")),
+            ("firmware", ui_text("固件标识")),
+            ("timeout_ms", ui_text("超时 ms")),
+            ("termination", ui_text("结束符")),
+            ("baudrate", ui_text("波特率")),
+            ("databits", ui_text("数据位")),
+            ("parity", ui_text("校验")),
+            ("stopbits", ui_text("停止位")),
         ):
             opts = {
                 "instrument": [],
@@ -128,19 +129,21 @@ class DeviceManager(Found, W.QDialog):
                 self.hint = label()
                 self.hint.setObjectName("muted")
                 f.addRow(self.hint)
-                f.addRow(action("只读识别并添加", self.identify, True))
+                f.addRow(action(ui_text("只读识别并添加"), self.identify, True))
                 f.addRow(self.advanced)
         self.controls["type"].currentIndexChanged.connect(self.protocol)
         self.controls["instrument"].currentIndexChanged.connect(self.suggest)
         self.advanced.toggled.connect(self.protocol)
-        self.controls["id"].setPlaceholderText("英文、数字、下划线或短横线")
-        self.controls["serial"].setPlaceholderText("仪器铭牌上的序列号")
-        self.controls["name"].setPlaceholderText("自定义设备名称")
-        self.controls["model"].setPlaceholderText("SCPI 身份回复的第 2 项")
-        self.controls["firmware"].setPlaceholderText("可选，填写后严格匹配")
-        self.manual = action("保存手动配置", self.save)
+        self.controls["id"].setPlaceholderText(ui_text("英文、数字、下划线或短横线"))
+        self.controls["serial"].setPlaceholderText(ui_text("仪器铭牌上的序列号"))
+        self.controls["name"].setPlaceholderText(ui_text("自定义设备名称"))
+        self.controls["model"].setPlaceholderText(ui_text("SCPI 身份回复的第 2 项"))
+        self.controls["firmware"].setPlaceholderText(ui_text("可选，填写后严格匹配"))
+        self.manual = action(ui_text("保存手动配置"), self.save)
         f.addRow(self.manual)
-        helper = label("VXI-11 填写 IP，TCP 填写 IP:端口。串口和 USB 设备请先核对接口及通信协议。")
+        helper = label(
+            ui_text("VXI-11 填写 IP，TCP 填写 IP:端口。串口和 USB 设备请先核对接口及通信协议。")
+        )
         helper.setObjectName("muted")
         f.addRow(helper)
         for button in self.findChildren(W.QPushButton):
@@ -152,15 +155,15 @@ class DeviceManager(Found, W.QDialog):
     def suggest(self):
         m = self.host.space.models.get(self.controls["instrument"].currentData())
         self.hint.setText(
-            "未指定型号时自动匹配，未知型号只添加身份查询。"
+            ui_text("未指定型号时自动匹配，未知型号只添加身份查询。")
             if not m
             else (
-                "仅有接线定义。确认支持 SCPI 后可另建只读型号，保留端口。"
+                ui_text("仅有接线定义。确认支持 SCPI 后可另建只读型号，保留端口。")
                 if not m.actions
                 else {
-                    "dt5740": "请选择 CAEN USB，填写 USB 索引。",
-                    "scpi": "支持 VISA、TCP 和串口，按手册设置。",
-                }.get(m.adapter, "此驱动支持 VXI-11 或 USB VISA。")
+                    "dt5740": ui_text("请选择 CAEN USB，填写 USB 索引。"),
+                    "scpi": ui_text("支持 VISA、TCP 和串口，按手册设置。"),
+                }.get(m.adapter, ui_text("此驱动支持 VXI-11 或 USB VISA。"))
             )
         )
 
@@ -182,11 +185,18 @@ class DeviceManager(Found, W.QDialog):
             root, models, self.profiles, errors = catalog()
             box = self.controls["instrument"]
             box.clear()
-            box.addItem("自动匹配 / 通用 SCPI", "")
+            box.addItem(ui_text("自动匹配 / 通用 SCPI"), "")
             for k, m in models.items():
                 if m.adapter in ("software", "mcp"):
                     continue
-                box.addItem(m.name + " · " + (m.adapter if m.actions else "接线定义") + " · " + k, k)
+                box.addItem(
+                    model_text(m, m.name)
+                    + " · "
+                    + (m.adapter if m.actions else ui_text("接线定义"))
+                    + " · "
+                    + k,
+                    k,
+                )
             self.table.clear()
             self.items = {}
             for k, p in self.profiles.items():
@@ -201,7 +211,9 @@ class DeviceManager(Found, W.QDialog):
                 + "\n"
                 + (
                     "\n".join(errors)
-                    or "网口仪器支持 VXI-11 时只需填写 IP。原始 TCP 请加端口。\n不知道 IP 时，查看本机接口与 IP，或查看仪器的 LAN 设置。"
+                    or ui_text(
+                        "网口仪器支持 VXI-11 时只需填写 IP。原始 TCP 请加端口。\n不知道 IP 时，查看本机接口与 IP，或查看仪器的 LAN 设置。"
+                    )
                 )
             )
         except Exception as exc:
@@ -216,7 +228,9 @@ class DeviceManager(Found, W.QDialog):
         self.buttons_state()
         state = self.host.service_state
         self.status.setText(
-            ("服务在线 · PID " + str(state["pid"])) if state.get("running") else "服务未启动"
+            (ui_text("服务在线 · PID ") + str(state["pid"]))
+            if state.get("running")
+            else ui_text("服务未启动")
         )
         for k, link in state["links"].items():
             if k not in self.items:
@@ -225,16 +239,16 @@ class DeviceManager(Found, W.QDialog):
             link = state["links"].get(k, {})
             item.setText(
                 2,
-                {"ready": "已连接", "unknown": "待核对", "busy": "执行中"}.get(
-                    link.get("state"), "未连接"
+                {"ready": ui_text("已连接"), "unknown": ui_text("待核对"), "busy": ui_text("执行中")}.get(
+                    link.get("state"), ui_text("未连接")
                 ),
             )
             if k in self.profiles and not link:
                 m = self.host.space.models.get(self.profiles[k].instrument)
                 if m and not m.actions:
-                    item.setText(2, "仅登记")
+                    item.setText(2, ui_text("仅登记"))
             if link.get("driver") == "dt5740" and state["caen"].get("active"):
-                item.setText(2, "采集中")
+                item.setText(2, ui_text("采集中"))
 
     def select(self, item, *args):
         if item and hasattr(self, "found"):
@@ -253,7 +267,7 @@ class DeviceManager(Found, W.QDialog):
                 w.setCurrentIndex(max(0, w.findData(str(values.get(k, "")))))
             else:
                 w.setText(str(values.get(k, "")))
-        self.editor_title.setText("设备配置" if p else "添加设备")
+        self.editor_title.setText(ui_text("设备配置") if p else ui_text("添加设备"))
         self.advanced.setChecked(bool(p))
         self.auto.setEnabled(bool(p and p.connection.type in ("visa_tcpip", "tcp_socket")))
         self.auto.setChecked(bool(p and p.id in assisted.trusted()))
@@ -270,7 +284,7 @@ class DeviceManager(Found, W.QDialog):
                 for k, w in self.controls.items()
             }
             if fields["id"] in api.status()["links"]:
-                raise ValueError("请先断开再修改地址")
+                raise ValueError(ui_text("请先断开再修改地址"))
             conn = {
                 k: fields.pop(k)
                 for k in (
@@ -287,14 +301,14 @@ class DeviceManager(Found, W.QDialog):
             for k in ("timeout_ms", "baudrate", "databits", "stopbits"):
                 conn[k] = int(conn[k])
             if not fields["instrument"]:
-                raise ValueError("手动保存需先选择仪器定义，或使用只读识别")
+                raise ValueError(ui_text("手动保存需先选择仪器定义，或使用只读识别"))
             p = DeviceProfile(
                 **fields, connection=assisted.endpoint(conn.pop("address"), conn.pop("type"), conn)
             )
             target = store(p, replace=self.editing == p.id)
             self.refresh()
             self.table.setCurrentItem(self.items[p.id])
-            self.output.setPlainText("已保存 · " + target)
+            self.output.setPlainText(ui_text("已保存 · ") + target)
         except Exception as exc:
             self.output.setPlainText(str(exc))
 
@@ -311,11 +325,11 @@ class DeviceManager(Found, W.QDialog):
                     or state.get("serial") != plan["profile"]["serial"]
                     or state.get("fingerprint") != assisted.digest(plan)
                 ):
-                    raise ValueError("请先连接并核对身份，再启用自动连接")
+                    raise ValueError(ui_text("请先连接并核对身份，再启用自动连接"))
             assisted.remember(key, plan)
             self.host.pending_lan.pop(key, None)
             self.output.setPlainText(
-                "下次启动将尝试连接，等待网线接入。" if checked else "已取消自动连接"
+                ui_text("下次启动将尝试连接，等待网线接入。") if checked else ui_text("已取消自动连接")
             )
         except Exception as exc:
             self.auto.setChecked(not checked)
@@ -325,7 +339,7 @@ class DeviceManager(Found, W.QDialog):
         data = assisted.candidates()
         choices = {}
         for row in data["neighbors"]:
-            choices[row["ip"] + " · " + row["interface"] + " · 未核实"] = row["ip"]
+            choices[row["ip"] + " · " + row["interface"] + ui_text(" · 未核实")] = row["ip"]
         for row in data["serial"]:
             choices[row["path"] + " · " + row["description"]] = row["path"]
         for row in data["usb"]:
@@ -334,7 +348,7 @@ class DeviceManager(Found, W.QDialog):
         self.output.setPlainText(asjson(data))
         if choices:
             choice, ok = W.QInputDialog.getItem(
-                self, "选择候选地址", data["warning"], list(choices), 0, False
+                self, ui_text("选择候选地址"), data["warning"], list(choices), 0, False
             )
             if ok:
                 self.select(None)
@@ -343,7 +357,7 @@ class DeviceManager(Found, W.QDialog):
                     self.controls["type"].setCurrentIndex(self.controls["type"].findData("serial"))
 
     def import_file(self):
-        filename, _ = W.QFileDialog.getOpenFileName(self, "导入定义或设备", "", "JSON (*.json)")
+        filename, _ = W.QFileDialog.getOpenFileName(self, ui_text("导入定义或设备"), "", "JSON (*.json)")
         if filename:
             try:
                 raw = read_json(Path(filename))
@@ -356,8 +370,8 @@ class DeviceManager(Found, W.QDialog):
         obj = (DeviceProfile if kind == "device" else Instrument).model_validate(raw)
         if remote:
             if not obj.id or (kind == "instrument" and not all(obj.sources or [""])):
-                raise ValueError("AI 导入需要 id 和来源")
-            self.host.canvas.approve("AI 请求导入 · " + kind, asjson(raw))
+                raise ValueError(ui_text("AI 导入需要 id 和来源"))
+            self.host.canvas.approve(ui_text("AI 请求导入 · ") + kind, asjson(raw))
         if kind == "device":
             store(obj)
             key = obj.id
@@ -369,7 +383,7 @@ class DeviceManager(Found, W.QDialog):
         else:
             box = self.controls["instrument"]
             box.setCurrentIndex(box.findData(key))
-        self.host.note("已导入 · " + key)
+        self.host.note(ui_text("已导入 · ") + key)
         if remote and kind == "instrument" and obj.idn and obj.queries:
             self.offer_upgrade(obj)
         return dict(id=key, kind=kind)
@@ -379,7 +393,7 @@ class DeviceManager(Found, W.QDialog):
         model = msg["instrument"]
         box = self.controls["instrument"]
         if box.findData(model) < 0:
-            raise ValueError("请先导入仪器定义")
+            raise ValueError(ui_text("请先导入仪器定义"))
         self.select(None)
         box.setCurrentIndex(box.findData(model))
         for k, v in cfg.model_dump().items():
@@ -388,7 +402,7 @@ class DeviceManager(Found, W.QDialog):
                 field.setCurrentIndex(field.findData(str(v)))
             else:
                 field.setText(str(v))
-        self.output.setPlainText("AI 已代填，尚未访问设备。\n" + asjson(cfg.model_dump()))
+        self.output.setPlainText(ui_text("AI 已代填，尚未访问设备。\n") + asjson(cfg.model_dump()))
         if msg["identify"]:
             return self.identify(True)
         return dict(draft=cfg.model_dump(), instrument=model)
@@ -411,18 +425,22 @@ class DeviceManager(Found, W.QDialog):
                 raise ValueError(self.hint.text())
             detail = (
                 (
-                    "读取 CAEN 板卡信息和配置"
+                    ui_text("读取 CAEN 板卡信息和配置")
                     if cfg.type == "caen_usb"
-                    else "请确认目标支持 SCPI，将发送 *IDN?。串口打开可能切换控制线。"
+                    else ui_text("请确认目标支持 SCPI，将发送 *IDN?。串口打开可能切换控制线。")
                 )
                 + "\n"
                 + asjson(cfg.model_dump())
             )
             if remote:
-                self.host.canvas.approve("AI 请求只读识别", detail)
+                self.host.canvas.approve(ui_text("AI 请求只读识别"), detail)
             elif not quick and (
                 W.QMessageBox.question(
-                    self, "只读识别", detail, W.QMessageBox.Yes | W.QMessageBox.No, W.QMessageBox.No
+                    self,
+                    ui_text("只读识别"),
+                    detail,
+                    W.QMessageBox.Yes | W.QMessageBox.No,
+                    W.QMessageBox.No,
                 )
                 != W.QMessageBox.Yes
             ):
@@ -433,11 +451,13 @@ class DeviceManager(Found, W.QDialog):
                 self.host.connection_result = dict(state="review", address=cfg.address, identity=info)
                 self.host.canvas.check_edit()
                 if self.host.space.path != folder:
-                    raise ValueError("实验目录已变更，请重试")
+                    raise ValueError(ui_text("实验目录已变更，请重试"))
                 self.last_identity = dict(info, address=c["address"].text().strip())
                 self.output.setPlainText(asjson(info))
                 p, new = assisted.proposal(cfg, info, model)
-                summary = asjson(p.model_dump()) + ("\n新建通用只读定义 · " + new.name if new else "")
+                summary = asjson(p.model_dump()) + (
+                    ui_text("\n新建通用只读定义 · ") + new.name if new else ""
+                )
                 if (
                     quick
                     and quick.get("model")
@@ -447,7 +467,7 @@ class DeviceManager(Found, W.QDialog):
                 ) or (
                     W.QMessageBox.question(
                         self,
-                        "核对身份并保存连接",
+                        ui_text("核对身份并保存连接"),
                         summary,
                         W.QMessageBox.Yes | W.QMessageBox.No,
                         W.QMessageBox.No,
@@ -461,7 +481,7 @@ class DeviceManager(Found, W.QDialog):
                     self.table.setCurrentItem(self.items[p.id])
                     plan = api.connection_plan(p.id)
                     if plan["profile"] != p.model_dump():
-                        raise ValueError("配置已改变，请刷新")
+                        raise ValueError(ui_text("配置已改变，请刷新"))
 
                     def connected(value):
                         self.host.connection_result = dict(state="connected", device=p.id, identity=info)
@@ -470,7 +490,7 @@ class DeviceManager(Found, W.QDialog):
 
                     self.host.connection_result = dict(state="connecting", device=p.id)
                     if not self.host.submit(lambda: api.link(p.id, True, plan), connected, fail):
-                        raise ValueError("设备已保存，请从左侧连接")
+                        raise ValueError(ui_text("设备已保存，请从左侧连接"))
                 else:
                     self.host.connection_result = dict(state="cancelled", address=cfg.address)
 
@@ -478,14 +498,14 @@ class DeviceManager(Found, W.QDialog):
                 self.host.connection_result = dict(
                     state="failed", address=cfg.address, error=str(exc)[:500]
                 )
-                self.host.note("识别或连接失败 · " + str(exc)[:160])
+                self.host.note(ui_text("识别或连接失败 · ") + str(exc)[:160])
                 self.output.appendPlainText(
-                    str(exc) + "\n请核对仪器的 IP、VXI-11 开关或 TCP 端口，以及串口参数。"
+                    str(exc) + ui_text("\n请核对仪器的 IP、VXI-11 开关或 TCP 端口，以及串口参数。")
                 )
 
             if not self.host.submit(lambda: api.identify_endpoint(cfg), finish, fail):
-                raise ValueError("有任务正在执行")
-            self.output.setPlainText("正在读取身份 · " + cfg.address)
+                raise ValueError(ui_text("有任务正在执行"))
+            self.output.setPlainText(ui_text("正在读取身份 · ") + cfg.address)
             self.host.connection_result = dict(state="identifying", address=cfg.address)
             return dict(pending=True, address=cfg.address)
         except Exception as exc:
@@ -499,24 +519,24 @@ class DeviceManager(Found, W.QDialog):
             self.output.setPlainText(asjson(value))
 
         if self.host.submit(fn, done, lambda exc: self.output.setPlainText(str(exc))):
-            self.output.setPlainText("正在处理…")
+            self.output.setPlainText(ui_text("正在处理…"))
 
     def link(self, connect):
         key = self.editing
         if not key:
-            return self.output.setPlainText("请先选择左侧已保存的实物设备")
+            return self.output.setPlainText(ui_text("请先选择左侧已保存的实物设备"))
         try:
             self.host.canvas.check_edit()
             plan = api.connection_plan(key) if connect else None
             if connect and plan["profile"] != self.profiles[key].model_dump():
-                raise ValueError("配置已更改，请刷新")
+                raise ValueError(ui_text("配置已更改，请刷新"))
         except Exception as exc:
             return self.output.setPlainText(str(exc))
         if (
             W.QMessageBox.question(
                 self,
-                "连接确认",
-                ("将打开接口并读取身份 · " if connect else "断开共享连接 · ")
+                ui_text("连接确认"),
+                (ui_text("将打开接口并读取身份 · ") if connect else ui_text("断开共享连接 · "))
                 + key
                 + "\n"
                 + self.items[key].text(1),

@@ -10,6 +10,15 @@ from PySide6 import QtWidgets as W
 from PySide6.QtSvg import QSvgRenderer
 
 from .common import action, label
+from .i18n import (
+    experiment_name,
+    model_text,
+    node_name,
+    select_language,
+    status_text,
+    ui_text,
+    warning_text,
+)
 
 Qt = C.Qt
 BLUE = "#285ed7"
@@ -190,64 +199,70 @@ def header(host, outer):
     bar.addSpacing(17)
     bar.addWidget(
         menu(
-            "文件",
+            ui_text("文件"),
             [
-                ("新建实验", lambda: host.canvas.new(), "Ctrl+N"),
-                ("打开…", lambda: host.canvas.open_file(), "Ctrl+O"),
-                ("保存", lambda: host.canvas.save(), "Ctrl+S"),
-                ("另存为…", lambda: host.canvas.save(True), "Ctrl+Shift+S"),
-                ("重命名…", lambda: host.canvas.rename(), "F2"),
+                (ui_text("新建实验"), lambda: host.canvas.new(), "Ctrl+N"),
+                (ui_text("打开…"), lambda: host.canvas.open_file(), "Ctrl+O"),
+                (ui_text("保存"), lambda: host.canvas.save(), "Ctrl+S"),
+                (ui_text("另存为…"), lambda: host.canvas.save(True), "Ctrl+Shift+S"),
+                (ui_text("重命名…"), lambda: host.canvas.rename(), "F2"),
                 None,
-                ("选择实验根目录…", host.choose_root),
-                ("打开实验目录", host.open_root),
+                (ui_text("选择实验根目录…"), host.choose_root),
+                (ui_text("打开实验目录"), host.open_root),
             ],
         )
     )
     bar.addWidget(
         menu(
-            "编辑",
+            ui_text("编辑"),
             [
-                ("撤销", lambda: host.canvas.undo(), "Ctrl+Z"),
-                ("编辑属性", lambda: host.canvas.edit()),
-                ("删除所选", lambda: host.canvas.remove()),
+                (ui_text("撤销"), lambda: host.canvas.undo(), "Ctrl+Z"),
+                (ui_text("编辑属性"), lambda: host.canvas.edit()),
+                (ui_text("删除所选"), lambda: host.canvas.remove()),
                 None,
-                ("实验目标…", host.edit_context),
+                (ui_text("实验目标…"), host.edit_context),
             ],
         )
     )
     bar.addWidget(
         menu(
-            "视图",
+            ui_text("视图"),
             [
-                ("适合窗口", lambda: host.canvas.view.fit(), "Ctrl+0"),
-                ("放大", lambda: host.canvas.view.zoom(1.25), "Ctrl++"),
-                ("缩小", lambda: host.canvas.view.zoom(0.8), "Ctrl+-"),
+                ("Language / 语言…", lambda: select_language(host)),
+                None,
+                (ui_text("适合窗口"), lambda: host.canvas.view.fit(), "Ctrl+0"),
+                (ui_text("放大"), lambda: host.canvas.view.zoom(1.25), "Ctrl++"),
+                (ui_text("缩小"), lambda: host.canvas.view.zoom(0.8), "Ctrl+-"),
                 None,
                 (
-                    "切换模块库",
+                    ui_text("切换模块库"),
                     lambda: host.canvas.left.setVisible(host.canvas.left.isHidden()),
                     "Ctrl+1",
                 ),
                 (
-                    "切换属性栏",
+                    ui_text("切换属性栏"),
                     lambda: host.canvas.right.setVisible(host.canvas.right.isHidden()),
                     "Ctrl+2",
                 ),
             ],
         )
     )
-    bar.addWidget(button(None, "管理插件", host.plugins, "插件"))
+    bar.addWidget(button(None, ui_text("管理插件"), host.plugins, ui_text("插件")))
     bar.addStretch()
-    host.supervised.setText("逐次确认")
-    host.supervised.setToolTip("监督模式下，AI 操作须在桌面逐次确认")
+    host.supervised.setText(ui_text("逐次确认"))
+    host.supervised.setToolTip(ui_text("监督模式下，AI 操作须在桌面逐次确认"))
     bar.addWidget(host.supervised)
     bar.addSpacing(9)
-    host.find_devices = button("plug", "设备连接管理", host.manage_devices, "连接管理", "accent")
+    host.find_devices = button(
+        "plug", ui_text("设备连接管理"), host.manage_devices, ui_text("连接管理"), "accent"
+    )
     bar.addWidget(host.find_devices)
-    host.stop = button(None, "停止采集", lambda: host.wave().do("stop"), "停止采集", "stop")
+    host.stop = button(
+        None, ui_text("停止采集"), lambda: host.wave().do("stop"), ui_text("停止采集"), "stop"
+    )
     host.stop.hide()
     bar.addWidget(host.stop)
-    host.end = button(None, "结束当前记录", host.end_record, "中止记录", "stop")
+    host.end = button(None, ui_text("结束当前记录"), host.end_record, ui_text("中止记录"), "stop")
     bar.addWidget(host.end)
     host.link = title("MCP", "muted")
     host.location = title("", "muted")
@@ -271,18 +286,24 @@ def layout(p, library):
     p.left, col = panel(body, "left")
     p.left.setFixedWidth(223)
     line = strip(col, "bar")
-    line.addWidget(title("模块库"), 1)
+    line.addWidget(title(ui_text("模块库")), 1)
     line.addWidget(
         menu(
-            "导入与导出", [("导入仪器 JSON…", p.import_dialog), ("导出所选定义…", p.export_part)], "more"
+            ui_text("导入与导出"),
+            [(ui_text("导入仪器 JSON…"), p.import_dialog), (ui_text("导出所选定义…"), p.export_part)],
+            "more",
         )
     )
     line.addWidget(
-        menu("添加模块", [("自定义仪器…", p.create), ("软件或 MCP 服务…", lambda: register(p))], "plus")
+        menu(
+            ui_text("添加模块"),
+            [(ui_text("自定义仪器…"), p.create), (ui_text("软件或 MCP 服务…"), lambda: register(p))],
+            "plus",
+        )
     )
     search = strip(col, "search", 53)
     p.search = W.QLineEdit()
-    p.search.setPlaceholderText("搜索名称或型号")
+    p.search.setPlaceholderText(ui_text("搜索名称或型号"))
     p.search.addAction(icon("search", "#78869b"), W.QLineEdit.LeadingPosition)
     p.search.setClearButtonEnabled(True)
     search.addWidget(p.search)
@@ -303,8 +324,10 @@ def layout(p, library):
 
     p.search.returnPressed.connect(add_result)
     line = strip(col, "activities", 50)
-    line.addWidget(button("plus", "添加软件或 MCP 服务", lambda: register(p), "软件 / MCP"))
-    line.addWidget(button(None, "创建自定义仪器", p.create, "自定义"))
+    line.addWidget(
+        button("plus", ui_text("添加软件或 MCP 服务"), lambda: register(p), ui_text("软件 / MCP"))
+    )
+    line.addWidget(button(None, ui_text("创建自定义仪器"), p.create, ui_text("自定义")))
     mid = W.QVBoxLayout()
     mid.setSpacing(0)
     body.addLayout(mid, 1)
@@ -313,27 +336,31 @@ def layout(p, library):
     p.title.setMinimumWidth(60)
     p.title.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Preferred)
     line.addWidget(p.title, 1)
-    line.addWidget(button("edit", "重命名 · F2", p.rename))
-    line.addWidget(button("save", "保存 · Ctrl+S", p.save))
-    p.undo_btn = button("undo", "撤销 · Ctrl+Z", p.undo)
+    line.addWidget(button("edit", ui_text("重命名 · F2"), p.rename))
+    line.addWidget(button("save", ui_text("保存 · Ctrl+S"), p.save))
+    p.undo_btn = button("undo", ui_text("撤销 · Ctrl+Z"), p.undo)
     line.addWidget(p.undo_btn)
-    line.addWidget(button("target", "实验目标", host.edit_context))
+    line.addWidget(button("target", ui_text("实验目标"), host.edit_context))
     line.addSpacing(9)
-    line.addWidget(button("minus", "缩小", lambda: p.view.zoom(0.8)))
-    p.zoom_value = button(None, "还原至 100%", lambda: p.view.zoom(1 / p.view.transform().m11()), "100%")
+    line.addWidget(button("minus", ui_text("缩小"), lambda: p.view.zoom(0.8)))
+    p.zoom_value = button(
+        None, ui_text("还原至 100%"), lambda: p.view.zoom(1 / p.view.transform().m11()), "100%"
+    )
     p.zoom_value.setFixedWidth(58)
     line.addWidget(p.zoom_value)
-    line.addWidget(button("plus", "放大", lambda: p.view.zoom(1.25)))
-    line.addWidget(button("fit", "适合窗口 · Ctrl+0", p.view.fit))
-    line.addWidget(button("side", "切换属性栏 · Ctrl+2", lambda: p.right.setVisible(p.right.isHidden())))
+    line.addWidget(button("plus", ui_text("放大"), lambda: p.view.zoom(1.25)))
+    line.addWidget(button("fit", ui_text("适合窗口 · Ctrl+0"), p.view.fit))
+    line.addWidget(
+        button("side", ui_text("切换属性栏 · Ctrl+2"), lambda: p.right.setVisible(p.right.isHidden()))
+    )
     from .tasks import Tasks
 
     p.tasks = Tasks(p)
     p.tasks.toggle_button = button(
         None,
-        "展开或收起实验任务",
+        ui_text("展开或收起实验任务"),
         lambda: p.tasks.setVisible(p.tasks.isHidden()),
-        "实验任务",
+        ui_text("实验任务"),
         "secondary",
     )
     line.addWidget(p.tasks.toggle_button)
@@ -342,10 +369,10 @@ def layout(p, library):
     p.right, col = panel(body, "right")
     p.right.setFixedWidth(264)
     line = strip(col, "bar")
-    p.inspect_title = title("实验概览")
+    p.inspect_title = title(ui_text("实验概览"))
     line.addWidget(p.inspect_title, 1)
-    p.edit_btn = button("edit", "编辑属性", p.edit)
-    p.delete_btn = button("trash", "删除所选", p.remove)
+    p.edit_btn = button("edit", ui_text("编辑属性"), p.edit)
+    p.delete_btn = button("trash", ui_text("删除所选"), p.remove)
     line.addWidget(p.edit_btn)
     line.addWidget(p.delete_btn)
     p.desc = W.QTextBrowser()
@@ -356,31 +383,37 @@ def layout(p, library):
     ops.setContentsMargins(12, 6, 12, 14)
     ops.setSpacing(6)
     p.open_panel = button(
-        "panel", "打开控制面板", lambda: host.open_panel(p.selected()), "打开面板", "secondary"
+        "panel",
+        ui_text("打开控制面板"),
+        lambda: host.open_panel(p.selected()),
+        ui_text("打开面板"),
+        "secondary",
     )
-    p.bind = button("plug", "绑定或解除设备", p.binding, "绑定设备", "secondary")
-    p.photo_button = button("photo", "配置正面或背面照片与接线热点", lambda: configure(p), "照片与接口")
-    p.expand = button(None, "显示或隐藏未使用的接口", p.toggle_ports, "展开接口")
+    p.bind = button("plug", ui_text("绑定或解除设备"), p.binding, ui_text("绑定设备"), "secondary")
+    p.photo_button = button(
+        "photo", ui_text("配置正面或背面照片与接线热点"), lambda: configure(p), ui_text("照片与接口")
+    )
+    p.expand = button(None, ui_text("显示或隐藏未使用的接口"), p.toggle_ports, ui_text("展开接口"))
     ops.addWidget(p.open_panel)
     ops.addWidget(p.bind)
     pair = W.QHBoxLayout()
     pair.addWidget(p.photo_button)
     pair.addWidget(p.expand)
     ops.addLayout(pair)
-    p.abort = button(None, "取消任务", p.tek.cancel_tek, "取消泰克任务", "stop")
+    p.abort = button(None, ui_text("取消任务"), p.tek.cancel_tek, ui_text("取消泰克任务"), "stop")
     p.abort.setEnabled(False)
     p.abort.hide()
     col.addWidget(p.abort)
     line = strip(col, "activities", 40)
-    line.addWidget(title("操作记录"), 1)
+    line.addWidget(title(ui_text("操作记录")), 1)
     p.feed = W.QPlainTextEdit()
     p.feed.setReadOnly(True)
     p.feed.setMaximumBlockCount(100)
-    p.feed.setPlaceholderText("暂无操作")
+    p.feed.setPlaceholderText(ui_text("暂无操作"))
     p.timeline = LogTime(p.feed.document())
     col.addWidget(p.feed, 2)
     bottom = strip(base, "foot", 32)
-    bottom.addWidget(button("folder", "打开实验目录", host.open_root))
+    bottom.addWidget(button("folder", ui_text("打开实验目录"), host.open_root))
     bottom.addWidget(host.location, 2)
     p.hint = title("", "muted")
     p.hint.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Preferred)
@@ -401,16 +434,16 @@ def library_items(p):
     selected = p.lib.currentItem()
     last = selected.data(Qt.UserRole) if selected else None
     p.lib.clear()
-    groups = {"仪器": [], "信号链": [], "软件与服务": []}
+    groups = {ui_text("仪器"): [], ui_text("信号链"): [], ui_text("软件与服务"): []}
     for key, m in p.models().items():
         if m.adapter in p.host.disabled:
             continue
         group = (
-            "软件与服务"
+            ui_text("软件与服务")
             if m.adapter in ("software", "mcp")
-            else "仪器"
+            else ui_text("仪器")
             if m.actions or key == "supply"
-            else "信号链"
+            else ui_text("信号链")
         )
         groups[group].append((key, m))
     for group, items in groups.items():
@@ -426,11 +459,18 @@ def library_items(p):
         h.setFont(font)
         p.lib.addItem(h)
         for key, m in items:
-            item = W.QListWidgetItem(icon(model_icon(key, m), BLUE if m.actions else INK), m.name)
+            item = W.QListWidgetItem(
+                icon(model_icon(key, m), BLUE if m.actions else INK), model_text(m, m.name)
+            )
             item.setData(Qt.UserRole, key)
-            item.setData(Qt.UserRole + 1, (m.name + " " + key + " " + (m.adapter or "")).casefold())
+            item.setData(
+                Qt.UserRole + 1,
+                (model_text(m, m.name) + " " + m.name + " " + key + " " + (m.adapter or "")).casefold(),
+            )
             item.setSizeHint(C.QSize(165, 36))
-            item.setToolTip(m.name + "\n" + (m.note or "拖入画布或双击添加"))
+            item.setToolTip(
+                model_text(m, m.name) + "\n" + (model_text(m, m.note) or ui_text("拖入画布或双击添加"))
+            )
             p.lib.addItem(item)
             if key == last:
                 p.lib.setCurrentItem(item)
@@ -457,14 +497,16 @@ def inspect(p, colors, signals):
     n = next((n for n in p.graph.nodes if n.id == uid), None)
     w = next((w for w in p.graph.cables if w.id == uid), None)
     p.desc.setToolTip("")
-    p.inspect_title.setText("模块属性" if n else "连线属性" if w else "实验概览")
+    p.inspect_title.setText(
+        ui_text("模块属性") if n else ui_text("连线属性") if w else ui_text("实验概览")
+    )
     for b in (p.edit_btn, p.delete_btn):
         b.setVisible(bool(n or w))
     p.commands.setVisible(bool(n))
     p.bind.setVisible(bool(n and p.actions(n)))
-    p.bind.setText("解除绑定" if uid in p.bindings else "绑定设备")
+    p.bind.setText(ui_text("解除绑定") if uid in p.bindings else ui_text("绑定设备"))
     p.expand.setVisible(bool(n and len(p.graph.catalog[n.kind].ports) > 8))
-    p.expand.setText("收起接口" if uid in p.expanded else "展开接口")
+    p.expand.setText(ui_text("收起接口") if uid in p.expanded else ui_text("展开接口"))
     p.open_panel.setEnabled(bool(n and p.adapter(n) not in p.host.disabled))
     p.photo_button.setVisible(bool(n and p.graph.catalog[n.kind].adapter not in ("software", "mcp")))
 
@@ -486,38 +528,40 @@ def inspect(p, colors, signals):
 
     if n:
         m = p.graph.catalog[n.kind]
-        html = head(n.name)
-        details = row("型号", m.name) if n.name != m.name else ""
-        details += row("状态", p.status(n), BLUE if uid in p.bindings else INK)
+        html = head(node_name(n, m))
+        details = row(ui_text("型号"), model_text(m, m.name)) if n.name != m.name else ""
+        details += row(ui_text("状态"), status_text(p.status(n)), BLUE if uid in p.bindings else INK)
         if uid in p.bindings:
-            details += row("序列号", p.bindings[uid])
+            details += row(ui_text("序列号"), p.bindings[uid])
         html += table(details)
-        for direction, t in [("in", "输入"), ("out", "输出")]:
+        for direction, t in [("in", ui_text("输入")), ("out", ui_text("输出"))]:
             ports = [port for port in m.ports if port.direction == direction]
             if ports:
-                html += sub(t + "   " + str(len(ports))) + table(
+                html += sub(f"{t} ({len(ports)})") + table(
                     "".join(
-                        f'<tr><td width="17" style="color:{colors[v.signal]}">●</td><td>{escape(v.name)}</td><td align="right" style="color:#77849a">{signals[v.signal]}</td></tr>'
+                        f'<tr><td width="17" style="color:{colors[v.signal]}">●</td><td>{escape(model_text(m, v.name))}</td><td align="right" style="color:#77849a">{signals[v.signal]}</td></tr>'
                         for v in ports
                     )
                 )
         if n.note or m.note:
-            html += sub("备注") + escape(n.note or m.note)
-        p.desc.setToolTip("节点 ID  " + n.id)
+            html += sub(ui_text("备注")) + escape(n.note or model_text(m, m.note))
+        p.desc.setToolTip(ui_text("节点 ID  ") + n.id)
     elif w:
-        html = head(w.name or "信号线") + table(
-            row("起点", p.graph.node(w.source).name + " · " + w.output)
-            + row("终点", p.graph.node(w.target).name + " · " + w.input)
+        html = head(w.name or ui_text("信号线")) + table(
+            row(ui_text("起点"), p.graph.node(w.source).name + " · " + w.output)
+            + row(ui_text("终点"), p.graph.node(w.target).name + " · " + w.input)
         )
         if w.id in p.graph.warnings:
-            html += sub("请核对接线") + escape("，".join(p.graph.warnings[w.id]))
+            html += sub(ui_text("请核对接线")) + escape(
+                ", ".join(warning_text(v) for v in p.graph.warnings[w.id])
+            )
         if w.note:
-            html += sub("备注") + escape(w.note)
+            html += sub(ui_text("备注")) + escape(w.note)
     else:
-        html = head(p.graph.name)
+        html = head(experiment_name(p.graph.name))
         if p.graph.context.goal:
-            html += sub("目标") + escape(p.graph.context.goal)
-        html += sub("信号类型") + table(
+            html += sub(ui_text("目标")) + escape(p.graph.context.goal)
+        html += sub(ui_text("信号类型")) + table(
             "".join(
                 f'<tr><td width="17" style="color:{colors[k]}">●</td><td>{escape(v)}</td></tr>'
                 for k, v in signals.items()

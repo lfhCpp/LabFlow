@@ -20,6 +20,8 @@ from PySide6 import QtCore as C
 from PySide6 import QtGui as G
 from PySide6 import QtWidgets as W
 
+from .i18n import ui_text
+
 
 def action(label, callback, primary=False):
     b = W.QPushButton(label)
@@ -52,7 +54,7 @@ def pick(layout, caption, hint, extensions="*.h5 *.hdf5"):
     row = W.QHBoxLayout()
     row.addWidget(label(caption))
     row.addWidget(edit, 1)
-    edit.browse = action("浏览", choose)
+    edit.browse = action(ui_text("浏览"), choose)
     row.addWidget(edit.browse)
     layout.addLayout(row)
     return edit
@@ -90,9 +92,9 @@ class Shaping(W.QWidget):
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setVerticalSpacing(4)
         self.kind = W.QComboBox()
-        self.kind.addItems(["梯形", "CR(PZ) – RC^m"])
+        self.kind.addItems([ui_text("梯形"), "CR(PZ) – RC^m"])
         self.mode = W.QComboBox()
-        self.mode.addItems(["μs", "采样点"])
+        self.mode.addItems(["μs", ui_text("采样点")])
         top = W.QHBoxLayout()
         top.addWidget(self.kind, 1)
         top.addWidget(self.mode)
@@ -101,25 +103,25 @@ class Shaping(W.QWidget):
         self.cr, self.rc = number(32, 1), number(16, 1)
         self.rise, self.flat = number(32, 1), number(12)
         self.pz = number(0)
-        self.pz.setSpecialValueText("关闭")
+        self.pz.setSpecialValueText(ui_text("禁用"))
         self.rate = W.QLineEdit()
         self.rate.setClearButtonEnabled(True)
-        self.rate.setToolTip("有效采样率，单位 MS/s。留空使用文件时间轴或元数据。")
+        self.rate.setToolTip(ui_text("有效采样率，单位 MS/s。留空使用文件时间轴或元数据。"))
         self.rc_us = microseconds(DEFAULT_SHAPING_US)
-        self.cr_us = microseconds(0, "跟随 τ")
-        self.cr_us.setToolTip("默认等于每级 RC 的时间常数。设为 0 恢复跟随。")
-        self.pz_us = microseconds(0, "关闭")
+        self.cr_us = microseconds(0, ui_text("跟随 τ"))
+        self.cr_us.setToolTip(ui_text("默认等于每级 RC 的时间常数。设为 0 恢复跟随。"))
+        self.pz_us = microseconds(0, ui_text("禁用"))
         self.equivalent = label()
         self.rows = [
-            ("上升（点）", self.rise, ("trap",)),
-            ("平顶（点）", self.flat, ("trap",)),
-            ("采样率 MS/s", self.rate, ("us",)),
-            ("成形 τ · RC", self.rc_us, ("us",)),
+            (ui_text("上升（点）"), self.rise, ("trap",)),
+            (ui_text("平顶（点）"), self.flat, ("trap",)),
+            (ui_text("采样率 MS/s"), self.rate, ("us",)),
+            (ui_text("成形 τ · RC"), self.rc_us, ("us",)),
             ("CR", self.cr_us, ("us",)),
-            ("CR（点）", self.cr, ("samples",)),
-            ("RC（点）", self.rc, ("samples",)),
-            ("阶数 m", self.order, ("us", "samples")),
-            ("PZ（点）", self.pz, ("trap", "samples")),
+            (ui_text("CR（点）"), self.cr, ("samples",)),
+            (ui_text("RC（点）"), self.rc, ("samples",)),
+            (ui_text("阶数 m"), self.order, ("us", "samples")),
+            (ui_text("PZ（点）"), self.pz, ("trap", "samples")),
             ("PZ", self.pz_us, ("us",)),
         ]
         for i, (title, field, _) in enumerate(self.rows, 1):
@@ -156,11 +158,11 @@ class Shaping(W.QWidget):
             if self.dt_input is not None:
                 self.dt_input.clear()
         self.rate.setPlaceholderText(
-            f"{1e-6 / self.source_dt:.9g}（文件）"
+            ui_text("{}（文件）").format(f"{1e-06 / self.source_dt:.9g}")
             if self.source_dt
-            else "留空从文件读取"
+            else ui_text("留空从文件读取")
             if self.dt_input is not None
-            else "请输入采样率"
+            else ui_text("请输入采样率")
         )
         self.refresh()
 
@@ -171,7 +173,7 @@ class Shaping(W.QWidget):
         try:
             return float(text) * 1e6
         except ValueError as e:
-            raise ValueError("采样率请填写正数，单位 MS/s") from e
+            raise ValueError(ui_text("采样率请填写正数，单位 MS/s")) from e
 
     def period(self):
         text = self.dt_input.text().strip() if self.dt_input is not None else ""
@@ -187,11 +189,13 @@ class Shaping(W.QWidget):
                     points = f"RC {shaper.rc:.8g} · CR {shaper.cr:.8g}"
                     if shaper.pz:
                         points += f" · PZ {shaper.pz:.8g}"
-                    tip = f"{1e-6 / dt:.9g} MS/s　·　{dt * 1e9:.8g} ns/点\n{points} 点"
+                    tip = ui_text("{} MS/s\u3000·\u3000{} ns/点\n{} 点").format(
+                        f"{1e-06 / dt:.9g}", f"{dt * 1000000000.0:.8g}", points
+                    )
                 elif self.dt_input is not None:
-                    tip = "测量时读取文件时基。未知时请填写采样率或切换采样点。"
+                    tip = ui_text("测量时读取文件时基。未知时请填写采样率或切换采样点。")
                 else:
-                    tip = "请填写采样率或切换采样点。"
+                    tip = ui_text("请填写采样率或切换采样点。")
             except ValueError as exc:
                 tip = str(exc)
             self.equivalent.setText(tip)
@@ -217,7 +221,7 @@ class Shaping(W.QWidget):
         if self.units == "us":
             dt = self.period()
             if dt is None:
-                raise ValueError("CR-RC 按 μs 成形需要采样率，请输入 MS/s 或切换采样点。")
+                raise ValueError(ui_text("CR-RC 按 μs 成形需要采样率，请输入 MS/s 或切换采样点。"))
             return Shaper.parse(self.spec(), dt_s=dt)
         return Shaper.parse(self.spec())
 
@@ -227,7 +231,7 @@ class Waveform(W.QWidget):
         super().__init__()
         self.host = host
         layout = W.QHBoxLayout(self)
-        self.inputs = W.QGroupBox("波形来源   /   CSV · HDF5")
+        self.inputs = W.QGroupBox(ui_text("波形来源   /   CSV · HDF5"))
         scroll = W.QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setWidget(self.inputs)
@@ -236,28 +240,28 @@ class Waveform(W.QWidget):
         layout.addWidget(scroll)
         form = W.QVBoxLayout(self.inputs)
         form.setSpacing(4)
-        self.source = pick(form, "文件", "单条波形或波形矩阵", "*.csv *.h5 *.hdf5")
+        self.source = pick(form, ui_text("文件"), ui_text("单条波形或波形矩阵"), "*.csv *.h5 *.hdf5")
         fields = W.QFormLayout()
         fields.setVerticalSpacing(3)
         form.addLayout(fields)
         self.trace = W.QLineEdit("volts")
         self.time = W.QLineEdit("seconds")
         self.unit = W.QLineEdit()
-        self.unit.setPlaceholderText("留空使用文件信息")
+        self.unit.setPlaceholderText(ui_text("留空使用文件信息"))
         self.dt = W.QLineEdit()
-        self.dt.setPlaceholderText("可留空或改填下方采样率")
+        self.dt.setPlaceholderText(ui_text("可留空或改填下方采样率"))
         self.row = number(0, 0, 2147483647)
         self.pre = number(128, 3)
         self.sign = W.QComboBox()
-        self.sign.addItems(["正脉冲", "负脉冲"])
+        self.sign.addItems([ui_text("正脉冲"), ui_text("负脉冲")])
         for name, field in [
-            ("信号列 / 数据集", self.trace),
-            ("时间列 (s)", self.time),
-            ("采样间隔 (s)", self.dt),
-            ("信号单位", self.unit),
-            ("行号 (从 0 起)", self.row),
-            ("基线点数", self.pre),
-            ("极性", self.sign),
+            (ui_text("信号列 / 数据集"), self.trace),
+            (ui_text("时间列 (s)"), self.time),
+            (ui_text("采样间隔 (s)"), self.dt),
+            (ui_text("信号单位"), self.unit),
+            (ui_text("行号 (从 0 起)"), self.row),
+            (ui_text("基线点数"), self.pre),
+            (ui_text("极性"), self.sign),
         ]:
             fields.addRow(name, field)
         self.shaping = Shaping(self.dt)
@@ -267,11 +271,11 @@ class Waveform(W.QWidget):
             edit.textChanged.connect(lambda: self.shaping.set_source_clock({}, reset=False))
         form.addWidget(self.shaping)
         form.addStretch()
-        form.addWidget(action("测量并保存", self.start, True))
+        form.addWidget(action(ui_text("测量并保存"), self.start, True))
         out = W.QVBoxLayout()
         layout.addLayout(out, 1)
-        self.stats = label("等待测量", True)
-        self.details = label("CSV 需要时间与信号列。若使用采样序号，时间列请填 sample。")
+        self.stats = label(ui_text("等待测量"), True)
+        self.details = label(ui_text("CSV 需要时间与信号列。若使用采样序号，时间列请填 sample。"))
         out.addWidget(self.stats)
         out.addWidget(self.details)
         self.raw, self.shaped = pg.PlotWidget(background="w"), pg.PlotWidget(background="w")
@@ -280,7 +284,7 @@ class Waveform(W.QWidget):
             out.addWidget(p, 1)
         self.shaped.setXLink(self.raw)
         self.open = action(
-            "查看输出目录", lambda: G.QDesktopServices.openUrl(C.QUrl.fromLocalFile(self.folder))
+            ui_text("查看输出目录"), lambda: G.QDesktopServices.openUrl(C.QUrl.fromLocalFile(self.folder))
         )
         self.open.setEnabled(False)
         out.addWidget(self.open)
@@ -289,7 +293,7 @@ class Waveform(W.QWidget):
         try:
             path = Path(self.source.text().strip()).expanduser()
             if not path.is_file():
-                raise ValueError("请选择 CSV 或 HDF5 文件")
+                raise ValueError(ui_text("请选择 CSV 或 HDF5 文件"))
             self.shaping.period()
             job = partial(
                 measure,
@@ -309,7 +313,7 @@ class Waveform(W.QWidget):
                 self.open.setEnabled(False)
                 self.raw.clear()
                 self.shaped.clear()
-                self.stats.setText("正在测量…")
+                self.stats.setText(ui_text("正在测量…"))
                 self.details.setText(str(path))
         except Exception as exc:
             self.failed(exc)
@@ -320,7 +324,7 @@ class Waveform(W.QWidget):
         self.open.setEnabled(False)
         self.raw.clear()
         self.shaped.clear()
-        self.stats.setText("测量失败")
+        self.stats.setText(ui_text("测量失败"))
         self.details.setText(str(exc)[:240])
 
     def finish(self, result):
@@ -336,9 +340,11 @@ class Waveform(W.QWidget):
                 self.shaping.set_source_clock(result, reset=False)
         peak = int(result["peak_index"])
         edge = result["leading_edge_samples"]
-        timing = f"  ·  上升 {edge['rise']:.2f} 点" if edge else ""
+        timing = ui_text("  ·  上升 {} 点").format(f"{edge['rise']:.2f}") if edge else ""
         self.stats.setText(
-            f"峰高 {result['height']:.5g}  ·  峰位 {peak}  ·  基线 {result['baseline']:.5g}  ·  RMS {result['rms']:.4g}"
+            ui_text("峰高 {}  ·  峰位 {}  ·  基线 {}  ·  RMS {}").format(
+                f"{result['height']:.5g}", peak, f"{result['baseline']:.5g}", f"{result['rms']:.4g}"
+            )
             + timing
         )
         shaper = Shaper.parse(result["shaper"])
@@ -371,79 +377,80 @@ class Study(W.QWidget):
         self.host = host
         self.progress = SimpleQueue()
         layout = W.QHBoxLayout(self)
-        self.inputs = W.QGroupBox("实验协议   /   运行前核对数据来源、极性和峰区")
+        self.inputs = W.QGroupBox(ui_text("实验协议   /   运行前核对数据来源、极性和峰区"))
         layout.addWidget(self.inputs, 5)
         form = W.QVBoxLayout(self.inputs)
-        self.source = pick(form, "输入", "已关闭的 Run 归档")
-        self.validation = pick(form, "验证", "可选，留空则在输入中分段")
+        self.source = pick(form, ui_text("输入"), ui_text("已关闭的 Run 归档"))
+        self.validation = pick(form, ui_text("验证"), ui_text("可选，留空则在输入中分段"))
         row = W.QHBoxLayout()
         form.addLayout(row)
         self.name = label()
         row.addWidget(self.name, 1)
-        row.addWidget(action("载入 JSON", self.choose))
+        row.addWidget(action(ui_text("载入 JSON"), self.choose))
         self.editor = W.QPlainTextEdit()
         self.editor.setLineWrapMode(W.QPlainTextEdit.NoWrap)
-        self.editor.setPlaceholderText("载入或粘贴实验协议 JSON，可直接修改")
+        self.editor.setPlaceholderText(ui_text("载入或粘贴实验协议 JSON，可直接修改"))
         self.editor.setStyleSheet("font:13px 'DejaVu Sans Mono'")
         form.addWidget(self.editor, 1)
         self.plan = label()
         form.addWidget(self.plan)
         operations = W.QVBoxLayout()
         layout.addLayout(operations, 6)
-        run = W.QGroupBox("离线实验   /   不操作设备")
+        run = W.QGroupBox(ui_text("离线实验   /   不操作设备"))
         operations.addWidget(run)
         controls = W.QVBoxLayout(run)
-        self.status = label("等待启动", True)
+        self.status = label(ui_text("等待启动"), True)
         controls.addWidget(self.status)
         self.bar = W.QProgressBar()
         self.bar.setValue(0)
         controls.addWidget(self.bar)
         row = W.QHBoxLayout()
         controls.addLayout(row)
-        self.launch = action("运行实验", self.start, True)
-        self.stop = action("取消", self.cancel)
+        self.launch = action(ui_text("运行实验"), self.start, True)
+        self.stop = action(ui_text("取消"), self.cancel)
         self.stop.setEnabled(False)
         row.addWidget(self.launch, 1)
-        self.history = action("复核历史实验", self.history_dialog)
+        self.history = action(ui_text("复核历史实验"), self.history_dialog)
         row.addWidget(self.history)
         row.addWidget(self.stop)
-        result = W.QGroupBox("实验记录")
+        result = W.QGroupBox(ui_text("实验记录"))
         operations.addWidget(result, 1)
         summary = W.QVBoxLayout(result)
-        self.outcome = label("先在训练段筛选配置，再用独立留出段或单独的验证归档检验结果。")
+        self.outcome = label(ui_text("先在训练段筛选配置，再用独立留出段或单独的验证归档检验结果。"))
         summary.addWidget(self.outcome)
         self.log = W.QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(200)
         summary.addWidget(self.log, 1)
         self.open = action(
-            "打开本次实验报告", lambda: G.QDesktopServices.openUrl(C.QUrl.fromLocalFile(self.report))
+            ui_text("打开本次实验报告"),
+            lambda: G.QDesktopServices.openUrl(C.QUrl.fromLocalFile(self.report)),
         )
         self.open.setEnabled(False)
-        buttons = W.QHBoxLayout()
+        buttons = W.QGridLayout()
         summary.addLayout(buttons)
-        buttons.addWidget(self.open, 1)
-        self.pulse = action("前沿与关联", self.review)
+        buttons.addWidget(self.open, 0, 0)
+        self.pulse = action(ui_text("前沿与关联"), self.review)
         self.pulse.setEnabled(False)
-        buttons.addWidget(self.pulse)
-        self.next_run = action("后段复验", lambda: self.repeat(True))
-        self.other_run = action("另选归档复验", lambda: self.repeat(False))
-        for btn in (self.next_run, self.other_run):
+        buttons.addWidget(self.pulse, 0, 1)
+        self.next_run = action(ui_text("后段复验"), lambda: self.repeat(True))
+        self.other_run = action(ui_text("另选归档复验"), lambda: self.repeat(False))
+        for col, btn in enumerate((self.next_run, self.other_run)):
             btn.setEnabled(False)
-            buttons.addWidget(btn)
+            buttons.addWidget(btn, 1, col)
         self.editor.textChanged.connect(self.update_plan)
         root = Path(os.environ.get("AUTODAQ_PROJECT", Path(__file__).resolve().parents[3]))
         self.load(root / "configs/lu-study.json")
 
     def choose(self):
-        filename, _ = W.QFileDialog.getOpenFileName(self, "实验协议", "", "JSON (*.json)")
+        filename, _ = W.QFileDialog.getOpenFileName(self, ui_text("实验协议"), "", "JSON (*.json)")
         if filename:
             self.load(Path(filename))
 
     def load(self, path):
         try:
             self.editor.setPlainText(path.read_text(encoding="utf-8"))
-            self.name.setText(path.name + "   ·   可编辑")
+            self.name.setText(path.name + ui_text("   ·   可编辑"))
         except OSError as exc:
             self.plan.setText(str(exc))
 
@@ -453,7 +460,7 @@ class Study(W.QWidget):
         if isinstance(content, dict) and "training" in content:
             plan = Campaign.model_validate_json(text)
             if preflight(plan)["live"]:
-                raise ValueError("此处只接受文件计划，实机实验需在受监督的本地终端运行")
+                raise ValueError(ui_text("此处只接受文件计划，实机实验需在受监督的本地终端运行"))
             return plan.protocol, plan
         return Protocol.model_validate_json(text), None
 
@@ -463,11 +470,24 @@ class Study(W.QWidget):
             for field in (self.source, self.validation):
                 field.setEnabled(plan is None)
                 field.browse.setEnabled(plan is None)
-            intro = f"使用计划内文件 · {plan.training.kind} · 路径以 JSON 为准\n" if plan else ""
+            intro = (
+                ui_text("使用计划内文件 · {} · 路径以 JSON 为准\n").format(plan.training.kind)
+                if plan
+                else ""
+            )
             self.plan.setText(
                 intro
-                + f"训练 {p.train_rows:,} 行   ·   间隔 {p.gap_rows:,} 行   ·   验证 {p.validation_rows:,} 行\n"
-                f"目标 {p.target:,} 条有效记录   ·   {len(p.candidates)} 组候选   ·   ROI {p.roi[0]:g} – {p.roi[1]:g}"
+                + ui_text(
+                    "训练 {} 行   ·   间隔 {} 行   ·   验证 {} 行\n目标 {} 条有效记录   ·   {} 组候选   ·   ROI {} – {}"
+                ).format(
+                    f"{p.train_rows:,}",
+                    f"{p.gap_rows:,}",
+                    f"{p.validation_rows:,}",
+                    f"{p.target:,}",
+                    len(p.candidates),
+                    f"{p.roi[0]:g}",
+                    f"{p.roi[1]:g}",
+                )
             )
             self.launch.setEnabled(True)
         except Exception as exc:
@@ -486,14 +506,16 @@ class Study(W.QWidget):
             other = self.validation.text().strip()
             validation = Path(other).expanduser() if other else None
             if not source.is_file() or validation and not validation.is_file():
-                raise ValueError("请选择有效的输入和验证归档")
+                raise ValueError(ui_text("请选择有效的输入和验证归档"))
             job = partial(run_study, source, protocol, validation_path=validation)
-            self.submit(job, f"{protocol.name}   ·   目标 {protocol.target:,}")
+            self.submit(job, ui_text("{}   ·   目标 {}").format(protocol.name, f"{protocol.target:,}"))
         except Exception as exc:
             self.host.note(exc)
 
     def history_dialog(self):
-        folder = W.QFileDialog.getExistingDirectory(self, "选择含 manifest.json 的实验目录", "results")
+        folder = W.QFileDialog.getExistingDirectory(
+            self, ui_text("选择含 manifest.json 的实验目录"), "results"
+        )
         if folder:
             self.load_study(folder)
 
@@ -502,7 +524,7 @@ class Study(W.QWidget):
 
         def load(cancel, notify):
             path = Path(folder).resolve()
-            notify(dict(stage="audit", message="核对原始归档、统计和文件清单", done=0, total=0))
+            notify(dict(stage="audit", message=ui_text("核对原始归档、统计和文件清单"), done=0, total=0))
             check = audit(path)
             if cancel.is_set():
                 raise CancelledError()
@@ -516,24 +538,28 @@ class Study(W.QWidget):
                 history=s,
             )
 
-        self.submit(load, "正在复核已完成实验")
+        self.submit(load, ui_text("正在复核已完成实验"))
 
     def review(self):
         from labflow.pulses import review
 
-        self.submit(partial(review, self.current_study), "提取前沿并对齐，保留原事件编号", pulse=True)
+        self.submit(
+            partial(review, self.current_study), ui_text("提取前沿并对齐，保留原事件编号"), pulse=True
+        )
 
     def repeat(self, later):
         from labflow.replication import replicate
 
         path = None
         if not later:
-            path, _ = W.QFileDialog.getOpenFileName(self, "选择新的验证归档", "", "HDF5 (*.h5 *.hdf5)")
+            path, _ = W.QFileDialog.getOpenFileName(
+                self, ui_text("选择新的验证归档"), "", "HDF5 (*.h5 *.hdf5)"
+            )
             if not path:
                 return
         self.submit(
             partial(replicate, self.parent_study, validation_path=path, later=later),
-            "锁定原实验设置，核对两次验证数据是否重叠",
+            ui_text("锁定原实验设置，核对两次验证数据是否重叠"),
             repeat=True,
         )
 
@@ -557,12 +583,12 @@ class Study(W.QWidget):
             self.bar.setRange(0, 0)
             self.log.clear()
             self.outcome.setText(title)
-            self.status.setText("正在启动…")
+            self.status.setText(ui_text("正在启动…"))
 
     def cancel(self):
         self.token.set()
         self.stop.setEnabled(False)
-        self.status.setText("正在取消…")
+        self.status.setText(ui_text("正在取消…"))
 
     def poll(self):
         while True:
@@ -590,7 +616,7 @@ class Study(W.QWidget):
             self.open.setEnabled(True)
             self.restore_actions()
         self.bar.setValue(0)
-        self.status.setText("已取消" if self.token.is_set() else "实验失败")
+        self.status.setText(ui_text("已取消") if self.token.is_set() else ui_text("实验失败"))
         self.log.appendPlainText(str(exc))
 
     def restore_actions(self):
@@ -605,12 +631,20 @@ class Study(W.QWidget):
             self.restore_actions()
             self.open.setEnabled(True)
             self.status.setText(
-                f"前沿可测 {result['timed']:,} / {result['valid']:,}　·　已对齐 {result['aligned']:,}"
+                ui_text("前沿可测 {} / {}\u3000·\u3000已对齐 {}").format(
+                    f"{result['timed']:,}", f"{result['valid']:,}", f"{result['aligned']:,}"
+                )
             )
             stats = result["rise_samples"]
             self.outcome.setText(
-                (f"参考峰区上升时间中位数 {stats['median']:.3f} 点" if stats else "无可测前沿")
-                + f"　·　共同峰区 {result['roi_both']:,} 条\n下方打开原实验报告，右下角打开前沿报告。"
+                (
+                    ui_text("参考峰区上升时间中位数 {} 点").format(f"{stats['median']:.3f}")
+                    if stats
+                    else ui_text("无可测前沿")
+                )
+                + ui_text("\u3000·\u3000共同峰区 {} 条\n下方打开原实验报告，右下角打开前沿报告。").format(
+                    f"{result['roi_both']:,}"
+                )
             )
             self.log.appendPlainText(result["report"])
             self.host.report_path = result["report"]
@@ -625,24 +659,31 @@ class Study(W.QWidget):
             self.validation.setText(
                 "" if summary["split"] == "same_file_later_rows" else summary["validation_source"]["path"]
             )
-            self.log.appendPlainText("清单与源归档核验通过　" + result["manifest_sha256"])
+            self.log.appendPlainText(ui_text("清单与源归档核验通过\u3000") + result["manifest_sha256"])
             self.repeating = "replication" in summary
         self.pulse.setEnabled(result["status"] == "completed")
-        self.status.setText(f"{result['status']}   ·   有效 {result['valid']:,} / {result['target']:,}")
+        self.status.setText(
+            ui_text("{}   ·   有效 {} / {}").format(
+                result["status"], f"{result['valid']:,}", f"{result['target']:,}"
+            )
+        )
         details = [str(result["decision"])]
         if result.get("chosen"):
-            details.append("训练选定   " + result["chosen"])
+            details.append(ui_text("训练选定   ") + result["chosen"])
         comparison = result.get("comparison") or {}
         if comparison.get("status") == "estimated":
             lo, hi = comparison["ci95_pp"]
             for item in summary["paired"]:
                 fit = item["fit"]
                 details.append(
-                    f"{item['method']}　{fit['peaks'][0]['resolution_pct']:.3f}%　峰区 {fit['entries']:,} 条"
+                    ui_text("{}\u3000{}%\u3000峰区 {} 条").format(
+                        item["method"], f"{fit['peaks'][0]['resolution_pct']:.3f}", f"{fit['entries']:,}"
+                    )
                 )
             details.append(
-                f"分辨率差（候选 − 参考） {comparison['delta_pp']:+.3f} 个百分点\n"
-                f"95% 置信区间   [{lo:+.3f}, {hi:+.3f}]"
+                ui_text("分辨率差（候选 − 参考） {} 个百分点\n95% 置信区间   [{}, {}]").format(
+                    f"{comparison['delta_pp']:+.3f}", f"{lo:+.3f}", f"{hi:+.3f}"
+                )
             )
         self.outcome.setText("\n".join(details))
         self.report = str(result["report"])

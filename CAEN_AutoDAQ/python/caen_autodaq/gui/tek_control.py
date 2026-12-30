@@ -5,6 +5,7 @@ import threading
 from PySide6 import QtCore as C
 
 from ..storage import asjson, unique
+from .i18n import ui_text
 
 
 class TekControl(C.QObject):
@@ -21,9 +22,11 @@ class TekControl(C.QObject):
         plan, done, token = packet
         try:
             if not token.is_set():
-                self.canvas.approve("确认泰克操作", asjson(plan))
+                self.canvas.approve(ui_text("确认泰克操作"), asjson(plan))
                 packet.append(True)
-                self.host.note(self.actor + " · 已批准 " + plan["action"] + " · " + plan["serial"])
+                self.host.note(
+                    self.actor + ui_text(" · 已批准 ") + plan["action"] + " · " + plan["serial"]
+                )
         except PermissionError:
             pass
         finally:
@@ -35,17 +38,17 @@ class TekControl(C.QObject):
         from labflow.campaign import Burst, Scope
 
         if self.host.space.run and self.host.space.run["state"] != "running":
-            raise PermissionError("实验已暂停")
+            raise PermissionError(ui_text("实验已暂停"))
         if self.host.active or self.host.busy or self.canvas.task or op not in self.canvas.actions(node):
-            raise RuntimeError("任务忙或未授权动作")
+            raise RuntimeError(ui_text("任务忙或未授权动作"))
         self.actor = actor
         if self.host.job or not self.host.supervised.isChecked():
-            raise PermissionError("需要桌面监督模式且无后台任务")
+            raise PermissionError(ui_text("需要桌面监督模式且无后台任务"))
         driver = self.canvas.adapter(node)
         key = self.canvas.link_id(node)
         lease = self.host.service_state["links"].get(key, {}).get("lease")
         if not key and tek._config(driver, True)["serial"] != serial:
-            raise PermissionError("配置与绑定不符")
+            raise PermissionError(ui_text("配置与绑定不符"))
         if op == "capture":
             spec = Scope.model_validate(dict(**params, kind="scope"))
             params = spec.model_dump(exclude={"kind"})
@@ -53,10 +56,12 @@ class TekControl(C.QObject):
             params = Burst.model_validate(params).model_dump()
             tek._burst_plan(**params, offset_v=0)
         elif params:
-            raise ValueError("无需参数")
+            raise ValueError(ui_text("无需参数"))
         self.canvas.approve(
-            actor + " · 访问仪器",
-            f"{node.name} · {serial}\n{op} {asjson(params)}\n允许查询仪器？采集和输出将在读回设置后另行确认。",
+            actor + ui_text(" · 访问仪器"),
+            ui_text("{} · {}\n{} {}\n允许查询仪器？采集和输出将在读回设置后另行确认。").format(
+                node.name, serial, op, asjson(params)
+            ),
         )
         token = threading.Event()
         topology = self.canvas.snapshot()
@@ -71,7 +76,7 @@ class TekControl(C.QObject):
 
         def work():
             if token.is_set():
-                raise InterruptedError("已取消")
+                raise InterruptedError(ui_text("已取消"))
             from ..devices.client import tek_action
 
             if op == "identify":
@@ -90,7 +95,8 @@ class TekControl(C.QObject):
             self.canvas.abort.hide()
             self.canvas.tek_status.update(state="completed", result=result)
             self.host.note(
-                f"{actor} · {node.name} · {op} 完成" + (" · 已回读关断" if op == "burst" else "")
+                ui_text("{} · {} · {} 完成").format(actor, node.name, op)
+                + (ui_text(" · 已回读关断") if op == "burst" else "")
             )
             self.canvas.sync()
 
@@ -98,23 +104,23 @@ class TekControl(C.QObject):
             self.canvas.task = None
             self.canvas.abort.hide()
             self.canvas.tek_status.update(state="failed", error=str(error))
-            self.host.note(f"{actor} · {node.name} · {op} 未完成，请核查现场状态")
+            self.host.note(ui_text("{} · {} · {} 未完成，请核查现场状态").format(actor, node.name, op))
             self.canvas.sync()
 
         if not self.host.submit(work, finish, failed):
-            raise RuntimeError("后台任务忙")
+            raise RuntimeError(ui_text("后台任务忙"))
         self.canvas.task = token
         self.canvas.abort.setEnabled(True)
         self.canvas.abort.show()
         self.canvas.tek_status = dict(
             node=node.id, operation=op, state="running", params=params, actor=actor
         )
-        self.host.note(f"{actor} · {node.name} · {op} 已提交")
+        self.host.note(ui_text("{} · {} · {} 已提交").format(actor, node.name, op))
         self.canvas.sync()
         return self.canvas.tek_status
 
     def cancel_tek(self):
         if self.canvas.task:
             self.canvas.task.set()
-            self.host.note("请求取消泰克任务，请确认现场关断状态")
+            self.host.note(ui_text("请求取消泰克任务，请确认现场关断状态"))
         return self.canvas.tek_status

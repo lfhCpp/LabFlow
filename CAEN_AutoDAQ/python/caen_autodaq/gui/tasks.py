@@ -11,6 +11,7 @@ from PySide6 import QtWidgets as W
 from ..devices.client import rpc
 from ..devices.permit import Limits
 from ..storage import asjson
+from .i18n import ui_text
 from .workspace_ui import button, title
 
 
@@ -35,26 +36,30 @@ class Tasks(W.QFrame):
         col.setContentsMargins(12, 6, 12, 9)
         row = W.QHBoxLayout()
         col.addLayout(row)
-        self.header = title("实验任务")
+        self.header = title(ui_text("实验任务"))
         self.header.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Preferred)
         row.addWidget(self.header, 1)
         self.chat_button = button(
-            "mcp", "在 Codex 桌面端继续本实验", self.safe(self.chat), "打开 Codex", "secondary"
+            "mcp",
+            ui_text("在 Codex 桌面端继续本实验"),
+            self.safe(self.chat),
+            ui_text("打开 Codex"),
+            "secondary",
         )
         row.addWidget(self.chat_button)
-        extra = button("more", "会话与实验记录", lambda: None)
+        extra = button("more", ui_text("会话与实验记录"), lambda: None)
         menu = W.QMenu(extra)
         for caption, fn in [
-            ("实验交接摘要…", self.briefing),
-            ("绑定已有 Codex 会话…", self.bind),
-            ("解除会话关联", self.unbind),
-            ("重开发送提示", self.reopen),
-            ("记录实验事实…", self.remember),
-            ("现场核对接线…", self.review_wiring),
-            ("核对设备状态…", self.review_devices),
-            ("运行历史与报告…", self.reports),
-            ("接续中断记录…", self.continue_record),
-            ("打开实验目录", self.open_folder),
+            (ui_text("实验交接摘要…"), self.briefing),
+            (ui_text("绑定已有 Codex 会话…"), self.bind),
+            (ui_text("解除会话关联"), self.unbind),
+            (ui_text("重开发送提示"), self.reopen),
+            (ui_text("记录实验事实…"), self.remember),
+            (ui_text("现场核对接线…"), self.review_wiring),
+            (ui_text("核对设备状态…"), self.review_devices),
+            (ui_text("运行历史与报告…"), self.reports),
+            (ui_text("接续中断记录…"), self.continue_record),
+            (ui_text("打开实验目录"), self.open_folder),
         ]:
             menu.addAction(caption, self.safe(fn))
         extra.setMenu(menu)
@@ -75,15 +80,27 @@ class Tasks(W.QFrame):
         col.addWidget(self.status)
         row = W.QHBoxLayout()
         col.addLayout(row)
-        self.plan = button("edit", "建立运行记录，不启动设备", self.safe(self.create), "手写计划")
-        self.grant = button("settings", "批准一组固定配置采集或撤销", self.safe(self.authorize), "授权")
-        self.pause = button(None, "暂停后停止采集并撤销授权", self.safe(self.toggle), "暂停", "secondary")
-        self.finish = button(None, "确认完成本次记录", self.safe(self.complete), "完成", "secondary")
+        self.plan = button(
+            "edit", ui_text("建立运行记录，不启动设备"), self.safe(self.create), ui_text("手写计划")
+        )
+        self.grant = button(
+            "settings", ui_text("批准一组固定配置采集或撤销"), self.safe(self.authorize), ui_text("授权")
+        )
+        self.pause = button(
+            None,
+            ui_text("暂停后停止采集并撤销授权"),
+            self.safe(self.toggle),
+            ui_text("暂停"),
+            "secondary",
+        )
+        self.finish = button(
+            None, ui_text("确认完成本次记录"), self.safe(self.complete), ui_text("完成"), "secondary"
+        )
         self.stop = button(
             None,
-            "停止共享采集并请求取消仪器任务",
+            ui_text("停止共享采集并请求取消仪器任务"),
             self.safe(lambda: self.control("stop")),
-            "停止实验",
+            ui_text("停止实验"),
             "stop",
         )
         row.addWidget(self.plan)
@@ -102,14 +119,14 @@ class Tasks(W.QFrame):
         return invoke
 
     def error(self, exc):
-        self.host.note("任务 · " + str(exc)[:240])
+        self.host.note(ui_text("任务 · ") + str(exc)[:240])
         self.status.setText(str(exc)[:180])
         self.status.setToolTip(str(exc))
         self.setVisible(True)
 
     def prepare(self):
         if not self.space.path:
-            raise ValueError("请选择实验目录")
+            raise ValueError(ui_text("请选择实验目录"))
         j = self.space.journal
         j.ensure(self.space, self.canvas.graph.model_dump(), self.canvas.filename)
         return j
@@ -118,15 +135,16 @@ class Tasks(W.QFrame):
         from labflow.briefing import render
 
         from .brief_view import view
+        from .i18n import LANG
 
         dialog = W.QDialog(self)
-        dialog.setWindowTitle("实验交接摘要")
+        dialog.setWindowTitle(ui_text("实验交接摘要"))
         dialog.resize(690, 610)
         layout = W.QVBoxLayout(dialog)
         layout.setContentsMargins(18, 14, 18, 14)
         bar = W.QHBoxLayout()
         stamp = title("", "muted")
-        bar.addWidget(title("实验交接"))
+        bar.addWidget(title(ui_text("实验交接")))
         bar.addStretch()
         bar.addWidget(stamp)
         layout.addLayout(bar)
@@ -143,18 +161,31 @@ class Tasks(W.QFrame):
 
         def refresh():
             data = self.host.dispatch({"action": "brief"})
-            stamp.setText("快照   " + data["observed"][:19].replace("T", " ") + " UTC")
+            stamp.setText(ui_text("快照   ") + data["observed"][:19].replace("T", " ") + " UTC")
             content.setHtml(view(data))
-            content.setProperty("snapshotText", render(data))
+            content.setProperty(
+                "snapshotText",
+                render(data)
+                if LANG == "zh"
+                else content.toPlainText()
+                + "\nExperiment ID: "
+                + str(data["experiment_id"])
+                + "\nRevision: "
+                + data["revision"],
+            )
 
         def copy():
             W.QApplication.clipboard().setText(content.property("snapshotText"))
-            stamp.setText("摘要已复制")
+            stamp.setText(ui_text("摘要已复制"))
 
-        actions.addWidget(button(None, "重新读取工作台状态", self.safe(refresh), "刷新", "secondary"))
+        actions.addWidget(
+            button(None, ui_text("重新读取工作台状态"), self.safe(refresh), ui_text("刷新"), "secondary")
+        )
         actions.addStretch()
-        actions.addWidget(button(None, "仅复制文本，不发送消息", copy, "复制摘要", "accent"))
-        actions.addWidget(button(None, "返回实验", dialog.accept, "关闭", "secondary"))
+        actions.addWidget(
+            button(None, ui_text("仅复制文本，不发送消息"), copy, ui_text("复制摘要"), "accent")
+        )
+        actions.addWidget(button(None, ui_text("返回实验"), dialog.accept, ui_text("关闭"), "secondary"))
         refresh()
         dialog.exec()
         dialog.deleteLater()
@@ -170,12 +201,12 @@ class Tasks(W.QFrame):
         from .wiring_review import WiringReview
 
         if not self.space.run or self.space.run["state"] != "running":
-            raise ValueError("请先建立运行记录")
+            raise ValueError(ui_text("请先建立运行记录"))
         if self.review is None:
             dlg = WiringReview(self)
             if not dlg.items:
                 dlg.deleteLater()
-                raise ValueError("没有可核对的实物线缆")
+                raise ValueError(ui_text("没有可核对的实物线缆"))
             self.review = dlg
 
             def release():
@@ -193,32 +224,36 @@ class Tasks(W.QFrame):
 
         self.host.finishable()
         if not self.space.last:
-            raise ValueError("没有中断记录")
+            raise ValueError(ui_text("没有中断记录"))
         if proposal is None:
             proposal = review(self.space, self.canvas.snapshot(), self.space.last["id"])
         prompt = (
-            f"原记录　{proposal['previous']}　{proposal['previous_progress']}%\n"
-            f"目标　{proposal['goal']}\nRaw 文件　{proposal['raw_count']} 个\n"
+            ui_text("原记录\u3000{}\u3000{}%\n目标\u3000{}\nRaw 文件\u3000{} 个\n").format(
+                proposal["previous"],
+                proposal["previous_progress"],
+                proposal["goal"],
+                proposal["raw_count"],
+            )
             + "\n".join(proposal["warnings"])
-            + "\n请先核实现场输出和采集已停止。仅建立新计划，原文件保持不变，不恢复设备权限。"
+            + ui_text("\n请先核实现场输出和采集已停止。仅建立新计划，原文件保持不变，不恢复设备权限。")
         )
         if proposal.get("requirements"):
-            from labflow.acceptance import describe
+            from .i18n import criteria as describe
 
-            prompt += "\n沿用验收条件 · " + describe(proposal["requirements"])
+            prompt += ui_text("\n沿用验收条件 · ") + describe(proposal["requirements"])
         dlg = W.QMessageBox(self)
-        dlg.setWindowTitle("接续中断记录")
+        dlg.setWindowTitle(ui_text("接续中断记录"))
         dlg.setTextFormat(C.Qt.PlainText)
         dlg.setText(prompt)
         dlg.setDetailedText(proposal["plan"])
         dlg.setStandardButtons(W.QMessageBox.Yes | W.QMessageBox.No)
         dlg.setDefaultButton(W.QMessageBox.No)
-        dlg.button(W.QMessageBox.Yes).setText("已核对，建立新记录")
-        dlg.button(W.QMessageBox.No).setText("取消")
+        dlg.button(W.QMessageBox.Yes).setText(ui_text("已核对，建立新记录"))
+        dlg.button(W.QMessageBox.No).setText(ui_text("取消"))
         self.host.busy = True
         try:
             if dlg.exec() != W.QMessageBox.Yes:
-                raise PermissionError("未确认接续")
+                raise PermissionError(ui_text("未确认接续"))
         finally:
             self.host.busy = False
         self.host.poll_devices()
@@ -236,24 +271,24 @@ class Tasks(W.QFrame):
             page = self.space.journal.history(self.space.run, 20, before)
             rows = page["runs"]
             if not rows:
-                raise ValueError("没有更多运行记录")
+                raise ValueError(ui_text("没有更多运行记录"))
             states = dict(
-                completed="已完成",
-                interrupted="中断",
-                failed="失败",
-                cancelled="已取消",
-                running="进行中",
-                paused="已暂停",
-                stopping="停止中",
+                completed=ui_text("已完成"),
+                interrupted=ui_text("中断"),
+                failed=ui_text("失败"),
+                cancelled=ui_text("已取消"),
+                running=ui_text("进行中"),
+                paused=ui_text("已暂停"),
+                stopping=ui_text("停止中"),
             )
             labels = [
                 f"{r['id'][4:19]}　{states.get(r['state'], r['state'])}　{r['goal'][:38]}　{r['id'][-8:]}"
                 for r in rows
             ]
             if page["before"]:
-                labels.append("更早的记录…")
+                labels.append(ui_text("更早的记录…"))
             choice, ok = W.QInputDialog.getItem(
-                self, "运行历史", "选择运行，打开报告或运行目录", labels, 0, False
+                self, ui_text("运行历史"), ui_text("选择运行，打开报告或运行目录"), labels, 0, False
             )
             if not ok:
                 return
@@ -269,7 +304,7 @@ class Tasks(W.QFrame):
 
     def submit_chat(self, work, done):
         if self.pending:
-            raise RuntimeError("正在核对 Codex 会话")
+            raise RuntimeError(ui_text("正在核对 Codex 会话"))
         self.pending = (self.pool.submit(work), self.space.journal, done)
 
     def chat(self, task=""):
@@ -278,14 +313,14 @@ class Tasks(W.QFrame):
             self.retry = 0
             if task:
                 W.QApplication.clipboard().setText(task)
-                raise RuntimeError("首条消息尚未关联，已复制驱动请求，请粘贴到实验会话。")
-            self.host.note("等待 Codex 首条消息。已发送但未匹配时可从更多菜单绑定会话链接。")
+                raise RuntimeError(ui_text("首条消息尚未关联，已复制驱动请求，请粘贴到实验会话。"))
+            self.host.note(ui_text("等待 Codex 首条消息。已发送但未匹配时可从更多菜单绑定会话链接。"))
             return
         self.open_chat(j, task)
 
     def open_chat(self, j, task):
         if self.pending:
-            raise RuntimeError("正在核对 Codex 会话")
+            raise RuntimeError(ui_text("正在核对 Codex 会话"))
         link = chat.url(j.folder, j.meta, task)
         if not j.meta.get("thread"):
             j.commit(pending=True)
@@ -298,9 +333,9 @@ class Tasks(W.QFrame):
         def opened(_):
             if not j.meta.get("thread"):
                 self.retry = 0
-                self.host.note("在 Codex 发送预填首条消息后将自动关联")
+                self.host.note(ui_text("在 Codex 发送预填首条消息后将自动关联"))
             else:
-                self.host.note("已请求打开实验会话")
+                self.host.note(ui_text("已请求打开实验会话"))
 
         self.submit_chat(work, opened)
 
@@ -311,8 +346,8 @@ class Tasks(W.QFrame):
         if (
             W.QMessageBox.question(
                 self,
-                "再次打开",
-                "仅在还没有发送首条消息时重开，以免产生重复会话。继续？",
+                ui_text("再次打开"),
+                ui_text("仅在还没有发送首条消息时重开，以免产生重复会话。继续？"),
                 W.QMessageBox.Yes | W.QMessageBox.No,
                 W.QMessageBox.No,
             )
@@ -323,7 +358,7 @@ class Tasks(W.QFrame):
     def bind(self):
         self.prepare()
         value, ok = W.QInputDialog.getText(
-            self, "绑定本机对话", "粘贴 Codex 会话 ID 或 codex://threads/ 链接"
+            self, ui_text("绑定本机对话"), ui_text("粘贴 Codex 会话 ID 或 codex://threads/ 链接")
         )
         if ok:
             self.submit_chat(lambda: chat.verify(value), self.bound)
@@ -331,31 +366,35 @@ class Tasks(W.QFrame):
     def bound(self, uid):
         if uid:
             self.space.journal.bind(uid)
-            self.host.note("已绑定 Codex · " + uid)
+            self.host.note(ui_text("已绑定 Codex · ") + uid)
 
     def unbind(self):
         if self.pending or self.space.run:
-            raise ValueError("请先结束运行并等待会话操作完成")
+            raise ValueError(ui_text("请先结束运行并等待会话操作完成"))
         if (
-            W.QMessageBox.question(self, "解除关联", "保留 Codex 对话和实验文件，仅移除关联？")
+            W.QMessageBox.question(
+                self, ui_text("解除关联"), ui_text("保留 Codex 对话和实验文件，仅移除关联？")
+            )
             == W.QMessageBox.Yes
         ):
             self.prepare().commit(thread=None, pending=False)
 
     def remember(self):
-        text, ok = W.QInputDialog.getMultiLineText(self, "实验记忆", "记录已确认事实、依据和待复查事项")
+        text, ok = W.QInputDialog.getMultiLineText(
+            self, ui_text("实验记忆"), ui_text("记录已确认事实、依据和待复查事项")
+        )
         if ok:
             self.prepare().append("MEMORY.md", text)
 
     def create(self):
         dlg = W.QDialog(self)
-        dlg.setWindowTitle("建立实验记录")
+        dlg.setWindowTitle(ui_text("建立实验记录"))
         dlg.resize(480, 320)
         box = W.QVBoxLayout(dlg)
         goal = W.QLineEdit(self.canvas.graph.context.goal)
-        goal.setPlaceholderText("实验目标")
+        goal.setPlaceholderText(ui_text("实验目标"))
         plan = W.QPlainTextEdit()
-        plan.setPlaceholderText("每行一步。建立记录不会启动仪器。")
+        plan.setPlaceholderText(ui_text("每行一步。建立记录不会启动仪器。"))
         plan.setMinimumHeight(126)
         last = self.space.last
         if last:
@@ -363,12 +402,12 @@ class Tasks(W.QFrame):
             plan.setPlainText(last["plan"])
         box.addWidget(goal)
         box.addWidget(plan)
-        criteria = W.QCheckBox("约定波形研究验收条件")
+        criteria = W.QCheckBox(ui_text("约定波形研究验收条件"))
         box.addWidget(criteria)
         form = W.QWidget()
         opts = W.QFormLayout(form)
         trace = W.QLineEdit()
-        trace.setPlaceholderText("归档中的波形字段，例如 samples")
+        trace.setPlaceholderText(ui_text("归档中的波形字段，例如 samples"))
         channel = W.QSpinBox()
         channel.setRange(0, 65535)
         count = W.QSpinBox()
@@ -379,27 +418,27 @@ class Tasks(W.QFrame):
         roi.setValue(1)
         mode = W.QComboBox()
         for name, key in [
-            ("留出验证", "holdout"),
-            ("另做冻结参数复验", "replicate"),
-            ("另一来源归档复验", "separate_archive"),
+            (ui_text("留出验证"), "holdout"),
+            (ui_text("另做冻结参数复验"), "replicate"),
+            (ui_text("另一来源归档复验"), "separate_archive"),
         ]:
             mode.addItem(name, key)
-        interval = W.QCheckBox("需要候选减参考的差值区间")
+        interval = W.QCheckBox(ui_text("需要候选减参考的差值区间"))
         interval.setChecked(True)
-        opts.addRow("波形字段", trace)
-        opts.addRow("通道", channel)
-        opts.addRow("每段有效事件下限", count)
-        opts.addRow("每个谱峰区计数下限", roi)
-        opts.addRow("验证方式", mode)
+        opts.addRow(ui_text("波形字段"), trace)
+        opts.addRow(ui_text("通道"), channel)
+        opts.addRow(ui_text("每段有效事件下限"), count)
+        opts.addRow(ui_text("每个谱峰区计数下限"), roi)
+        opts.addRow(ui_text("验证方式"), mode)
         opts.addRow(interval)
         criteria.toggled.connect(form.setVisible)
         form.hide()
         box.addWidget(form)
-        box.addWidget(button(None, "建立记录", dlg.accept, "建立记录", "accent"))
+        box.addWidget(button(None, ui_text("建立记录"), dlg.accept, ui_text("建立记录"), "accent"))
         if not dlg.exec():
             return
         if not plan.toPlainText().strip() or max(len(plan.toPlainText()), len(goal.text())) > 2000:
-            raise ValueError("需填写步骤，目标和计划各限 2000 字")
+            raise ValueError(ui_text("需填写步骤，目标和计划各限 2000 字"))
         self.host.finishable()
         self.prepare()
         req = None
@@ -415,7 +454,7 @@ class Tasks(W.QFrame):
         self.space.start(self.canvas.snapshot(), goal.text(), plan.toPlainText(), requirements=req)
         if self.host._session:
             self.host.session.root = self.space.raw()
-        self.host.note("已建立实验记录")
+        self.host.note(ui_text("已建立实验记录"))
 
     def step(self):
         r = self.space.run
@@ -423,17 +462,22 @@ class Tasks(W.QFrame):
         if not r or index < 0 or r["state"] != "running" or not r.get("steps"):
             return
         names = {
-            "进行中": "running",
-            "完成": "completed",
-            "跳过": "skipped",
-            "失败": "failed",
-            "待执行": "waiting",
+            ui_text("进行中"): "running",
+            ui_text("完成"): "completed",
+            ui_text("跳过"): "skipped",
+            ui_text("失败"): "failed",
+            ui_text("待执行"): "waiting",
         }
         name, ok = W.QInputDialog.getItem(
-            self, "更新步骤", r["steps"][index]["title"], list(names), 0, False
+            self, ui_text("更新步骤"), r["steps"][index]["title"], list(names), 0, False
         )
         if ok:
-            self.space.update(r["id"], f"步骤 {index + 1} · {name}", step=index, step_status=names[name])
+            self.space.update(
+                r["id"],
+                ui_text("步骤 {} · {}").format(index + 1, name),
+                step=index,
+                step_status=names[name],
+            )
             self.host.note(self.space.run["message"])
 
     def complete(self):
@@ -442,15 +486,15 @@ class Tasks(W.QFrame):
         if (
             W.QMessageBox.question(
                 self,
-                "确认完成",
-                "请确认目标已达成且设备已停稳。结束记录？",
+                ui_text("确认完成"),
+                ui_text("请确认目标已达成且设备已停稳。结束记录？"),
                 W.QMessageBox.Yes | W.QMessageBox.No,
                 W.QMessageBox.No,
             )
             == W.QMessageBox.Yes
         ):
             self.host.finishable()
-            self.space.update(r["id"], "现场确认完成", state="completed")
+            self.space.update(r["id"], ui_text("现场确认完成"), state="completed")
             self.host.after_run()
 
     def revoke(self):
@@ -460,14 +504,14 @@ class Tasks(W.QFrame):
             try:
                 rpc("revoke", token=token, timeout=2)
             except Exception as exc:
-                self.host.note("本地授权已清除，服务撤销未确认 · " + str(exc))
+                self.host.note(ui_text("本地授权已清除，服务撤销未确认 · ") + str(exc))
 
     def authorize(self):
         if self.token:
             return self.revoke()
         r = self.space.run
         if not r or r["state"] != "running" or not self.host.supervised.isChecked():
-            raise PermissionError("请建立记录并开启逐次确认")
+            raise PermissionError(ui_text("请建立记录并开启逐次确认"))
         self.host.finishable()
         candidates = {
             self.canvas.link_id(n): n
@@ -475,32 +519,32 @@ class Tasks(W.QFrame):
             if self.canvas.adapter(n) == "dt5740" and self.canvas.link_id(n)
         }
         if len(candidates) != 1:
-            raise ValueError("请先在画布绑定共享服务的 DT5740")
+            raise ValueError(ui_text("请先在画布绑定共享服务的 DT5740"))
         key, node = next(iter(candidates.items()))
         lease = self.host.service_state["links"][key]["lease"]
         dlg = W.QDialog(self)
-        dlg.setWindowTitle("批准固定配置重复采集 · " + key)
+        dlg.setWindowTitle(ui_text("批准固定配置重复采集 · ") + key)
         f = W.QFormLayout(dlg)
         fields = {}
         for k, name, default, high in [
-            ("minutes", "授权有效期 (min)", 10, 120),
-            ("seconds", "单次最长 (s)", 30, 3600),
-            ("targets", "累计目标事件数", 10000, 10000000),
-            ("starts", "最多启动次数", 1, 100),
+            ("minutes", ui_text("授权有效期 (min)"), 10, 120),
+            ("seconds", ui_text("单次最长 (s)"), 30, 3600),
+            ("targets", ui_text("累计目标事件数"), 10000, 10000000),
+            ("starts", ui_text("最多启动次数"), 1, 100),
         ]:
             w = W.QSpinBox()
             w.setRange(1, high)
             w.setValue(default)
             fields[k] = w
             f.addRow(name, w)
-        f.addRow(W.QLabel("按整块读出，末块可能超出目标。未授权任何参数写入。"))
-        f.addRow(button(None, "核对配置", dlg.accept, "核对配置", "accent"))
+        f.addRow(W.QLabel(ui_text("按整块读出，末块可能超出目标。未授权任何参数写入。")))
+        f.addRow(button(None, ui_text("核对配置"), dlg.accept, ui_text("核对配置"), "accent"))
         if not dlg.exec():
             return
         limits = Limits(**{k: w.value() for k, w in fields.items()})
 
         def approve(detail):
-            self.canvas.approve("授权重复采集", asjson(detail))
+            self.canvas.approve(ui_text("授权重复采集"), asjson(detail))
             return self.space.run is r and detail["lease"] == lease and detail["key"] == key
 
         grant = rpc(
@@ -518,7 +562,7 @@ class Tasks(W.QFrame):
         self.permit = dict(
             **grant["limits"], node=node.id, key=key, lease=lease, revision=self.canvas.revision()
         )
-        self.host.note("固定配置采集授权 · " + asjson(self.permit))
+        self.host.note(ui_text("固定配置采集授权 · ") + asjson(self.permit))
 
     def acquire(self, params):
         r = self.space.run
@@ -531,13 +575,13 @@ class Tasks(W.QFrame):
             or self.permit["revision"] != self.canvas.revision()
         ):
             self.revoke()
-            raise PermissionError("授权失效")
+            raise PermissionError(ui_text("授权失效"))
         try:
             result = rpc("budget_start", token=self.token, run_id=r["id"], params=params, timeout=45)
             self.permit["starts"] -= 1
             self.permit["targets"] -= params["target_events"]
             self.host.session.status()
-            self.host.note("已按授权启动 · " + asjson(params))
+            self.host.note(ui_text("已按授权启动 · ") + asjson(params))
             return result
         except Exception:
             self.revoke()
@@ -549,22 +593,22 @@ class Tasks(W.QFrame):
     def control(self, action):
         r = self.space.run
         if not r:
-            raise ValueError("没有当前记录")
+            raise ValueError(ui_text("没有当前记录"))
         if action == "resume":
             if r["state"] != "paused":
-                raise ValueError("记录未暂停")
+                raise ValueError(ui_text("记录未暂停"))
             self.host.finishable()
-            result = self.space.update(r["id"], "已恢复计划，需重新授权", state="running")
+            result = self.space.update(r["id"], ui_text("已恢复计划，需重新授权"), state="running")
         else:
             if action not in ("pause", "stop"):
-                raise ValueError("无效操作")
+                raise ValueError(ui_text("无效操作"))
             self.revoke()
             self.analysis.cancel()
             stopping = action == "stop" or r["state"] == "stopping"
             try:
                 result = self.space.update(
                     r["id"],
-                    "请求停止" if stopping else "暂停计划并请求停止采集",
+                    ui_text("请求停止") if stopping else ui_text("暂停计划并请求停止采集"),
                     state="stopping" if stopping else "paused",
                 )
             finally:
@@ -601,7 +645,7 @@ class Tasks(W.QFrame):
             ):
                 return
             self.space.update(
-                self.space.run["id"], "记录已取消，未控制的外部程序需另行核对", state="cancelled"
+                self.space.run["id"], ui_text("记录已取消，未控制的外部程序需另行核对"), state="cancelled"
             )
             self.host.after_run()
 
@@ -643,26 +687,28 @@ class Tasks(W.QFrame):
             return
         self.last = signature
         self.chat_button.setText(
-            "核对中…"
+            ui_text("核对中…")
             if self.pending
-            else "继续对话"
+            else ui_text("继续对话")
             if j.meta.get("thread")
-            else "等待首条消息"
+            else ui_text("等待首条消息")
             if j.meta.get("pending")
-            else "打开 Codex"
+            else ui_text("打开 Codex")
         )
-        self.chat_button.setToolTip(j.meta.get("thread") or "首次请在 Codex 发送预填消息，之后自动关联")
-        self.header.setText(last["goal"][:44] if last else "实验任务")
+        self.chat_button.setToolTip(
+            j.meta.get("thread") or ui_text("首次请在 Codex 发送预填消息，之后自动关联")
+        )
+        self.header.setText(last["goal"][:44] if last else ui_text("实验任务"))
         self.list.clear()
         labels = dict(
-            waiting="待执行",
-            running="进行中",
-            completed="已完成",
-            skipped="已跳过",
-            failed="失败",
-            cancelled="已取消",
-            paused="已暂停",
-            stopping="待核对停止",
+            waiting=ui_text("待执行"),
+            running=ui_text("进行中"),
+            completed=ui_text("已完成"),
+            skipped=ui_text("已跳过"),
+            failed=ui_text("失败"),
+            cancelled=ui_text("已取消"),
+            paused=ui_text("已暂停"),
+            stopping=ui_text("待核对停止"),
         )
         if last:
             for i, item in enumerate(last.get("steps", [])):
@@ -670,14 +716,16 @@ class Tasks(W.QFrame):
             if not self.list.count():
                 self.list.addItem(last["plan"])
         else:
-            self.list.addItem("在 Codex 讨论实验目标，或直接新建计划。")
+            self.list.addItem(ui_text("在 Codex 讨论实验目标，或直接新建计划。"))
         self.progress.setVisible(bool(last))
         self.progress.setValue(last["progress"] if last else 0)
         info = (
-            "双击步骤更新状态"
+            ui_text("双击步骤更新状态")
             if not last
             else (
-                labels[last["state"]] if r or last.get("finished") else "上次记录中断，核实设备后新建计划"
+                labels[last["state"]]
+                if r or last.get("finished")
+                else ui_text("上次记录中断，核实设备后新建计划")
             )
             + "   "
             + str(last["progress"])
@@ -685,41 +733,49 @@ class Tasks(W.QFrame):
             + last["message"]
         )
         if raw.get("state") == "checking":
-            info += f" · 核对原始文件 {raw['done']}/{raw['total']}"
+            info += ui_text(" · 核对原始文件 {}/{}").format(raw["done"], raw["total"])
         elif raw.get("issues") or raw.get("error"):
             info += " · " + str(raw.get("error") or raw["issues"][0]["reason"])
         elif raw.get("files"):
-            info += f" · Raw {raw['files']} 个文件"
+            info += ui_text(" · Raw {} 个文件").format(raw["files"])
         if self.permit:
-            info += f" · 剩余 {self.permit['starts']} 次 / 目标 {self.permit['targets']}"
+            info += ui_text(" · 剩余 {} 次 / 目标 {}").format(
+                self.permit["starts"], self.permit["targets"]
+            )
         if analysis:
             progress = analysis["progress"]
             info = (
-                "正在取消分析"
+                ui_text("正在取消分析")
                 if analysis.get("cancel_requested")
-                else "离线分析 · " + progress.get("message", "准备中")
+                else ui_text("离线分析 · ") + progress.get("message", ui_text("准备中"))
             )
             if progress.get("total") and progress["stage"] in ("training", "validation"):
-                info += f" · 已扫描 {progress['done']}/{progress['total']} 行"
+                info += ui_text(" · 已扫描 {}/{} 行").format(progress["done"], progress["total"])
         if r and r.get("requirements") and not analysis:
             from labflow.acceptance import evaluate
 
             result = evaluate(r)
-            info = ("验收已满足" if result["met"] else "待验收 · " + result["missing"][0]) + "   " + info
+            info = (
+                (ui_text("验收已满足") if result["met"] else ui_text("待验收 · ") + result["missing"][0])
+                + "   "
+                + info
+            )
         if self.host.service_error:
-            info = "设备待核对 · " + self.host.service_error
+            info = ui_text("设备待核对 · ") + self.host.service_error
         self.status.setText(info)
         self.status.setToolTip(info)
         self.plan.setVisible(not r)
         for w in (self.grant, self.pause, self.finish, self.stop):
             w.setVisible(bool(r))
-        self.pause.setText("继续" if r and r["state"] == "paused" else "暂停")
+        self.pause.setText(ui_text("继续") if r and r["state"] == "paused" else ui_text("暂停"))
         self.pause.setEnabled(bool(r and r["state"] != "stopping"))
-        self.grant.setText("撤销授权" if self.token else "授权")
+        self.grant.setText(ui_text("撤销授权") if self.token else ui_text("授权"))
         self.grant.setEnabled(
             bool(self.token or (r and r["state"] == "running" and not self.host.service_error))
         )
         self.finish.setEnabled(
             bool(r and r["state"] == "running" and not self.analysis.busy and not self.host.service_error)
         )
-        self.toggle_button.setText("任务 " + str(last["progress"]) + "%" if r else "实验任务")
+        self.toggle_button.setText(
+            ui_text("任务 ") + str(last["progress"]) + "%" if r else ui_text("实验任务")
+        )

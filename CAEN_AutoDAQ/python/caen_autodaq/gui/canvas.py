@@ -10,6 +10,7 @@ from PySide6 import QtWidgets as W
 
 from ..storage import asjson
 from . import workspace_ui as ui
+from .i18n import experiment_name, model_text, node_name, status_text, ui_text, warning_text
 
 Qt = C.Qt
 COLORS = {
@@ -21,7 +22,21 @@ COLORS = {
     "other": "#566d7c",
     "data": "#258941",
 }
-SIGNALS = dict(zip(COLORS, ["模拟", "电荷", "触发", "电源", "时钟", "其他", "数据"], strict=True))
+SIGNALS = dict(
+    zip(
+        COLORS,
+        [
+            ui_text("模拟"),
+            ui_text("电荷"),
+            ui_text("触发"),
+            ui_text("电源"),
+            ui_text("时钟"),
+            ui_text("其他"),
+            ui_text("数据"),
+        ],
+        strict=True,
+    )
+)
 
 
 def path(a, b):
@@ -85,7 +100,7 @@ class Card(W.QGraphicsPathItem):
                 if not self.photo and n.id not in view.panel.sides:
                     self.photo = face(root, n.kind, "back")
             except Exception as exc:
-                self.setToolTip("照片不可用 · " + str(exc))
+                self.setToolTip(ui_text("照片不可用 · ") + str(exc))
         start = 79
         if self.photo:
             _, pix, pins = self.photo
@@ -117,7 +132,7 @@ class Card(W.QGraphicsPathItem):
             count[right] += 1
             socket = PortItem(self, p, width if right else 0, y)
             view.ports[socket.key] = socket
-            t = text(self, p.name, 14, y - 10, 96, COLORS[p.signal], 12, True)
+            t = text(self, model_text(model, p.name), 14, y - 10, 96, COLORS[p.signal], 12, True)
             if right:
                 t.setX(width - 14 - t.boundingRect().width())
         box = G.QPainterPath()
@@ -125,7 +140,9 @@ class Card(W.QGraphicsPathItem):
         if len(model.ports) > 8:
             text(
                 self,
-                f"可展开 · 共 {len(model.ports)} 个端口" if compact else "可收起未接端口",
+                ui_text("可展开 · 共 {} 个端口").format(len(model.ports))
+                if compact
+                else ui_text("可收起未接端口"),
                 14,
                 height - 3,
                 200,
@@ -140,7 +157,7 @@ class Card(W.QGraphicsPathItem):
         badge.setScale(0.5)
         badge.setPos(13, 17)
         badge.setAcceptedMouseButtons(Qt.NoButton)
-        text(self, n.name, 45, 7, 170, "#1d2b42", 14, True)
+        text(self, node_name(n, model), 45, 7, 170, "#1d2b42", 14, True)
         self.state = text(self, "", 45, 30, 170, size=12)
         rule = W.QGraphicsLineItem(12, 60, width - 12, 60, self)
         rule.setPen(G.QPen(G.QColor("#dde6ec")))
@@ -334,7 +351,7 @@ class View(W.QGraphicsView):
                     "wire", source=a.key[0], output=a.key[1], target=b.key[0], input=b.key[1]
                 )
             else:
-                self.panel.message("请将连线拖到端口圆点上")
+                self.panel.message(ui_text("请将连线拖到端口圆点上"))
             return
         super().mouseReleaseEvent(e)
 
@@ -389,7 +406,7 @@ class View(W.QGraphicsView):
         try:
             g = Layout.model_validate(data)
             if g != self.panel.graph:
-                self.panel.commit(g, "移动节点", render=False)
+                self.panel.commit(g, ui_text("移动节点"), render=False)
         except ValueError as exc:
             self.panel.message(str(exc))
             C.QTimer.singleShot(0, self.render_graph)
@@ -448,28 +465,32 @@ class Canvas(W.QWidget):
         ui.library_items(self)
         self.view.render_graph()
         self.selection()
-        self.hint.setText("拖动端口接线，双击模块打开面板")
+        self.hint.setText(ui_text("拖动端口接线，双击模块打开面板"))
 
     def sync(self):
         g = self.graph
         self.undo_btn.setEnabled(bool(self.history))
         self.zoom_value.setText(f"{self.view.transform().m11():.0%}")
         self.title.setToolTip(g.name)
-        self.host.setWindowTitle(g.name + (" *" if self.dirty else "") + " — LabFlow")
+        self.host.setWindowTitle(experiment_name(g.name) + (" *" if self.dirty else "") + " — LabFlow")
         self.title.setText(
-            self.title.fontMetrics().elidedText(g.name, Qt.ElideRight, max(32, self.title.width() - 16))
+            self.title.fontMetrics().elidedText(
+                experiment_name(g.name), Qt.ElideRight, max(32, self.title.width() - 16)
+            )
             + ("  •" if self.dirty else "")
         )
         warnings = g.warnings
         self.count.setText(
-            f"{len(g.nodes)} 个模块    {len(g.cables)} 条连接"
+            ui_text("{} 个模块    {} 条连接").format(len(g.nodes), len(g.cables))
             + (f"   ⚠ {len(warnings)}" if warnings else "")
         )
-        self.count.setToolTip("\n".join(f"{k} · {', '.join(v)}" for k, v in warnings.items()))
+        self.count.setToolTip(
+            "\n".join(f"{k} · {', '.join(warning_text(x) for x in v)}" for k, v in warnings.items())
+        )
         for n in g.nodes:
             card = self.view.cards[n.id]
             status = self.status(n)
-            card.state.setText(status)
+            card.state.setText(status_text(status))
             card.state.setBrush(G.QColor("#167456" if n.id in self.bindings else "#687589"))
 
     def link_id(self, n):
@@ -557,7 +578,7 @@ class Canvas(W.QWidget):
 
     def check_edit(self):
         if self.host.active or self.host.busy or self.task or self.host.space.run:
-            raise ValueError("采集或确认期间画布锁定")
+            raise ValueError(ui_text("采集或确认期间画布锁定"))
 
     def commit(self, g, description, render=True):
         self.check_edit()
@@ -577,15 +598,15 @@ class Canvas(W.QWidget):
             self.commit(
                 graph,
                 {
-                    "context": "实验目标已更新",
-                    "parameters": "参数已保存",
-                    "wire": "接线完成"
+                    "context": ui_text("实验目标已更新"),
+                    "parameters": ui_text("参数已保存"),
+                    "wire": ui_text("接线完成")
                     + (" · ⚠ " + "，".join(graph.warnings[key]) if key in graph.warnings else ""),
-                    "add": "添加模块",
-                    "remove": "已删除",
-                    "update": "已更新属性",
-                    "title": "实验改名",
-                    "import": "已导入仪器",
+                    "add": ui_text("添加模块"),
+                    "remove": ui_text("已删除"),
+                    "update": ui_text("已更新属性"),
+                    "title": ui_text("实验改名"),
+                    "import": ui_text("已导入仪器"),
                 }[op],
             )
             self.focus(key, False)
@@ -602,7 +623,7 @@ class Canvas(W.QWidget):
         if not self.history:
             return
         old = self.history.pop()
-        self.commit(old, "已撤销")
+        self.commit(old, ui_text("已撤销"))
         self.history.pop()
         self.undo_btn.setEnabled(bool(self.history))
 
@@ -651,7 +672,7 @@ class Canvas(W.QWidget):
             n = self.graph.node(uid)
             if uid in self.bindings:
                 self.bindings.pop(uid)
-                self.host.note("解除绑定 · " + n.name)
+                self.host.note(ui_text("解除绑定 · ") + n.name)
             else:
                 self.host.poll_devices()
                 links = {
@@ -665,7 +686,7 @@ class Canvas(W.QWidget):
                     key = next(iter(links))
                     if len(links) > 1:
                         key, ok = W.QInputDialog.getItem(
-                            self, "选择设备", "设备编号", list(links), 0, False
+                            self, ui_text("选择设备"), ui_text("设备编号"), list(links), 0, False
                         )
                         if not ok:
                             return
@@ -673,7 +694,7 @@ class Canvas(W.QWidget):
                 elif self.adapter(n) == "dt5740":
                     state = self.host.session.status()
                     if not state["connected"]:
-                        raise ValueError("请先在连接管理或 WaveDAQ 中连接")
+                        raise ValueError(ui_text("请先在连接管理或 WaveDAQ 中连接"))
                     serial = str(state["board"]["serial"])
                 elif self.adapter(n) in ("scope", "generator"):
                     from labflow.tek import _config
@@ -681,19 +702,19 @@ class Canvas(W.QWidget):
                     try:
                         serial = _config(self.adapter(n), True)["serial"]
                     except PermissionError as exc:
-                        raise ValueError("请先在连接管理中连接该仪器") from exc
+                        raise ValueError(ui_text("请先在连接管理中连接该仪器")) from exc
                 else:
-                    raise ValueError("请先在连接管理中连接设备")
+                    raise ValueError(ui_text("请先在连接管理中连接设备"))
                 if any(
                     self.adapter(v) == self.adapter(n) and self.bindings.get(v.id) == serial
                     for v in self.graph.nodes
                 ):
-                    raise ValueError("同一个序列号已绑定其他节点")
+                    raise ValueError(ui_text("同一个序列号已绑定其他节点"))
                 if (
                     W.QMessageBox.question(
                         self,
-                        "绑定本次会话",
-                        f"将 {n.name} 绑定到序列号 {serial}？请核对仪器和实际接线。",
+                        ui_text("绑定本次会话"),
+                        ui_text("将 {} 绑定到序列号 {}？请核对仪器和实际接线。").format(n.name, serial),
                         W.QMessageBox.Yes | W.QMessageBox.No,
                         W.QMessageBox.No,
                     )
@@ -701,7 +722,7 @@ class Canvas(W.QWidget):
                 ):
                     return
                 self.bindings[uid] = serial
-                self.host.note("已绑定 · " + n.name + " · " + serial)
+                self.host.note(ui_text("已绑定 · ") + n.name + " · " + serial)
             self.sync()
             self.selection()
         except Exception as e:
@@ -712,7 +733,10 @@ class Canvas(W.QWidget):
         if not uid:
             return
         if any(uid in (w.source, w.target) for w in self.graph.cables):
-            if W.QMessageBox.question(self, "删除节点", "同时移除关联接线？") != W.QMessageBox.Yes:
+            if (
+                W.QMessageBox.question(self, ui_text("删除节点"), ui_text("同时移除关联接线？"))
+                != W.QMessageBox.Yes
+            ):
                 return
         self.apply("remove", id=uid)
 
@@ -721,29 +745,31 @@ class Canvas(W.QWidget):
         for obj in [*self.graph.nodes, *self.graph.cables]:
             if obj.id != uid:
                 continue
-            name, ok = W.QInputDialog.getText(self, "属性", "名称", text=obj.name)
+            name, ok = W.QInputDialog.getText(self, ui_text("属性"), ui_text("名称"), text=obj.name)
             if not ok:
                 return
             note, ok = W.QInputDialog.getMultiLineText(
-                self, "属性", "备注、参数、线缆、阻抗或衰减", obj.note
+                self, ui_text("属性"), ui_text("备注、参数、线缆、阻抗或衰减"), obj.note
             )
             if ok:
                 self.apply("update", id=uid, name=name, note=note)
             break
 
     def rename(self):
-        value, ok = W.QInputDialog.getText(self, "实验名称", "名称", text=self.graph.name)
+        value, ok = W.QInputDialog.getText(
+            self, ui_text("实验名称"), ui_text("名称"), text=self.graph.name
+        )
         if ok:
             self.apply("title", name=value)
 
     def create(self):
-        name, ok = W.QInputDialog.getText(self, "创建自定义模块", "仪器名称")
+        name, ok = W.QInputDialog.getText(self, ui_text("创建自定义模块"), ui_text("仪器名称"))
         if not ok:
             return
         value, ok = W.QInputDialog.getMultiLineText(
             self,
-            "端口定义",
-            "每行填写 端口名,方向,信号类型\n方向 in / out    信号 " + " / ".join(COLORS),
+            ui_text("端口定义"),
+            ui_text("每行填写 端口名,方向,信号类型\n方向 in / out    信号 ") + " / ".join(COLORS),
             "IN,in,analog\nOUT,out,analog",
         )
         if not ok:
@@ -770,7 +796,7 @@ class Canvas(W.QWidget):
             model = model.model_copy(update=dict(id=key, sources=model.sources or ["本地手动录入"]))
             path = self.host.space.path / "Instruments" / (key + ".instrument.json")
             if path.exists() or key in self.models():
-                raise ValueError("同名仪器已存在")
+                raise ValueError(ui_text("同名仪器已存在"))
             save(path, model.model_dump())
             self.host.reload_library(True)
             return key
@@ -782,7 +808,7 @@ class Canvas(W.QWidget):
         return key
 
     def import_dialog(self):
-        filename, _ = W.QFileDialog.getOpenFileName(self, "导入模块", "", "JSON (*.json)")
+        filename, _ = W.QFileDialog.getOpenFileName(self, ui_text("导入模块"), "", "JSON (*.json)")
         if filename:
             try:
                 self.add_model(read_json(Path(filename)))
@@ -792,18 +818,20 @@ class Canvas(W.QWidget):
     def export_part(self):
         item = self.lib.currentItem()
         if not item or not item.data(Qt.UserRole) or item.isHidden():
-            return self.message("请先在左侧选中仪器")
+            return self.message(ui_text("请先在左侧选中仪器"))
         key = item.data(Qt.UserRole)
         m = self.models()[key]
         dst = W.QFileDialog.getSaveFileName(
             self,
-            "导出模块",
+            ui_text("导出模块"),
             str((self.host.space.path or Path.home()) / (key + ".instrument.json")),
             "JSON (*.json)",
         )[0]
         if dst:
             self.write(
-                m.model_copy(update=dict(id=key, sources=m.sources or ["画布导出"])), "导出模块", dst
+                m.model_copy(update=dict(id=key, sources=m.sources or ["画布导出"])),
+                ui_text("导出模块"),
+                dst,
             )
 
     def write(self, obj, title, path=None):
@@ -838,7 +866,7 @@ class Canvas(W.QWidget):
             self.message(e)
 
     def save(self, another=False):
-        path = self.write(self.graph, "保存实验", None if another else self.filename)
+        path = self.write(self.graph, ui_text("保存实验"), None if another else self.filename)
         if not path:
             return False
         self.filename = path
@@ -846,10 +874,10 @@ class Canvas(W.QWidget):
             try:
                 self.host.space.journal.ensure(self.host.space, self.graph.model_dump(), path)
             except Exception as exc:
-                self.message("画布已保存，实验目录未同步 · " + str(exc))
+                self.message(ui_text("画布已保存，实验目录未同步 · ") + str(exc))
         self.dirty = False
         self.sync()
-        self.host.note("画布已保存 · " + path)
+        self.host.note(ui_text("画布已保存 · ") + path)
         return True
 
     def discard(self):
@@ -857,8 +885,8 @@ class Canvas(W.QWidget):
             return True
         choice = W.QMessageBox.warning(
             self,
-            "实验尚未保存",
-            "保存当前实验画布吗？",
+            ui_text("实验尚未保存"),
+            ui_text("保存当前实验画布吗？"),
             W.QMessageBox.Save | W.QMessageBox.Discard | W.QMessageBox.Cancel,
             W.QMessageBox.Save,
         )
@@ -888,14 +916,14 @@ class Canvas(W.QWidget):
             self.dirty = False
             self.refresh()
             self.view.fit()
-            self.host.note("已打开实验 · " + graph.name)
+            self.host.note(ui_text("已打开实验 · ") + graph.name)
         except Exception as e:
             self.message(e)
 
     def open_file(self):
         filename, _ = W.QFileDialog.getOpenFileName(
             self,
-            "打开实验",
+            ui_text("打开实验"),
             str(self.host.space.path / "Experiments") if self.host.space.path else "",
             "JSON (*.json)",
         )
@@ -908,8 +936,8 @@ class Canvas(W.QWidget):
             box = W.QMessageBox(self)
             box.setWindowTitle(title)
             box.setTextFormat(Qt.PlainText)
-            if title == "确认建立实验记录" and (len(detail) > 400 or detail.count("\n") > 10):
-                box.setText("请核对完整计划和条件。建立记录不会启动设备。")
+            if title == ui_text("确认建立实验记录") and (len(detail) > 400 or detail.count("\n") > 10):
+                box.setText(ui_text("请核对完整计划和条件。建立记录不会启动设备。"))
                 preview = W.QPlainTextEdit()
                 preview.setReadOnly(True)
                 preview.setPlainText(detail)
@@ -921,7 +949,7 @@ class Canvas(W.QWidget):
             box.setStandardButtons(W.QMessageBox.Yes | W.QMessageBox.No)
             box.setDefaultButton(W.QMessageBox.No)
             if box.exec() != W.QMessageBox.Yes or not self.host.supervised.isChecked():
-                raise PermissionError("操作未批准")
+                raise PermissionError(ui_text("操作未批准"))
         finally:
             self.host.busy = False
 
@@ -932,30 +960,32 @@ class Canvas(W.QWidget):
         if command == "tek_status":
             return self.tek_status
         if self.host.busy:
-            raise ValueError("正在确认")
+            raise ValueError(ui_text("正在确认"))
         if command == "focus":
             if not self.focus(msg["node"]):
-                raise ValueError("找不到对象")
+                raise ValueError(ui_text("找不到对象"))
             self.host.show()
             self.host.raise_()
-            self.host.note("AI · 定位 " + msg["node"])
+            self.host.note(ui_text("AI · 定位 ") + msg["node"])
             return {"selected": msg["node"]}
         if msg["revision"] != self.revision():
-            raise ValueError("画布已变化，请重新读取")
+            raise ValueError(ui_text("画布已变化，请重新读取"))
         params = msg["params"]
         op = msg["operation"]
         if command == "edit_experiment":
             self.check_edit()
             if not self.host.supervised.isChecked():
-                raise PermissionError("需要桌面监督模式")
+                raise PermissionError(ui_text("需要桌面监督模式"))
             if op not in ("add", "wire", "update", "remove", "title", "parameters", "context"):
-                raise ValueError("不支持该编辑")
+                raise ValueError(ui_text("不支持该编辑"))
             graph, key = self.graph.edit(op, installed=self.models(), **params)
             self.approve(
-                "确认 AI 编辑",
-                f"实验 {self.graph.name}\n{op}   {asjson(params)}\n仅修改画布。移除节点将同时移除关联接线。",
+                ui_text("确认 AI 编辑"),
+                ui_text("实验 {}\n{}   {}\n仅修改画布。移除节点将同时移除关联接线。").format(
+                    self.graph.name, op, asjson(params)
+                ),
             )
-            self.commit(graph, "AI · 画布已更新 · " + op)
+            self.commit(graph, ui_text("AI · 画布已更新 · ") + op)
             self.host.show()
             self.host.raise_()
             self.focus(key)
@@ -963,29 +993,29 @@ class Canvas(W.QWidget):
         node = self.graph.node(msg["node"])
         serial = self.bindings.get(node.id)
         if self.adapter(node) in self.host.disabled:
-            raise PermissionError("插件已停用")
+            raise PermissionError(ui_text("插件已停用"))
         if not serial or op not in self.actions(node):
-            raise PermissionError("请在画布绑定可用仪器并选择支持的操作")
+            raise PermissionError(ui_text("请在画布绑定可用仪器并选择支持的操作"))
         if self.adapter(node) == "dt5740":
             state = self.host.session.status()
             if not state["connected"] or str(state["board"]["serial"]) != serial:
-                raise PermissionError("设备绑定失效")
+                raise PermissionError(ui_text("设备绑定失效"))
             if op == "start":
                 if (
                     not set(params) <= {"seconds", "target_events", "idle_timeout_s"}
                     or type(params.get("seconds")) is not int
                 ):
-                    raise ValueError("请指定整秒时长 seconds")
+                    raise ValueError(ui_text("请指定整秒时长 seconds"))
             elif op == "configure":
                 if set(params) != {"group", "threshold"} or not all(
                     type(v) is int for v in params.values()
                 ):
-                    raise ValueError("需要 group 和 threshold")
+                    raise ValueError(ui_text("需要 group 和 threshold"))
             elif params:
-                raise ValueError("无需参数")
+                raise ValueError(ui_text("无需参数"))
             if op == "start" and self.tasks.token:
                 if self.tasks.permit["node"] != node.id:
-                    raise PermissionError("授权节点不匹配")
+                    raise PermissionError(ui_text("授权节点不匹配"))
                 return self.tasks.acquire(params)
             if op == "configure":
                 self.tasks.revoke()
@@ -995,6 +1025,6 @@ class Canvas(W.QWidget):
 
             key = self.link_id(node)
             if not key:
-                raise ValueError("请重新连接")
+                raise ValueError(ui_text("请重新连接"))
             return call(key, op, params)
         return self.tek.tek_request(node, op, params, serial)

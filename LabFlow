@@ -2,6 +2,12 @@
 set -euo pipefail
 root=$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")
 project="$root/CAEN_AutoDAQ"
+if [[ ${1:-} == --lang ]]; then
+    case "${2:-}" in
+        zh|en) export LABFLOW_LANG="$2"; shift 2 ;;
+        *) echo "Usage: ./LabFlow --lang zh|en [command]" >&2; exit 2 ;;
+    esac
+fi
 : "${AUTODAQ_HOME:=$HOME/.local/share/caen-autodaq}"
 export AUTODAQ_HOME
 if [[ ${1:-} == --install ]]; then
@@ -11,8 +17,12 @@ if [[ ${1:-} == --install ]]; then
     exec "$AUTODAQ_HOME/venv/bin/python" -m pip install "$project"
 fi
 if [[ ! -x "$AUTODAQ_HOME/venv/bin/python" && -z ${VIRTUAL_ENV:-} ]]; then
+    echo "Run $root/LabFlow --install first, or activate a virtual environment with the dependencies." >&2
     echo "首次使用请运行 $root/LabFlow --install，或激活已安装依赖的 Python 虚拟环境。" >&2
     exit 1
+fi
+if [[ ${1:-} == --help || ${1:-} == -h ]]; then
+    printf '%s\n' 'LabFlow [--lang zh|en] [command]' '  --lang zh|en    Desktop language for this launch / 本次启动的界面语言' '  --install       Install Python dependencies / 安装 Python 依赖' ''
 fi
 if (( $# == 0 )); then
     set -- gui

@@ -4,6 +4,7 @@ from PySide6 import QtWidgets as W
 
 from ..storage import asjson
 from .common import action, label
+from .i18n import model_text, node_name, status_text, ui_text
 from .workspace_ui import DIALOG_STYLE
 
 
@@ -32,74 +33,83 @@ class InstrumentPanel(W.QWidget):
         scroll.setWidget(content)
         form = W.QFormLayout(content)
         form.setVerticalSpacing(13)
-        self.tabs.addTab(scroll, "参数与备注")
+        self.tabs.addTab(scroll, ui_text("参数与备注"))
         self.fields = {}
-        form.addRow(label(m.name + "  ·  v" + str(m.revision)))
+        form.addRow(label(model_text(m, m.name) + "  ·  v" + str(m.revision)))
         if m.note:
-            form.addRow(label(m.note))
+            form.addRow(label(model_text(m, m.note)))
         for f in m.parameters:
             if f.type in ("boolean", "choice"):
                 w = W.QComboBox()
-                w.addItem("未填写", None)
+                w.addItem(ui_text("未填写"), None)
                 for v in [True, False] if f.type == "boolean" else f.choices:
-                    w.addItem(("是" if v else "否") if isinstance(v, bool) else v, v)
+                    w.addItem(
+                        (ui_text("是") if v else ui_text("否"))
+                        if isinstance(v, bool)
+                        else model_text(m, v),
+                        v,
+                    )
             else:
                 w = W.QLineEdit()
                 w.setPlaceholderText(
-                    {"integer": "填写整数", "number": "填写数值", "text": "未填写"}[f.type]
+                    {
+                        "integer": ui_text("填写整数"),
+                        "number": ui_text("填写数值"),
+                        "text": ui_text("未填写"),
+                    }[f.type]
                 )
-            form.addRow(label(f.label + (" *" if f.required else "") + "  " + f.unit), w)
+            form.addRow(label(model_text(m, f.label) + (" *" if f.required else "") + "  " + f.unit), w)
             self.fields[f.key] = w
         self.memo = W.QPlainTextEdit()
         self.memo.setMaximumHeight(94)
-        form.addRow("备注", self.memo)
-        self.save = action("保存到当前画布", self.apply, True)
+        form.addRow(ui_text("备注"), self.memo)
+        self.save = action(ui_text("保存到当前画布"), self.apply, True)
         form.addRow(self.save)
-        self.feedback = label("参数仅用于实验记录，留空表示未知。")
+        self.feedback = label(ui_text("参数仅用于实验记录，留空表示未知。"))
         form.addRow(self.feedback)
         self.info = W.QPlainTextEdit()
         self.info.setReadOnly(True)
-        self.tabs.addTab(self.info, "接口与接线")
+        self.tabs.addTab(self.info, ui_text("接口与接线"))
         if m.adapter == "mcp" or node.kind in ("app_wavedaq", "app_studio"):
             from .software import SoftwarePanel
 
             self.software_panel = SoftwarePanel(self)
-            self.tabs.insertTab(0, self.software_panel, "软件 / MCP")
+            self.tabs.insertTab(0, self.software_panel, ui_text("软件 / MCP"))
             self.tabs.setCurrentIndex(0)
         self.commands = {}
         self.buttons = {}
         if self.ops:
             tab = W.QWidget()
             actions = W.QFormLayout(tab)
-            self.tabs.insertTab(0, tab, "控制")
+            self.tabs.insertTab(0, tab, ui_text("控制"))
             self.tabs.setCurrentIndex(0)
             if self.adapter == "dt5740":
                 from . import present
 
-                self.go = action("打开 WaveDAQ", lambda: present(desktop.wave()), True)
+                self.go = action(ui_text("打开 WaveDAQ"), lambda: present(desktop.wave()), True)
                 actions.addRow(self.go)
             if self.adapter == "scpi":
                 for key in self.model.queries:
                     self.button(actions, key, key + "   ·   " + self.model.queries[key])
             if "identify" in self.ops:
-                self.button(actions, "identify", "查询身份")
+                self.button(actions, "identify", ui_text("查询身份"))
             if "capture" in self.ops or "burst" in self.ops:
                 scope = self.adapter == "scope"
-                self.add(actions, "channel", "通道", 1, 4 if scope else 2, 1)
+                self.add(actions, "channel", ui_text("通道"), 1, 4 if scope else 2, 1)
                 if scope:
-                    self.add(actions, "points", "采样点数", 32, 1000000, 10000)
-                    self.add(actions, "shots", "波形数", 1, 100000, 1)
-                    self.go = self.button(actions, "capture", "采集波形")
+                    self.add(actions, "points", ui_text("采样点数"), 32, 1000000, 10000)
+                    self.add(actions, "shots", ui_text("波形数"), 1, 100000, 1)
+                    self.go = self.button(actions, "capture", ui_text("采集波形"))
                 else:
                     shape = W.QComboBox()
                     shape.addItems(["SIN", "SQU", "RAMP"])
-                    actions.addRow("波形", shape)
+                    actions.addRow(ui_text("波形"), shape)
                     self.commands["shape"] = shape
-                    self.add(actions, "hz", "频率 Hz", 1.0, 1e6, 1000)
-                    self.add(actions, "vpp", "幅度 Vpp", 0.02, 1.0, 0.1)
-                    self.add(actions, "seconds", "时长 s", 0.05, 10.0, 1.0)
-                    self.go = self.button(actions, "burst", "限时输出")
-            self.abort = action("请求取消", g.tek.cancel_tek)
+                    self.add(actions, "hz", ui_text("频率 Hz"), 1.0, 1e6, 1000)
+                    self.add(actions, "vpp", ui_text("幅度 Vpp"), 0.02, 1.0, 0.1)
+                    self.add(actions, "seconds", ui_text("时长 s"), 0.05, 10.0, 1.0)
+                    self.go = self.button(actions, "burst", ui_text("限时输出"))
+            self.abort = action(ui_text("请求取消"), g.tek.cancel_tek)
             if self.adapter != "dt5740":
                 actions.addRow(self.abort)
             else:
@@ -139,15 +149,15 @@ class InstrumentPanel(W.QWidget):
 
                 key = g.link_id(g.graph.node(self.uid))
                 if not key:
-                    raise ValueError("请先连接设备")
+                    raise ValueError(ui_text("请先连接设备"))
                 if not self.desktop.submit(
                     lambda: call(key, op),
-                    lambda r: self.desktop.note(key + " · " + op + " 已读取"),
+                    lambda r: self.desktop.note(key + " · " + op + ui_text(" 已读取")),
                     self.desktop.note,
                 ):
-                    raise RuntimeError("请等待当前任务完成")
+                    raise RuntimeError(ui_text("请等待当前任务完成"))
                 return
-            g.tek.tek_request(g.graph.node(self.uid), op, args, g.bindings[self.uid], "手动")
+            g.tek.tek_request(g.graph.node(self.uid), op, args, g.bindings[self.uid], ui_text("手动"))
         except Exception as exc:
             self.desktop.note(exc)
 
@@ -171,9 +181,9 @@ class InstrumentPanel(W.QWidget):
                     values[f.key] = v
             graph, _ = g.graph.edit("parameters", id=self.uid, values=values)
             graph, _ = graph.edit("update", id=self.uid, note=self.memo.toPlainText())
-            g.commit(graph, "已记录参数 · " + graph.node(self.uid).name)
+            g.commit(graph, ui_text("已记录参数 · ") + graph.node(self.uid).name)
             g.focus(self.uid, False)
-            self.feedback.setText("已更新，请保存画布。")
+            self.feedback.setText(ui_text("已更新，请保存画布。"))
         except Exception as exc:
             self.feedback.setText(str(exc)[:200])
 
@@ -185,13 +195,13 @@ class InstrumentPanel(W.QWidget):
             return False
         if n.kind != self.kind or g.graph.catalog[n.kind] != self.model or self.ops != g.actions(n):
             return False
-        self.title.setText(n.name + "   /   " + n.id)
-        self.setWindowTitle(n.name)
+        self.title.setText(node_name(n, self.model) + "   /   " + n.id)
+        self.setWindowTitle(node_name(n, self.model))
         self.state.setText(
-            g.status(n)
+            status_text(g.status(n))
             + "   "
             + g.bindings.get(n.id, "")
-            + ("   ·   设备操作需监督确认" if self.ops else "   ·   参数记录")
+            + (ui_text("   ·   设备操作需监督确认") if self.ops else ui_text("   ·   参数记录"))
         )
         self.save.setEnabled(
             not (self.desktop.space.run or self.desktop.active or self.desktop.busy or g.task)
@@ -207,7 +217,7 @@ class InstrumentPanel(W.QWidget):
         if self.last is not g.graph:
             self.last = g.graph
             rows = [f"{p.name}   {p.direction}   {p.signal}   {p.note}" for p in self.model.ports]
-            rows += ["", "接线"]
+            rows += ["", ui_text("接线")]
             warnings = g.graph.warnings
             for w in g.graph.cables:
                 if n.id in (w.source, w.target):
@@ -215,7 +225,14 @@ class InstrumentPanel(W.QWidget):
                         f"{w.source}.{w.output} → {w.target}.{w.input}  {w.name} {w.note} "
                         + ", ".join(warnings.get(w.id, []))
                     )
-            rows += ["", "待核对", *self.model.unknowns, "", "资料来源", *self.model.sources]
+            rows += [
+                "",
+                ui_text("待核对"),
+                *self.model.unknowns,
+                "",
+                ui_text("资料来源"),
+                *self.model.sources,
+            ]
             self.info.setPlainText("\n".join(rows))
         if self.ops:
             mine = g.tek_status.get("node") == n.id
@@ -233,7 +250,7 @@ class InstrumentPanel(W.QWidget):
             text = (
                 asjson(self.desktop.acquisition_status())
                 if self.adapter == "dt5740"
-                else (asjson(g.tek_status) if mine else "在画布绑定仪器后操作。")
+                else (asjson(g.tek_status) if mine else ui_text("在画布绑定仪器后操作。"))
             )
             if text != self.details.toPlainText():
                 self.details.setPlainText(text)

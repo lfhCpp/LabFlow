@@ -1,0 +1,19 @@
+{
+  "version":1,
+  "name":"Preamplifier test",
+  "nodes":[
+    {"id":"det","kind":"detector","name":"Detector","x":0,"y":0},
+    {"id":"afg","kind":"generator","name":"Tek AFG31000","x":0,"y":195},
+    {"id":"pre","kind":"csa","name":"CSA · Preamplifier","x":345,"y":54},
+    {"id":"split","kind":"splitter","name":"Active splitter","x":683,"y":54},
+    {"id":"daq","kind":"dt5740","name":"CAEN DT5740","x":1030,"y":-55},
+    {"id":"osc","kind":"scope","name":"Tek MDO3000 / 4000","x":1030,"y":206}
+  ],
+  "cables":[
+    {"id":"a","source":"det","output":"OUT","target":"pre","input":"IN","name":"Charge"},
+    {"id":"b","source":"afg","output":"CH1","target":"pre","input":"TEST","name":"Test input"},
+    {"id":"c","source":"pre","output":"OUT","target":"split","input":"IN","name":"Preamp out"},
+    {"id":"d","source":"split","output":"OUT 1","target":"daq","input":"CH0","name":"Readout"},
+    {"id":"e","source":"split","output":"OUT 2","target":"osc","input":"CH1","name":"Monitor"}
+  ]
+}

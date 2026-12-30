@@ -4,18 +4,19 @@ from PySide6 import QtWidgets as W
 
 from ..devices import api
 from .common import action, label
+from .i18n import ui_text
 
 
 class Found:
     def found_ui(self, left):
         line = W.QHBoxLayout()
         left.addLayout(line)
-        line.addWidget(label("实时发现", True))
+        line.addWidget(label(ui_text("实时发现"), True))
         self.discovery_label = label()
         self.discovery_label.setObjectName("muted")
         line.addWidget(self.discovery_label, 1)
         self.found = W.QTreeWidget()
-        self.found.setHeaderLabels(["型号 / 名称", "IP / 地址", "来源"])
+        self.found.setHeaderLabels([ui_text("型号 / 名称"), ui_text("IP / 地址"), ui_text("来源")])
         self.found.setRootIsDecorated(False)
         self.found.setColumnWidth(0, 200)
         self.found.setColumnWidth(1, 176)
@@ -24,16 +25,18 @@ class Found:
         self.found.currentItemChanged.connect(self.pick)
         row = W.QHBoxLayout()
         left.addLayout(row)
-        self.quick = action("识别并连接", self.connect_found, True)
-        self.quick.setToolTip("仅对已确认支持 SCPI 的仪器使用。将发送 *IDN? 并登记核对后的设备。")
+        self.quick = action(ui_text("识别并连接"), self.connect_found, True)
+        self.quick.setToolTip(
+            ui_text("仅对已确认支持 SCPI 的仪器使用。将发送 *IDN? 并登记核对后的设备。")
+        )
         row.addWidget(self.quick)
-        row.addWidget(action("用 Codex 适配驱动", self.driver))
+        row.addWidget(action(ui_text("用 Codex 适配驱动"), self.driver))
         row.addStretch()
         self.found_hint = label()
         self.found_hint.setObjectName("muted")
         left.addWidget(self.found_hint)
         left.addSpacing(6)
-        left.addWidget(label("已登记设备", True))
+        left.addWidget(label(ui_text("已登记设备"), True))
         self.host.discovery.changed.connect(self.rebuild)
         self.rebuild()
 
@@ -46,9 +49,11 @@ class Found:
         self.found.blockSignals(True)
         self.found.clear()
         for r in self.host.discovery.rows:
-            name = (r["manufacturer"] + " " + r["model"]).strip() or r.get("name", "未识别")
-            item = W.QTreeWidgetItem(self.found, [name, r["address"] or "需手动配置", r["service"]])
-            item.setToolTip(0, name + " · 广播信息待核对")
+            name = (r["manufacturer"] + " " + r["model"]).strip() or r.get("name", ui_text("未识别"))
+            item = W.QTreeWidgetItem(
+                self.found, [name, r["address"] or ui_text("需手动配置"), ui_text(r["service"])]
+            )
+            item.setToolTip(0, name + ui_text(" · 广播信息待核对"))
             item.setData(0, C.Qt.UserRole, r)
             if old == r:
                 self.found.setCurrentItem(item)
@@ -56,7 +61,7 @@ class Found:
         self.discovery_label.setText(self.host.discovery.status())
         self.quick.setEnabled(bool(self.current_row().get("address")))
         if not self.current_row():
-            self.found_hint.setText("等待 LXI 广播或接口接入。无广播的设备可在右侧填写地址。")
+            self.found_hint.setText(ui_text("等待 LXI 广播或接口接入。无广播的设备可在右侧填写地址。"))
 
     def pick(self, item, *args):
         r = self.current_row()
@@ -74,8 +79,12 @@ class Found:
             if m.idn and m.idn.model == r["model"] and m.idn.manufacturer == r["manufacturer"]
         ]
         self.found_hint.setText(
-            ("已匹配 " + " / ".join(matches) if matches else "待核对型号，可请 Codex 适配")
-            + " · 仅对 SCPI 仪器点击连接，将发送 *IDN?"
+            (
+                ui_text("已匹配 ") + " / ".join(matches)
+                if matches
+                else ui_text("待核对型号，可请 Codex 适配")
+            )
+            + ui_text(" · 仅对 SCPI 仪器点击连接，将发送 *IDN?")
         )
 
     def connect_found(self):
@@ -92,10 +101,10 @@ class Found:
                         return self.link(True)
                     plan = api.connection_plan(key)
                     if plan["profile"] != p.model_dump():
-                        raise ValueError("请刷新设备列表")
+                        raise ValueError(ui_text("请刷新设备列表"))
                     return self.execute(lambda key=key, plan=plan: api.link(key, True, plan))
             if r["address"] != self.controls["address"].text().strip():
-                raise ValueError("当前地址已改变，请使用右侧识别")
+                raise ValueError(ui_text("当前地址已改变，请使用右侧识别"))
             self.identify(quick=r if cfg.type == "visa_tcpip" else None)
         except Exception as exc:
             self.output.setPlainText(str(exc))
@@ -119,27 +128,29 @@ class Found:
         if info.get("address") == self.controls["address"].text().strip():
             row = info
         dlg = W.QDialog(self)
-        dlg.setWindowTitle("Codex · 从官方手册生成只读驱动")
+        dlg.setWindowTitle(ui_text("Codex · 从官方手册生成只读驱动"))
         f = W.QFormLayout(dlg)
         vendor = W.QLineEdit(row.get("manufacturer", ""))
         model = W.QLineEdit(row.get("model", ""))
-        f.addRow("厂商", vendor)
-        f.addRow("准确型号", model)
+        f.addRow(ui_text("厂商"), vendor)
+        f.addRow(ui_text("准确型号"), model)
         f.addRow(
             label(
-                "请核实两项信息。将在实验的 Codex 会话中准备手册检索请求。仅生成声明式 SCPI 驱动，无法确认时停止。"
+                ui_text(
+                    "请核实两项信息。将在实验的 Codex 会话中准备手册检索请求。仅生成声明式 SCPI 驱动，无法确认时停止。"
+                )
             )
         )
-        f.addRow(action("交给 Codex", dlg.accept, True))
+        f.addRow(action(ui_text("交给 Codex"), dlg.accept, True))
         if not dlg.exec():
             return
         v, m = vendor.text().strip(), model.text().strip()
         if not v or not m or max(len(v), len(m)) > 64:
-            return self.output.setPlainText("请填写准确厂商与型号")
+            return self.output.setPlainText(ui_text("请填写准确厂商与型号"))
         task = draft(v, m)
         try:
             self.host.canvas.tasks.chat(task)
-            self.output.setPlainText("请在实验的 Codex 对话中确认请求。")
+            self.output.setPlainText(ui_text("请在实验的 Codex 对话中确认请求。"))
         except Exception as exc:
             self.output.setPlainText(str(exc))
 
@@ -158,8 +169,8 @@ class Found:
             return
         key, ok = W.QInputDialog.getItem(
             self,
-            "将通用设备切换为新驱动",
-            "仅更新所选记录。已连接时请先断开，稍后手动更改仪器定义。",
+            ui_text("将通用设备切换为新驱动"),
+            ui_text("仅更新所选记录。已连接时请先断开，稍后手动更改仪器定义。"),
             list(eligible),
             0,
             False,
@@ -168,9 +179,9 @@ class Found:
             return
         p = eligible[key]
         if key in api.status()["links"] or catalog()[2].get(key) != p:
-            raise ValueError("新驱动已安装。请先断开并刷新，再手动切换仪器定义并保存。")
+            raise ValueError(ui_text("新驱动已安装。请先断开并刷新，再手动切换仪器定义并保存。"))
         store(p.model_copy(update=dict(instrument=obj.id)), replace=True)
         assisted.remember(key)
         self.refresh()
         self.table.setCurrentItem(self.items[key])
-        self.output.setPlainText("已切换驱动，请重新连接并核实身份。原画布保留旧定义。")
+        self.output.setPlainText(ui_text("已切换驱动，请重新连接并核实身份。原画布保留旧定义。"))

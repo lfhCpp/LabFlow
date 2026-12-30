@@ -10,6 +10,7 @@ from PySide6 import QtGui as G
 from PySide6 import QtWidgets as W
 
 from .common import action, label
+from .i18n import ui_text
 
 
 def resolve_folder(raw):
@@ -17,11 +18,11 @@ def resolve_folder(raw):
     if re.match(r"^[A-Za-z]:[\\\\/]", raw):
         drive = Path("/mnt") / raw[0].lower()
         if not drive.is_mount():
-            raise ValueError("该盘尚未挂载到 WSL")
+            raise ValueError(ui_text("该盘尚未挂载到 WSL"))
         raw = str(drive / raw[3:].replace(chr(92), "/").lstrip("/"))
     path = Path(raw).expanduser()
     if not path.is_absolute():
-        raise ValueError("请填写绝对路径")
+        raise ValueError(ui_text("请填写绝对路径"))
     return path.resolve()
 
 
@@ -46,26 +47,26 @@ class Projects:
 
     def choose_root(self):
         dlg = W.QDialog(self)
-        dlg.setWindowTitle("选择实验根目录")
+        dlg.setWindowTitle(ui_text("选择实验根目录"))
         dlg.setMinimumWidth(560)
         outer = W.QVBoxLayout(dlg)
-        outer.addWidget(label("仪器和实验数据保存在哪里？", True))
-        outer.addWidget(label("将在此处创建 Instruments 和 Experiments。已有文件会保留。"))
+        outer.addWidget(label(ui_text("仪器和实验数据保存在哪里？"), True))
+        outer.addWidget(label(ui_text("将在此处创建 Instruments 和 Experiments。已有文件会保留。")))
         line = W.QHBoxLayout()
         outer.addLayout(line)
         edit = W.QLineEdit(str(self.space.path or ""))
-        edit.setPlaceholderText(r"E:\LabFlow   或   /mnt/e/LabFlow")
+        edit.setPlaceholderText(ui_text("E:\\LabFlow   或   /mnt/e/LabFlow"))
         line.addWidget(edit)
 
         def browse():
             folder = W.QFileDialog.getExistingDirectory(
-                dlg, "选择实验根目录", str(self.space.path or Path("/mnt"))
+                dlg, ui_text("选择实验根目录"), str(self.space.path or Path("/mnt"))
             )
             if folder:
                 edit.setText(folder)
 
-        line.addWidget(action("浏览", browse))
-        feedback = label("可以粘贴 Windows 盘符路径，或选择 Linux 文件夹。")
+        line.addWidget(action(ui_text("浏览"), browse))
+        feedback = label(ui_text("可以粘贴 Windows 盘符路径，或选择 Linux 文件夹。"))
         outer.addWidget(feedback)
 
         def apply():
@@ -77,8 +78,8 @@ class Projects:
 
         row = W.QHBoxLayout()
         row.addStretch()
-        row.addWidget(action("稍后选择", dlg.reject))
-        row.addWidget(action("使用此目录", apply, True))
+        row.addWidget(action(ui_text("稍后选择"), dlg.reject))
+        row.addWidget(action(ui_text("使用此目录"), apply, True))
         outer.addLayout(row)
         dlg.exec()
 
@@ -89,18 +90,18 @@ class Projects:
             or (self.daq and self.daq.job)
             or (self._session and self.session.state["connected"])
         ):
-            raise ValueError("切换目录前请先解绑并断开设备，等待任务结束")
+            raise ValueError(ui_text("切换目录前请先解绑并断开设备，等待任务结束"))
         if self.service_state["links"]:
-            raise ValueError("请先断开共享连接")
+            raise ValueError(ui_text("请先断开共享连接"))
         if self.job:
-            raise ValueError("请先等待设备操作完成")
+            raise ValueError(ui_text("请先等待设备操作完成"))
         self.space.select(path)
         self.pending_lan.clear()
         if self.device_manager:
             self.device_manager.close()
         self.canvas.filename = None
         self.refresh_library()
-        self.note("实验根目录 · " + str(self.space.path))
+        self.note(ui_text("实验根目录 · ") + str(self.space.path))
 
     def refresh_library(self):
         if self._session:
@@ -123,7 +124,9 @@ class Projects:
                         self.canvas.bindings.pop(n.id, None)
                 self.refresh_library()
                 self.note(
-                    f"已刷新仪器库 · {len(self.space.models)} 个型号 · {len(self.space.errors)} 个错误"
+                    ui_text("已刷新仪器库 · {} 个型号 · {} 个错误").format(
+                        len(self.space.models), len(self.space.errors)
+                    )
                 )
         except OSError as exc:
             self.location.setText(str(exc))
@@ -131,28 +134,28 @@ class Projects:
     def edit_context(self):
         ctx = self.canvas.graph.context
         dlg = W.QDialog(self)
-        dlg.setWindowTitle("交给 Codex 的实验信息")
+        dlg.setWindowTitle(ui_text("实验信息"))
         dlg.resize(550, 390)
         form = W.QFormLayout(dlg)
         fields = {}
         for k, title in [
-            ("goal", "实验目标"),
-            ("valid_event", "有效事件定义"),
-            ("limits", "允许调整范围"),
-            ("stop", "完成与停止条件"),
+            ("goal", ui_text("实验目标")),
+            ("valid_event", ui_text("有效事件定义")),
+            ("limits", ui_text("允许调整范围")),
+            ("stop", ui_text("完成与停止条件")),
         ]:
             w = W.QPlainTextEdit(getattr(ctx, k))
             fields[k] = w
             form.addRow(title, w)
-        form.addRow(label("留空表示未知。文字说明不会授予设备操作权限。"))
-        form.addRow(action("保存到画布", dlg.accept, True))
+        form.addRow(label(ui_text("留空表示未知。文字说明不会授予设备操作权限。")))
+        form.addRow(action(ui_text("保存到画布"), dlg.accept, True))
         if dlg.exec():
             self.canvas.apply("context", **{k: w.toPlainText() for k, w in fields.items()})
 
     def project_status(self):
         r = self.space.run
         self.end.setVisible(bool(r))
-        path = r["directory"] if r else str(self.space.path or "尚未选择实验根目录")
+        path = r["directory"] if r else str(self.space.path or ui_text("尚未选择实验根目录"))
         self.location.setToolTip(path)
         self.location.setText(
             self.location.fontMetrics().elidedText(
@@ -161,7 +164,7 @@ class Projects:
         )
         if r:
             self.link.setText(
-                f"Codex  ·  {r['progress']}%  {r['message'][:30]}  /  "
+                f"LabFlow  ·  {r['progress']}%  {r['message'][:30]}  /  "
                 + self.link.text().split(" / ")[-1][:24]
             )
 
@@ -169,10 +172,12 @@ class Projects:
         try:
             self.finishable()
             if (
-                W.QMessageBox.question(self, "中止记录", "仅结束本次记录，保留文件。确认？")
+                W.QMessageBox.question(
+                    self, ui_text("中止记录"), ui_text("仅结束本次记录，保留文件。确认？")
+                )
                 == W.QMessageBox.Yes
             ):
-                self.space.update(self.space.run["id"], "现场中止记录", state="cancelled")
+                self.space.update(self.space.run["id"], ui_text("现场中止记录"), state="cancelled")
                 self.after_run()
         except Exception as exc:
             self.note(exc)
@@ -180,7 +185,7 @@ class Projects:
     def finishable(self):
         self.poll_devices()
         if self.canvas.tasks.analysis.busy:
-            raise RuntimeError("请等待分析和报告核验结束，或先取消分析")
+            raise RuntimeError(ui_text("请等待分析和报告核验结束，或先取消分析"))
         if (
             self.service_error
             or self.service_state.get("task")
@@ -195,7 +200,7 @@ class Projects:
             or self.job
             or (self.daq and self.daq.job)
         ):
-            raise RuntimeError("先停止并核实设备操作")
+            raise RuntimeError(ui_text("先停止并核实设备操作"))
 
     def after_run(self):
         if self.canvas.tasks.review is not None:
@@ -205,58 +210,62 @@ class Projects:
             self.session.root = self.space.raw()
         last = self.space.last
         if last.get("index_error"):
-            self.note("运行索引未生成 · " + last["index_error"])
-        self.note("记录已结束 · " + str(Path(last["directory"]) / last.get("index", "")))
+            self.note(ui_text("运行索引未生成 · ") + last["index_error"])
+        self.note(ui_text("记录已结束 · ") + str(Path(last["directory"]) / last.get("index", "")))
 
     def run_command(self, msg):
         op = msg["action"]
         if op == "create_run":
             self.finishable()
             if not self.space.path:
-                raise ValueError("请选择实验根目录")
+                raise ValueError(ui_text("请选择实验根目录"))
             if self.space.run or msg["revision"] != self.canvas.revision():
-                raise ValueError("请重新读取上下文，确认无运行中的记录")
+                raise ValueError(ui_text("请重新读取上下文，确认无运行中的记录"))
             goal = msg["goal"] or self.canvas.graph.context.goal
             plan = msg["plan"]
             if not all(isinstance(t, str) and len(t) <= 2000 for t in (goal, plan)):
-                raise ValueError("目标或计划过长")
+                raise ValueError(ui_text("目标或计划过长"))
             if not self.supervised.isChecked():
-                raise PermissionError("需桌面监督模式")
-            from labflow.acceptance import Requirements, describe
+                raise PermissionError(ui_text("需桌面监督模式"))
+            from labflow.acceptance import Requirements
             from labflow.exchange import proposal
+
+            from .i18n import criteria as describe
 
             proposed = proposal(goal, plan, msg.get("conditions"))
             req = msg.get("requirements")
             criteria = ""
             if req is not None:
                 req = Requirements.model_validate(req).model_dump()
-                criteria = "\n验收 · " + describe(req)
+                criteria = ui_text("\n验收 · ") + describe(req)
             conditions = "".join(f"\n{k} · {v}" for k, v in proposed["fields"].items())
             self.canvas.approve(
-                "确认建立实验记录",
-                f"{goal}\n{plan}{conditions}{criteria}\n根目录 {self.space.path}\n接线警告 {len(self.canvas.graph.warnings)} 条。此操作不启动仪器。",
+                ui_text("确认建立实验记录"),
+                ui_text("{}\n{}{}{}\n根目录 {}\n接线警告 {} 条。此操作不启动仪器。").format(
+                    goal, plan, conditions, criteria, self.space.path, len(self.canvas.graph.warnings)
+                ),
             )
             self.finishable()
             if msg["revision"] != self.canvas.revision() or self.space.run:
-                raise ValueError("实验已变化，请重新读取上下文")
+                raise ValueError(ui_text("实验已变化，请重新读取上下文"))
             self.canvas.tasks.prepare()
             snapshot = self.canvas.snapshot()
             snapshot["planning"] = proposed
             r = self.space.start(snapshot, goal, plan, requirements=req)
             if self._session:
                 self.session.root = self.space.raw()
-            self.note("Agent · 已建立记录 " + r["id"])
+            self.note(ui_text("Agent · 已建立记录 ") + r["id"])
             return r
         if op == "finish_run":
             self.finishable()
             if self.space.run and self.space.run["state"] != "running" and msg["state"] == "completed":
-                raise ValueError("暂停或停止中不能标记完成")
+                raise ValueError(ui_text("暂停或停止中不能标记完成"))
         message = msg["message"]
         if not isinstance(message, str) or not 0 < len(message) <= 500:
-            raise ValueError("请输入不超过 500 字的消息")
+            raise ValueError(ui_text("请输入不超过 500 字的消息"))
         state = msg["state"] if op == "finish_run" else None
         if op == "finish_run" and state not in ("completed", "cancelled", "failed"):
-            raise ValueError("状态不可用")
+            raise ValueError(ui_text("状态不可用"))
         record = self.space.update(msg["run_id"], message, msg.get("progress"), state, msg.get("result"))
         if state:
             self.after_run()
