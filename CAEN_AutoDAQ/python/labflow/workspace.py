@@ -1,0 +1,307 @@
+"""Visible, operator-selected library and per-experiment records."""
+
+import json
+import os
+import re
+from datetime import UTC, datetime
+from pathlib import Path
+from uuid import uuid4
+
+from .topology import LIBRARY, SEEDS, read_json, scan
+
+
+def settings():
+    return Path(os.environ.get("LABFLOW_SETTINGS", Path.home() / "LabFlow" / "Settings.json"))
+
+
+def root():
+    if settings().is_file():
+        path = Path(read_json(settings())["root"])
+        if path.is_absolute():
+            return path
+    return None
+
+
+def output(base):
+    if str(base) not in ("data", "results") or not os.environ.get("LABFLOW_DESKTOP_OUTPUT"):
+        return base
+    r = root()
+    if not r:
+        return base
+    if os.environ.get("LABFLOW_DESKTOP_OUTPUT") == "mcp":
+        from caen_autodaq.mcp.bridge import request
+
+        try:
+            active = request("output_directory", ipc_timeout=2).get("directory")
+        except (RuntimeError, OSError) as exc:
+            if isinstance(exc.__cause__, (FileNotFoundError, ConnectionRefusedError)):
+                active = None
+            else:
+                raise
+        if active:
+            return Path(active) / ("Raw" if str(base) == "data" else "Analysis")
+    return r / "Experiments" / "Manual" / ("Raw" if str(base) == "data" else "Analysis")
+
+
+def save(path, obj):
+    temp = path.with_name(path.name + "." + uuid4().hex + ".tmp")
+    temp.write_text(json.dumps(obj, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf8")
+    temp.replace(path)
+
+
+def now():
+    return datetime.now(UTC).isoformat()
+
+
+class Workspace:
+    def __init__(self):
+        self.path = None
+        self.models = LIBRARY
+        self.errors = []
+        self.run = None
+        self.last = None
+        from .journal import Journal
+        from .raw_inventory import RawTracker
+
+        self.raw_tracker = RawTracker()
+        self.journal = Journal()
+        self.signature = None
+        try:
+            saved = root()
+            if saved and saved.is_dir():
+                self.select(saved, False)
+            elif saved:
+                self.errors.append("原实验目录不可用，请重新选择")
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            self.errors.append("请选择实验目录 · " + str(exc))
+
+    def select(self, path, persist=True):
+        if self.run:
+            raise ValueError("请先结束当前记录")
+        path = Path(path).resolve()
+        folder = path / "Instruments"
+        (path / "Devices").mkdir(parents=True, exist_ok=True)
+        folder.mkdir(parents=True, exist_ok=True)
+        (path / "Experiments").mkdir(exist_ok=True)
+        if not (folder / "Library.json").exists():
+            for src in SEEDS.glob("*.instrument.json"):
+                dst = folder / src.name
+                if not dst.exists():
+                    with dst.open("xb") as f:
+                        f.write(src.read_bytes())
+            save(folder / "Library.json", {"version": 1, "seeded": True})
+        if persist:
+            settings().parent.mkdir(parents=True, exist_ok=True)
+            save(settings(), {"root": str(path)})
+        from .journal import Journal
+
+        self.journal = Journal()
+        self.path = path
+        self.last = None
+        self.reload(True)
+
+    def reload(self, force=False):
+        if not self.path or self.run:
+            return False
+        folder = self.path / "Instruments"
+        sig = sorted(
+            (p.name, s.st_mtime_ns, s.st_size)
+            for p in folder.glob("*.instrument.json")
+            if (s := p.lstat())
+        )
+        if not force and self.signature == sig:
+            return False
+        self.models, self.errors = scan(folder)
+        self.signature = sig
+        return True
+
+    def experiment(self, name):
+        if not self.path:
+            raise ValueError("请先选择实验根目录")
+        title = re.sub(r"[^\w -]", "_", name).strip() or "Experiment"
+        return self.path / "Experiments" / title
+
+    def raw(self):
+        if self.run:
+            return Path(self.run["directory"]) / "Raw"
+        return self.path / "Experiments" / "Manual" / "Raw" if self.path else Path("data").resolve()
+
+    def info(self):
+        return dict(
+            root=str(self.path) if self.path else None,
+            run=self.run,
+            last_run=self.last,
+            library_errors=self.errors,
+            experiment=self.journal.snapshot(),
+        )
+
+    def continue_record(self, snapshot, proposal):
+        from .recovery import review
+
+        updated = review(self, snapshot, proposal["previous"])
+        if updated != proposal:
+            raise ValueError("接续条件已改变，请重新核查")
+        return self.start(
+            snapshot,
+            proposal["goal"],
+            proposal["plan"],
+            continuation=proposal,
+            requirements=proposal.get("requirements"),
+        )
+
+    def start(self, snapshot, goal, plan, *, continuation=None, requirements=None):
+        if requirements is not None:
+            from .acceptance import Requirements
+
+            requirements = Requirements.model_validate(requirements).model_dump()
+        if self.run:
+            raise ValueError("已有运行记录")
+        if not goal.strip():
+            raise ValueError("请填写目标")
+        uid = datetime.now().strftime("Run_%Y%m%d_%H%M%S_%f_") + uuid4().hex[:8]
+        from .journal import steps
+
+        folder = self.journal.ensure(self, snapshot["layout"]) / "Runs" / uid
+        self.journal.append("Plan.md", goal + "\n" + plan)
+        folder.mkdir(parents=True)
+        for d in ("Raw", "Analysis", "Figures", "Report", "Metadata", "Logs"):
+            (folder / d).mkdir()
+        save(folder / "Metadata" / "context.json", snapshot)
+        from .evidence import sha
+
+        record = dict(
+            context_sha256=sha(folder / "Metadata/context.json"),
+            analysis_ids=[],
+            receipts={},
+            version=1,
+            id=uid,
+            directory=str(folder),
+            goal=goal,
+            plan=plan,
+            steps=steps(plan),
+            experiment_id=self.journal.meta["id"],
+            started=now(),
+            state="running",
+            progress=0,
+            message="已建立记录",
+            results=[],
+        )
+        if requirements:
+            from .acceptance import describe
+
+            save(folder / "Metadata" / "requirements.json", requirements)
+            record["requirements"] = requirements
+            record["requirements_sha256"] = sha(folder / "Metadata" / "requirements.json")
+            record["message"] = "已约定 · " + describe(requirements)
+        if continuation:
+            record["continuation"] = {
+                k: continuation[k] for k in ("previous", "record_sha256", "context_sha256", "warnings")
+            }
+            record["message"] = "接续 " + continuation["previous"] + " · 等待人工复核"
+        save(folder / "run.json", record)
+        self.run = record
+        self.journal.append("Notebook.md", uid + " · " + goal)
+        return record
+
+    def log(self, msg):
+        if self.run:
+            with (Path(self.run["directory"]) / "Logs" / "events.jsonl").open("a", encoding="utf8") as f:
+                f.write(json.dumps(dict(time=now(), message=str(msg)), ensure_ascii=False) + "\n")
+
+    def update(
+        self,
+        uid,
+        message,
+        progress=None,
+        state=None,
+        result=None,
+        step=None,
+        step_status=None,
+        analysis_id=None,
+        wiring=None,
+        receipt=None,
+        checkpoint=None,
+    ):
+        if not self.run or self.run["id"] != uid:
+            raise ValueError("运行编号已失效")
+        if self.run["state"] != "running" and (step is not None or progress is not None):
+            raise ValueError("暂停或停止期间不可推进计划")
+        r = dict(self.run, message=message, updated=now())
+        if checkpoint is not None:
+            r["checkpoint"] = checkpoint
+        if receipt:
+            from .evidence import local, sha
+
+            if receipt not in r["analysis_ids"] or receipt in r["receipts"]:
+                raise ValueError("分析回执归属错误")
+            r["receipts"] = {
+                **r["receipts"],
+                receipt: sha(local(Path(r["directory"]), "Analysis/Job_" + receipt + "/status.json")),
+            }
+        if wiring:
+            r["wiring_reviews"] = [*r.get("wiring_reviews", []), wiring]
+        if analysis_id:
+            r["analysis_ids"] = [*r.get("analysis_ids", []), analysis_id]
+        if step is not None:
+            if (
+                type(step) is not int
+                or not 0 <= step < len(r["steps"])
+                or step_status not in ("running", "completed", "failed", "skipped", "waiting")
+            ):
+                raise ValueError("无效步骤")
+            r["steps"] = [
+                dict(v, status=step_status) if i == step else v for i, v in enumerate(r["steps"])
+            ]
+            progress = round(
+                100 * sum(v["status"] in ("completed", "skipped") for v in r["steps"]) / len(r["steps"])
+            )
+        if progress is not None:
+            if type(progress) is not int or not 0 <= progress <= 100:
+                raise ValueError("进度为 0–100")
+            r["progress"] = progress
+        if result:
+            folder = Path(r["directory"])
+            file = (folder / result).resolve()
+            if not file.is_relative_to(folder.resolve()) or not file.is_file():
+                raise ValueError("结果必须为本次运行内已有文件")
+            rel = str(file.relative_to(folder.resolve()))
+            if rel not in r["results"]:
+                r["results"] = [*r["results"], rel]
+        if state:
+            if state in ("running", "paused", "stopping"):
+                r["state"] = state
+                state = None
+            elif state not in ("completed", "failed", "cancelled"):
+                raise ValueError("无效状态")
+            if state:
+                r.update(state=state, finished=now())
+            if state == "completed":
+                r["progress"] = 100
+        if state:
+            from .acceptance import evaluate
+            from .evidence import write_index
+
+            if r.get("requirements"):
+                check = evaluate(r)
+                if state == "completed" and not check["met"]:
+                    raise ValueError("验收未通过 · " + "；".join(check["missing"][:4]))
+                r["acceptance"] = check
+            r["raw_inventory"] = self.raw_tracker.seal(r, state == "completed")
+
+            try:
+                index = write_index(r)
+                r["index"] = str(index.relative_to(r["directory"]))
+            except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
+                r["index_error"] = str(exc)[:300]
+        save(Path(r["directory"]) / "run.json", r)
+        self.run = r
+        try:
+            if state:
+                self.log(message)
+            self.journal.append("Notebook.md", uid + " · " + message)
+        finally:
+            if state:
+                self.raw_tracker.reset()
+                self.journal.latest = r
+                self.last, self.run = r, None
+        return r

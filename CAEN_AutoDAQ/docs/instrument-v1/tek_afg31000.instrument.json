@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "tek_afg31000",
+  "name": "Tek AFG31000",
+  "revision": 1,
+  "sources": [
+    "LabFlow 0.5 python/labflow/topology.py 内置 generator 声明，未核实实物"
+  ],
+  "ports": [
+    {
+      "note": "",
+      "name": "CH1",
+      "direction": "out",
+      "signal": "analog"
+    },
+    {
+      "note": "",
+      "name": "CH2",
+      "direction": "out",
+      "signal": "analog"
+    },
+    {
+      "note": "",
+      "name": "TRIG OUT",
+      "direction": "out",
+      "signal": "trigger"
+    }
+  ],
+  "adapter": "generator",
+  "capabilities": [
+    "identify",
+    "burst"
+  ],
+  "unknowns": [
+    "实际通道数",
+    "固件兼容性",
+    "允许的输出范围与负载"
+  ]
+}

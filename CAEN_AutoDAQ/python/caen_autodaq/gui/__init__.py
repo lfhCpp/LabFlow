@@ -1,0 +1,714 @@
+"""Canvas shell and local desktop dispatcher. Instrument panels load on demand."""
+
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from labflow.topology import ACTIONS, LIBRARY
+from labflow.workspace import Workspace
+from PySide6 import QtCore as C
+from PySide6 import QtGui as G
+from PySide6 import QtWidgets as W
+
+from ..devices import api
+from ..devices.client import RemoteSession
+from ..mcp.bridge import Bridge, request
+from .canvas import Canvas
+from .common import STYLE, action, label
+from .projects import Projects
+
+__all__ = ["C", "G", "W", "Window", "launch"]
+
+
+def present(view):
+    if view.isMinimized():
+        view.showNormal()
+    view.show()
+    view.raise_()
+    view.activateWindow()
+
+
+class Desktop(Projects, W.QMainWindow):
+    def __init__(self, path=None, *, existing=None):
+        super().__init__()
+        self.setWindowTitle("LabFlow   /   实验画布")
+        self.resize(1470, 820)
+        self.setStyleSheet(STYLE)
+        self.space = Workspace()
+        self.service_error = None
+        self.service_state = {"links": {}}
+        self.device_manager = None
+        self.software_result = {"state": "idle"}
+        self.connection_result = {"state": "idle"}
+        self.daq = None
+        self._session = None
+        self.panels = {}
+        self.disabled = set()
+        self._busy = False
+        self.pool = ThreadPoolExecutor(1)
+        self.job = None
+        self.supervised = W.QCheckBox("监督模式 · 逐次确认")
+        center = W.QWidget()
+        self.setCentralWidget(center)
+        outer = W.QVBoxLayout(center)
+        from .discovery import Discovery
+        from .workspace_ui import header
+
+        header(self, outer)
+        self.discovery = Discovery(self)
+        self.tabs = W.QStackedWidget()
+        outer.addWidget(self.tabs, 1)
+        self.canvas = Canvas(self)
+        self.tabs.addWidget(self.canvas)
+        if existing is None:
+            self.bridge = Bridge()
+        else:
+            self.bridge, existing.bridge = existing.bridge, None
+            self.daq = existing
+            self._session = existing.session
+            existing.owner = self
+            self.supervised.setChecked(existing.supervised.isChecked())
+            existing.supervised.toggled.connect(self.supervised.setChecked)
+            self.supervised.toggled.connect(existing.supervised.setChecked)
+            self.note("已接入现有 WaveDAQ 会话")
+        self.timer = C.QTimer(self)
+        self.timer.timeout.connect(self.tick)
+        self.timer.start(150)
+        from labflow.assisted import trusted
+
+        try:
+            self.pending_lan = trusted()
+        except Exception as exc:
+            self.pending_lan = {}
+            self.note(str(exc))
+        self.lan_timer = C.QTimer(self)
+        self.lan_timer.timeout.connect(self.try_lan)
+        self.lan_timer.start(15000)
+        C.QTimer.singleShot(1200, self, self.try_lan)
+        if path:
+            self.canvas.new(str(path))
+            self.canvas.filename = None
+        self.sync()
+        for msg in self.space.errors[:4]:
+            self.note(msg)
+
+    @property
+    def session(self):
+        if self._session is None:
+            self._session = RemoteSession(self.space.raw())
+        return self._session
+
+    @property
+    def active(self):
+        return bool(self._session and self.session.state["active"])
+
+    def acquisition_status(self):
+        if not self._session:
+            return {"loaded": False}
+        state = self.session.status()
+        return {
+            k: state[k] for k in ("connected", "active", "rows", "stage", "MBps", "error") if k in state
+        }
+
+    @property
+    def busy(self):
+        return self._busy or bool(self.daq and self.daq.busy)
+
+    @busy.setter
+    def busy(self, value):
+        self._busy = value
+
+    def plugins(self):
+        dlg = W.QDialog(self)
+        dlg.setWindowTitle("插件管理 · 当前会话")
+        layout = W.QVBoxLayout(dlg)
+        layout.addWidget(label("仪器控制插件    /    关闭后保留接线"))
+        checks = {}
+        for kind, ops in {**ACTIONS, "scpi": ["identify", "queries"]}.items():
+            box = W.QCheckBox(
+                (LIBRARY[kind].name if kind in LIBRARY else "SCPI") + "    ·    " + ", ".join(ops)
+            )
+            box.setChecked(kind not in self.disabled)
+            checks[kind] = box
+            layout.addWidget(box)
+        layout.addWidget(label("已加载的仪器定义    /    文件与驱动"))
+        items = W.QListWidget()
+        for key, m in self.canvas.models().items():
+            items.addItem(
+                m.name
+                + "   ·   "
+                + str(len(m.ports))
+                + " 个端口   /   "
+                + key
+                + "   ·   "
+                + (m.adapter or "参数记录")
+            )
+        items.addItems(self.space.errors)
+        layout.addWidget(items)
+        layout.addWidget(action("重新扫描", lambda: (dlg.reject(), self.reload_library(True))))
+        layout.addWidget(action("导入仪器 JSON", lambda: (dlg.reject(), self.canvas.import_dialog())))
+        layout.addWidget(action("应用", dlg.accept, True))
+        if dlg.exec():
+            try:
+                self.set_disabled({k for k, b in checks.items() if not b.isChecked()})
+            except Exception as exc:
+                self.note(exc)
+
+    def set_disabled(self, disabled):
+        self.canvas.check_edit()
+        if any(link["driver"] in disabled for link in self.service_state["links"].values()):
+            raise RuntimeError("请先在连接管理断开仪器")
+        if self.job or (self.daq and self.daq.job):
+            raise RuntimeError("请等待任务结束")
+        if "dt5740" in disabled and self._session and self.session.state["connected"]:
+            raise RuntimeError("请先断开 WaveDAQ")
+        if any(
+            self.canvas.adapter(n) in disabled and n.id in self.canvas.bindings
+            for n in self.canvas.graph.nodes
+        ):
+            raise RuntimeError("请先解除设备绑定")
+        if "dt5740" in disabled and self.daq:
+            self.daq.hide()
+        self.disabled = set(disabled)
+        self.canvas.refresh()
+        self.sync()
+        self.note("已启用 · " + "、".join(LIBRARY[k].name for k in ACTIONS if k not in disabled))
+
+    def note(self, text):
+        self.canvas.note(text)
+        try:
+            self.space.log(text)
+        except OSError as exc:
+            self.canvas.note("日志写入失败 " + str(exc))
+        if self.daq:
+            self.daq.log.appendPlainText(self.canvas.events[-1])
+        self.sync()
+
+    def unbind_daq(self):
+        for n in self.canvas.graph.nodes:
+            if self.canvas.adapter(n) == "dt5740":
+                self.canvas.bindings.pop(n.id, None)
+        self.canvas.selection()
+
+    def wave(self):
+        if "dt5740" in self.disabled:
+            raise PermissionError("插件未启用")
+        if self.daq is None:
+            from .wavedaq import Workbench
+
+            self.daq = Workbench(owner=self)
+        return self.daq
+
+    def open_panel(self, uid):
+        g = self.canvas
+        try:
+            n = g.graph.node(uid)
+            if g.adapter(n) in self.disabled:
+                raise PermissionError("插件未启用")
+            from .instrument_panel import InstrumentPanel
+
+            if uid not in self.panels:
+                self.panels[uid] = InstrumentPanel(self, n)
+            panel = self.panels[uid]
+            self.sync()
+            present(panel)
+        except Exception as exc:
+            self.note(exc)
+
+    def dispatch(self, msg):
+        op = msg["action"]
+        try:
+            from ..devices.client import rpc
+            from ..storage import asjson
+
+            tasks = self.canvas.tasks
+            run = self.space.run
+            analysis = tasks.analysis
+            record = run or self.space.last
+            if op == "agent_handoff":
+                from labflow.exchange import handoff
+
+                self.poll_devices()
+                return handoff(self.canvas.snapshot(), self.dispatch({"action": "task_state"}))
+            if op == "record_checkpoint":
+                from labflow.exchange import checkpoint
+
+                if self.busy or not self.supervised.isChecked():
+                    raise PermissionError("需桌面监督且无确认进行中")
+                result = checkpoint(
+                    self.space, msg["run_id"], msg["version"], msg["summary"], msg["pending"]
+                )
+                self.note("Agent · 已更新交接记录")
+                return result
+            if op in ("analysis_start", "analysis_status", "analysis_cancel"):
+                if not record or msg["run_id"] != record["id"]:
+                    raise ValueError("请核对当前实验和运行编号")
+                if op == "analysis_status":
+                    return analysis.status(record, msg["job_id"])
+                if not run or not self.supervised.isChecked():
+                    raise PermissionError("需要当前记录与桌面监督")
+                if op == "analysis_cancel":
+                    if not analysis.busy or msg["job_id"] != analysis.state["job_id"]:
+                        raise ValueError("没有匹配的进行中分析")
+                    return analysis.cancel()
+                if self.busy:
+                    raise ValueError("请先完成桌面确认")
+                result = analysis.start(self.space, msg["kind"], msg["params"], msg.get("request_id"))
+                if not result.get("reused"):
+                    self.note("开始离线分析 · " + msg["kind"])
+                return result
+            if op == "display_analysis":
+                if not self.daq:
+                    return dict(available=False, reason="WaveDAQ 面板未打开")
+                return self.daq.display_snapshot(msg["points"])
+            if op == "run_files":
+                if not record or record["id"] != msg["run_id"]:
+                    raise ValueError("请核对当前运行编号")
+                if run:
+                    self.poll_raw(True)
+                return self.space.raw_tracker.page(record, msg["offset"], msg["limit"])
+            if op in ("recovery_review", "continue_record"):
+                from labflow.recovery import review
+
+                proposal = review(self.space, self.canvas.snapshot(), msg["previous"])
+                if op == "recovery_review":
+                    return proposal
+                if not self.supervised.isChecked() or self.busy:
+                    raise PermissionError("请启用监督并等待当前操作完成")
+                if any(proposal[k] != msg[k] for k in ("record_sha256", "experiment_id", "revision")):
+                    raise ValueError("实验、画布或旧记录已改变")
+                return tasks.continue_record(proposal)
+            if op == "run_history":
+                if not self.space.journal.meta or self.space.journal.meta["id"] != msg["experiment_id"]:
+                    raise ValueError("请先核实当前实验编号")
+                return self.space.journal.history(run, msg["limit"], msg.get("before"))
+            if op == "wiring_review":
+                if not run or run["id"] != msg["run_id"] or msg["revision"] != self.canvas.revision():
+                    raise ValueError("请重新核对实验和画布")
+                if not self.supervised.isChecked() or self.busy:
+                    raise PermissionError("请开启桌面监督并等待当前确认结束")
+                return tasks.review_wiring()
+            if op == "brief":
+                from labflow.briefing import brief
+
+                self.poll_devices()
+                state = self.dispatch({"action": "task_state"})
+                return brief(self.canvas.snapshot(), state)
+            if op == "task_state":
+                from labflow.acceptance import evaluate
+                from labflow.evidence import history
+                from labflow.exchange import recorded
+
+                from .wiring_review import review_status
+
+                return dict(
+                    experiment=self.space.journal.snapshot(True),
+                    run=run,
+                    planning=recorded(record),
+                    authorization=tasks.permit,
+                    acceptance=evaluate(record),
+                    wiring_review=review_status(tasks),
+                    raw_inventory=self.space.raw_tracker.progress,
+                    analyses=history(record, analysis.state.get("job_id") if analysis.busy else None)[
+                        :50
+                    ],
+                    analysis=analysis.snapshot()
+                    if record and analysis.state.get("run_id") == record["id"]
+                    else None,
+                    service_error=self.service_error,
+                    unconfirmed=self.service_state.get("unconfirmed", []),
+                )
+            if op in ("task_control", "task_step", "task_memory", "screenshot"):
+                if not self.supervised.isChecked() or self.busy:
+                    raise PermissionError("需桌面监督且无确认进行中")
+                if op == "screenshot":
+                    key = msg["device"]
+                    link = self.service_state["links"][key]
+                    if link["driver"] != "scope" or not any(
+                        self.canvas.link_id(n) == key for n in self.canvas.graph.nodes
+                    ):
+                        raise ValueError("请绑定支持的示波器")
+                    folder = (Path(run["directory"]) if run else tasks.prepare().folder) / "Figures"
+
+                    def approve_screen(plan):
+                        self.canvas.approve(
+                            "保存仪器截图",
+                            "示波器当前存储目录将新增一个 PNG 文件，保留原文件。\n" + asjson(plan),
+                        )
+                        return True
+
+                    return rpc(
+                        "screenshot",
+                        key=key,
+                        lease=link["lease"],
+                        folder=str(folder),
+                        timeout=100,
+                        confirm=approve_screen,
+                    )
+                if op == "task_memory":
+                    if msg["experiment_id"] != self.space.journal.meta.get("id"):
+                        raise ValueError("实验已变化")
+                    self.canvas.approve("记录实验事实", msg["text"])
+                    self.space.journal.append("MEMORY.md", msg["text"])
+                    return dict(saved=True)
+                if not run or run["id"] != msg["run_id"]:
+                    raise ValueError("记录已失效")
+                if op == "task_control":
+                    return tasks.control(msg["control"])
+                if run["state"] != "running":
+                    raise ValueError("任务暂停或停止中")
+                result = self.space.update(
+                    run["id"], msg["message"], step=msg["step"], step_status=msg["status"]
+                )
+                self.note(msg["message"])
+                return result
+            if (
+                run
+                and run["state"] != "running"
+                and (
+                    op in ("start", "configure", "software_action", "connect")
+                    or (op in ("instrument", "device_command") and msg.get("operation") != "stop")
+                )
+            ):
+                raise PermissionError("计划已暂停或正在停止")
+            if op == "software_progress":
+                return self.software_result
+            if op == "software_action":
+                from labflow import software
+
+                from ..storage import asjson
+                from .software import approve
+
+                if self.busy or self.active or self.job or not self.supervised.isChecked():
+                    raise PermissionError("请启用监督模式并等待当前任务完成")
+                n = self.canvas.graph.node(msg["node"])
+                if self.canvas.graph.catalog[n.kind].adapter != "mcp":
+                    raise ValueError("需要 MCP 软件节点")
+                value = software.endpoint(n.kind)
+                software.parse(value)
+                name, args = msg["tool"], msg["params"]
+                self.busy = True
+                try:
+                    if not approve(
+                        self, n.name + " · " + value + "\n" + (name or "tools/list") + "\n" + asjson(args)
+                    ):
+                        raise PermissionError("未授权 MCP 请求")
+                finally:
+                    self.busy = False
+
+                def completed(result):
+                    self.software_result = dict(node=n.id, state="completed", result=result)
+                    self.note(n.name + " · MCP 请求结束")
+
+                def failed(exc):
+                    self.software_result = dict(node=n.id, state="failed", error=str(exc))
+                    self.note(n.name + " · MCP 调用失败")
+
+                if not self.submit(lambda: software.run(value, name, args), completed, failed):
+                    raise ValueError("后台忙")
+                self.software_result = dict(state="pending", node=n.id)
+                self.note(n.name + " · " + (name or "tools/list"))
+                return self.software_result
+            if op == "live_devices":
+                return dict(status=self.discovery.status(), candidates=self.discovery.rows)
+            if op == "connection_progress":
+                return self.connection_result
+            if op in ("prepare_connection", "propose_import"):
+                if self.job or W.QApplication.activeModalWidget():
+                    raise ValueError("有任务正在执行或等待确认")
+                self.canvas.check_edit()
+                if not self.supervised.isChecked() or not self.space.path:
+                    raise PermissionError("请先选择根目录并启用监督模式")
+                self.manage_devices()
+                if op == "prepare_connection":
+                    return self.device_manager.prepare(msg)
+                return self.device_manager.install(msg["document"], msg["kind"], True)
+            if op == "device_link":
+                self.canvas.check_edit()
+                if not self.supervised.isChecked():
+                    raise PermissionError("请启用监督模式")
+                plan = api.connection_plan(msg["key"]) if msg["connect"] else None
+                profile = plan["profile"] if plan else api.status()["links"].get(msg["key"], msg["key"])
+                self.canvas.approve(
+                    "设备连接确认",
+                    ("连接并核对身份" if msg["connect"] else "断开") + " · " + str(profile),
+                )
+                return api.link(msg["key"], msg["connect"], plan)
+            if op == "device_command":
+                self.poll_devices()
+                g = self.canvas
+                node = next(
+                    (n for n in g.graph.nodes if g.link_id(n) == msg["key"] and n.id in g.bindings), None
+                )
+                if node is None:
+                    raise PermissionError("请先在画布绑定此设备")
+                return g.remote(
+                    dict(
+                        action="instrument",
+                        node=node.id,
+                        revision=g.revision(),
+                        operation=msg["operation"],
+                        params=msg["params"],
+                    )
+                )
+            if op in ("create_run", "update_progress", "publish_result", "finish_run"):
+                return self.run_command(msg)
+            if op == "output_directory":
+                return {"directory": self.space.run["directory"] if self.space.run else None}
+            if op == "monitor":
+                return dict(status=self.link.text(), events=self.canvas.events[-10:])
+            if op == "show_connections":
+                C.QTimer.singleShot(0, self.manage_devices)
+                return {"displayed": True}
+            if op == "show_canvas":
+                present(self)
+                return {"displayed": True}
+            if op == "show_wave":
+                present(self.wave())
+                return {"displayed": True}
+            if op == "notice":
+                text = msg["text"]
+                if not isinstance(text, str) or not text.strip() or len(text) > 1000:
+                    raise ValueError("invalid notice")
+                self.note("AI · " + " ".join(text.splitlines()))
+                return {"displayed": True}
+            if op == "cancel_tek":
+                return self.canvas.tek.cancel_tek()
+            if op in ("experiment", "edit_experiment", "focus", "instrument", "tek_status"):
+                return self.canvas.remote(msg)
+            if op == "status":
+                return self.session.status()
+            return self.wave().dispatch(msg)
+        except Exception as exc:
+            self.note("AI · 请求未执行 · " + str(exc)[:180])
+            raise
+
+    def submit(self, fn, done, failed):
+        if self.busy or self.job or (self.daq and self.daq.job):
+            return False
+        self.job = self.pool.submit(fn)
+        self.done, self.failed = done, failed
+        return True
+
+    def sync(self):
+        running = self._session and self.session.state["active"]
+        self.stop.setVisible(bool(running))
+        status = (
+            self.daq.status.text()
+            if self.daq and (running or self.session.state["connected"])
+            else "就绪"
+        )
+        if self.canvas.task:
+            status = "执行中 · " + self.canvas.tek_status["operation"]
+        svc = self.service_state
+        detail = f"服务在线 · {len(svc['links'])} 台" if svc.get("running") else "服务待启动"
+        if self.service_error:
+            self.link.setText("设备待核对 · " + self.service_error[:55])
+        else:
+            self.link.setText("MCP    " + detail + "      " + status)
+        self.link.setToolTip(self.service_error or "")
+        self.project_status()
+        self.canvas.tasks.sync()
+        for key, p in list(self.panels.items()):
+            if not p.sync():
+                p.close()
+                p.deleteLater()
+                del self.panels[key]
+
+    def manage_devices(self):
+        if not self.space.path:
+            self.choose_root()
+        if not self.space.path:
+            return
+        from .manager import DeviceManager
+
+        if self.device_manager is None:
+            self.device_manager = DeviceManager(self)
+        self.device_manager.refresh()
+        present(self.device_manager)
+
+    def try_lan(self):
+        from labflow.assisted import digest, trusted
+
+        if (
+            self.service_error
+            or not self.pending_lan
+            or self.job
+            or self.busy
+            or self.space.run
+            or self.active
+            or self.canvas.task
+            or W.QApplication.activeModalWidget()
+        ):
+            return
+        key = next(iter(self.pending_lan))
+        token = self.pending_lan.pop(key)
+        try:
+            plan = api.connection_plan(key)
+            if (
+                token != digest(plan)
+                or token != trusted().get(key)
+                or plan["profile"]["connection"]["type"] not in ("visa_tcpip", "tcp_socket")
+            ):
+                raise ValueError("授权或定义已变化，请重新核对")
+
+            def failed(exc):
+                if "身份核对失败" not in str(exc):
+                    self.pending_lan[key] = token
+                self.note(key + " · 自动连接失败 · " + str(exc)[:140])
+
+            if not self.submit(lambda: api.link(key, True, plan), lambda _: self.poll_devices(), failed):
+                self.pending_lan[key] = token
+        except Exception as exc:
+            self.note(key + " · " + str(exc))
+
+    def poll_devices(self):
+        try:
+            current = api.status()
+        except Exception as exc:
+            self.service_error = str(exc)
+            if self.canvas.tasks.token:
+                self.canvas.tasks.revoke()
+            self.link.setText("服务通信异常 · " + str(exc))
+            return
+        old = self.service_state
+        self.service_state = current
+        self.service_error = current.get("guard_error")
+        if current.get("unconfirmed"):
+            self.service_error = "操作结果未知，请在任务菜单核对设备状态"
+            if current["unconfirmed"] != old.get("unconfirmed"):
+                self.note(self.service_error)
+        if self.canvas.tasks.token and (
+            self.service_error or current.get("instance") != old.get("instance")
+        ):
+            self.canvas.tasks.revoke()
+        if old.get("instance") and current.get("instance") != old["instance"]:
+            self.note("设备服务已切换或断开，原授权失效，请核实现场")
+        for k in current["links"]:
+            self.pending_lan.pop(k, None)
+        for k, previous in old["links"].items():
+            if current["links"].get(k, {}).get("lease") != previous["lease"]:
+                for node in self.canvas.graph.nodes:
+                    if (
+                        node.kind == previous["instrument"]
+                        and self.canvas.bindings.get(node.id) == previous["serial"]
+                    ):
+                        self.canvas.bindings.pop(node.id, None)
+                        self.note("连接已变化，请重新绑定 " + node.name)
+        if old.get("caen", {}).get("connected") and not current["caen"]["connected"]:
+            self.unbind_daq()
+        if current["caen"]["connected"] and not self._session:
+            self.session.status()
+        if old != current:
+            for event in current.get("events", []):
+                if event not in old.get("events", []):
+                    self.note(event["message"])
+            if self.device_manager and self.device_manager.isVisible():
+                self.device_manager.render_state()
+            self.canvas.sync()
+            self.canvas.selection()
+
+    def poll_raw(self, force=False):
+        svc = self.service_state
+        idle = not (
+            self.service_error
+            or self.active
+            or self.job
+            or self.canvas.task
+            or self.busy
+            or svc.get("busy")
+            or svc.get("task")
+            or svc.get("caen", {}).get("active")
+            or (self.daq and self.daq.job)
+        )
+        self.space.raw_tracker.poll(self.space.run, idle, force)
+
+    def tick(self):
+        self.poll_devices()
+        self.poll_raw()
+        try:
+            message = self.canvas.tasks.analysis.collect(self.space)
+            if message:
+                self.note(message)
+        except Exception as exc:
+            self.note("分析归档失败 · " + str(exc)[:200])
+        self.bridge.poll(self.dispatch)
+        if self.job and self.job.done():
+            job, self.job = self.job, None
+            try:
+                self.done(job.result())
+            except Exception as exc:
+                self.failed(exc)
+        self.sync()
+
+    def closeEvent(self, e):
+        if self.space.run:
+            self.note("请先结束本次记录")
+            return e.ignore()
+        if self.busy or self.job or (self.daq and (self.daq.job or self.session.state["active"])):
+            self.note("请先停止并等待任务结束")
+            return e.ignore()
+        if not self.canvas.discard():
+            return e.ignore()
+        if self.device_manager:
+            self.device_manager.close()
+        self.canvas.tasks.revoke()
+        self.space.raw_tracker.close()
+        self.canvas.tasks.analysis.pool.shutdown(wait=False, cancel_futures=True)
+        self.canvas.tasks.pool.shutdown(wait=False, cancel_futures=True)
+        self.discovery.close()
+        self.timer.stop()
+        self.bridge.close()
+        self.pool.shutdown()
+        if self.daq:
+            self.daq.timer.stop()
+            self.daq.pool.shutdown()
+            self.daq.close()
+        for p in self.panels.values():
+            p.close()
+        e.accept()
+
+
+def Window(path=None):
+    if path and not str(path).lower().endswith(".json"):
+        from .wavedaq import Workbench
+
+        return Workbench(path, studio=True)
+    return Desktop(path)
+
+
+def activate(action):
+    try:
+        request(action, ipc_timeout=4)
+    except (OSError, RuntimeError) as error:
+        raise SystemExit(f"已有工作台占用会话。请先保存旧画布并退出旧版，再启动新版。({error})") from None
+
+
+def launch(path=None, mode="gui"):
+    import os
+
+    os.environ["LABFLOW_DESKTOP_OUTPUT"] = "1"
+    app = W.QApplication([])
+    if mode in ("gui", "connections") and (not path or str(path).lower().endswith(".json")):
+        try:
+            w = Desktop(path)
+        except BlockingIOError:
+            activate("show_canvas")
+            if mode == "connections":
+                activate("show_connections")
+            if path:
+                print("画布已运行。为保护当前编辑，请在画布内打开文件。")
+            return 0
+    else:
+        from .wavedaq import Workbench
+
+        try:
+            w = Workbench(path, studio=mode != "wavedaq", offline=mode != "wavedaq")
+        except BlockingIOError:
+            activate("show_wave")
+            return 0
+    w.show()
+    if mode == "connections":
+        C.QTimer.singleShot(0, w.manage_devices)
+    elif isinstance(w, Desktop) and not w.space.path and app.platformName() != "offscreen":
+        C.QTimer.singleShot(0, w.choose_root)
+    return app.exec()

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "afg_01",
+  "name": "模板 · afg_01",
+  "instrument": "generator",
+  "serial": "UNASSIGNED",
+  "model": "",
+  "firmware": "",
+  "connection": {
+    "type": "visa_usb",
+    "address": "USB0::0x0000::0x0000::UNASSIGNED::INSTR"
+  }
+}

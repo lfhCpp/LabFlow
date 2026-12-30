@@ -1,0 +1,1000 @@
+"""Qt wiring editor. The graph is declarative, bindings live only in this GUI session."""
+
+import hashlib
+from pathlib import Path
+
+from labflow.topology import Instrument, Layout, read_json
+from PySide6 import QtCore as C
+from PySide6 import QtGui as G
+from PySide6 import QtWidgets as W
+
+from ..storage import asjson
+from . import workspace_ui as ui
+
+Qt = C.Qt
+COLORS = {
+    "analog": "#058679",
+    "charge": "#6656c4",
+    "trigger": "#c86c26",
+    "power": "#bd425a",
+    "clock": "#2371ab",
+    "other": "#566d7c",
+    "data": "#258941",
+}
+SIGNALS = dict(zip(COLORS, ["模拟", "电荷", "触发", "电源", "时钟", "其他", "数据"], strict=True))
+
+
+def path(a, b):
+    d = max(50, min(220, abs(b.x() - a.x()) * 0.55))
+    line = G.QPainterPath(a)
+    line.cubicTo(a + C.QPointF(d, 0), b - C.QPointF(d, 0), b)
+    return line
+
+
+def text(item, value, x, y, width, color="#193c54", size=13, bold=False):
+    t = CableCaption(item) if isinstance(item, CableItem) else W.QGraphicsSimpleTextItem(item)
+    font = G.QFont("Segoe UI")
+    font.setFamilies(["Segoe UI", "Microsoft YaHei", "Noto Sans CJK SC", "DejaVu Sans"])
+    font.setPixelSize(size)
+    font.setBold(bold)
+    t.setFont(font)
+    t.setBrush(G.QColor(color))
+    t.setText(G.QFontMetrics(font).elidedText(value, Qt.ElideRight, width))
+    t.setPos(x, y)
+    t.setAcceptedMouseButtons(Qt.NoButton)
+    return t
+
+
+class PortItem(W.QGraphicsEllipseItem):
+    def __init__(self, card, p, x, y):
+        super().__init__(-6, -6, 12, 12, card)
+        self.setPos(x, y)
+        self.key = card.uid, p.name
+        self.port = p
+        self.setBrush(G.QColor(COLORS[p.signal]))
+        self.setPen(G.QPen(G.QColor("white"), 2))
+        self.setCursor(Qt.CrossCursor)
+        self.setToolTip(f"{p.name} · {p.direction} · {SIGNALS[p.signal]}  {p.note}")
+        self.setZValue(2)
+
+
+class Card(W.QGraphicsPathItem):
+    def __init__(self, view, n, model):
+        super().__init__()
+        self.uid = n.id
+        self.view = view
+        self.setPos(n.x, n.y)
+        self.setFlags(
+            self.GraphicsItemFlag.ItemIsMovable
+            | self.GraphicsItemFlag.ItemIsSelectable
+            | self.GraphicsItemFlag.ItemSendsGeometryChanges
+        )
+        self.setCursor(Qt.OpenHandCursor)
+        self.setBrush(G.QColor("#ffffff"))
+        self.setPen(G.QPen(G.QColor("#afc6d4"), 1.4))
+        self.setToolTip(n.name + " · " + n.id + "\n" + model.note + "\n" + n.note)
+        self.photo = False
+        pins = {}
+        side = view.panel.sides.get(n.id, "front")
+        if side and view.transform().m11() >= 1.25:
+            from .photos import face
+
+            try:
+                root = view.panel.host.space.path
+                self.photo = face(root, n.kind, side)
+                if not self.photo and n.id not in view.panel.sides:
+                    self.photo = face(root, n.kind, "back")
+            except Exception as exc:
+                self.setToolTip("照片不可用 · " + str(exc))
+        start = 79
+        if self.photo:
+            _, pix, pins = self.photo
+            photo = W.QGraphicsPixmapItem(pix, self)
+            photo.setAcceptedMouseButtons(Qt.NoButton)
+            photo.setTransformationMode(Qt.SmoothTransformation)
+            ratio = min(212 / pix.width(), 200 / pix.height())
+            photo.setScale(ratio)
+            pw, ph = pix.width() * ratio, pix.height() * ratio
+            photo.setPos((226 - pw) / 2, 67)
+            start += ph
+        count = [0, 0]
+        width = 226
+        used = {w.output for w in view.panel.graph.cables if w.source == n.id}
+        used.update(w.input for w in view.panel.graph.cables if w.target == n.id)
+        compact = len(model.ports) > 8 and n.id not in view.panel.expanded
+        for p in model.ports:
+            right = int(p.direction == "out")
+            if p.name in pins:
+                x, y = pins[p.name]
+                socket = PortItem(self, p, photo.x() + pw * x, 67 + ph * y)
+                socket.setRect(-4.5, -4.5, 9, 9)
+                socket.setFlag(socket.GraphicsItemFlag.ItemIgnoresTransformations, False)
+                view.ports[socket.key] = socket
+                continue
+            if compact and count[right] >= 4 and p.name not in used:
+                continue
+            y = start + count[right] * 25
+            count[right] += 1
+            socket = PortItem(self, p, width if right else 0, y)
+            view.ports[socket.key] = socket
+            t = text(self, p.name, 14, y - 10, 96, COLORS[p.signal], 12, True)
+            if right:
+                t.setX(width - 14 - t.boundingRect().width())
+        box = G.QPainterPath()
+        height = start - 5 + max(count) * 25
+        if len(model.ports) > 8:
+            text(
+                self,
+                f"可展开 · 共 {len(model.ports)} 个端口" if compact else "可收起未接端口",
+                14,
+                height - 3,
+                200,
+                "#1266a0",
+                12,
+            )
+            height += 24
+        box.addRoundedRect(0, 0, width, height, 7, 7)
+        self.setPath(box)
+        glyph = ui.icon(ui.model_icon(n.kind, model), ui.BLUE if model.actions else ui.INK)
+        badge = W.QGraphicsPixmapItem(glyph.pixmap(44, 44), self)
+        badge.setScale(0.5)
+        badge.setPos(13, 17)
+        badge.setAcceptedMouseButtons(Qt.NoButton)
+        text(self, n.name, 45, 7, 170, "#1d2b42", 14, True)
+        self.state = text(self, "", 45, 30, 170, size=12)
+        rule = W.QGraphicsLineItem(12, 60, width - 12, 60, self)
+        rule.setPen(G.QPen(G.QColor("#dde6ec")))
+        rule.setAcceptedMouseButtons(Qt.NoButton)
+        self.ready = True
+
+    def paint(self, painter, option, widget=None):
+        painter.setBrush(self.brush())
+        painter.setPen(
+            G.QPen(
+                G.QColor(ui.BLUE if self.isSelected() else "#bbc6d6"), 2 if self.isSelected() else 1.15
+            )
+        )
+        painter.drawPath(self.path())
+
+    def itemChange(self, change, value):
+        if change == self.GraphicsItemChange.ItemPositionHasChanged and getattr(self, "ready", False):
+            self.view.lines()
+        return super().itemChange(change, value)
+
+    def mouseReleaseEvent(self, event):
+        super().mouseReleaseEvent(event)
+        self.view.finish_move()
+
+    def mouseDoubleClickEvent(self, event):
+        panel = self.view.panel
+        uid = self.uid
+        panel.focus(uid, False)
+        C.QTimer.singleShot(0, lambda: panel.host.open_panel(uid))
+        event.accept()
+
+
+class CableCaption(W.QGraphicsSimpleTextItem):
+    def paint(self, painter, option, widget=None):
+        if not self.text():
+            return
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(G.QColor("#f5f7fa"))
+        painter.drawRoundedRect(self.boundingRect().adjusted(-3, 0, 3, 0), 3, 3)
+        super().paint(painter, option, widget)
+
+
+class CableItem(W.QGraphicsPathItem):
+    def __init__(self, w, color):
+        super().__init__()
+        self.uid = w.id
+        self.setZValue(-1)
+        self.setFlag(self.GraphicsItemFlag.ItemIsSelectable)
+        self.setPen(G.QPen(G.QColor(color), 3))
+        self.caption = text(self, w.name, 0, 0, 154, color, 12, True)
+        self.setToolTip(w.name + "  " + w.note)
+
+    def shape(self):
+        stroke = G.QPainterPathStroker()
+        stroke.setWidth(12)
+        return stroke.createStroke(self.path())
+
+
+class Library(W.QListWidget):
+    def startDrag(self, actions):
+        mime = C.QMimeData()
+        mime.setData("application/x-labflow", self.currentItem().data(Qt.UserRole).encode())
+        drag = G.QDrag(self)
+        drag.setMimeData(mime)
+        drag.exec(Qt.CopyAction)
+
+
+class View(W.QGraphicsView):
+    def __init__(self, panel):
+        super().__init__(panel)
+        self.panel = panel
+        self.setScene(W.QGraphicsScene(self))
+        self.setSceneRect(-52000, -52000, 104000, 104000)
+        self.setRenderHint(G.QPainter.Antialiasing)
+        self.setRenderHint(G.QPainter.SmoothPixmapTransform)
+        self.setDragMode(self.DragMode.ScrollHandDrag)
+        self.setTransformationAnchor(self.ViewportAnchor.AnchorUnderMouse)
+        self.setAcceptDrops(True)
+        self.setBackgroundBrush(G.QColor("#f5f7fa"))
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setFrameShape(W.QFrame.NoFrame)
+        self.centerOn(0, 0)
+        self.pending = None
+        self.scene().selectionChanged.connect(panel.selection)
+
+    def drawBackground(self, painter, rect):
+        super().drawBackground(painter, rect)
+        # Bound grid work in screen space even when distant nodes force a tiny scale.
+        step = 24
+        extent = max(rect.width(), rect.height())
+        scale = self.transform().m11()
+        if not (0 < scale and 0 < extent < 1e10):
+            return
+        while step * scale < 14 or extent > step * 160:
+            step *= 2
+        pen = G.QPen(G.QColor("#ced6e2"), 1.4)
+        pen.setCosmetic(True)
+        painter.setPen(pen)
+        painter.drawPoints(
+            [
+                C.QPointF(x, y)
+                for x in range(int(rect.left() // step) * step, int(rect.right()) + 1, step)
+                for y in range(int(rect.top() // step) * step, int(rect.bottom()) + 1, step)
+            ]
+        )
+
+    def dragEnterEvent(self, e):
+        if e.mimeData().hasFormat("application/x-labflow"):
+            e.acceptProposedAction()
+
+    def dragMoveEvent(self, e):
+        if e.mimeData().hasFormat("application/x-labflow"):
+            e.acceptProposedAction()
+
+    def dropEvent(self, e):
+        kind = bytes(e.mimeData().data("application/x-labflow")).decode()
+        self.panel.add(kind, self.mapToScene(e.position().toPoint()))
+        e.acceptProposedAction()
+
+    def zoom(self, factor):
+        if 0.12 <= self.transform().m11() * factor <= 3 or (factor > 1 and self.transform().m11() < 0.12):
+            before = self.transform().m11()
+            if self.pending or self.scene().mouseGrabberItem():
+                return
+            self.scale(factor, factor)
+            self.panel.zoom_value.setText(f"{self.transform().m11():.0%}")
+            if (before >= 1.25) != (self.transform().m11() >= 1.25):
+                uid = self.panel.selected()
+                self.render_graph()
+                if uid:
+                    self.panel.focus(uid, False)
+
+    def wheelEvent(self, e):
+        self.zoom(1.14 if e.angleDelta().y() > 0 else 1 / 1.14)
+        e.accept()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not getattr(self, "initial_fit", False):
+            self.initial_fit = True
+            C.QTimer.singleShot(0, self.fit)
+
+    def fit(self):
+        rect = self.scene().itemsBoundingRect().adjusted(-45, -45, 45, 45)
+        old = self.transform().m11()
+        uid = self.panel.selected()
+        self.resetTransform()
+        if old >= 1.25:
+            self.render_graph()
+            rect = self.scene().itemsBoundingRect().adjusted(-45, -45, 45, 45)
+        if rect.width() > self.viewport().width() or rect.height() > self.viewport().height():
+            self.fitInView(rect, Qt.KeepAspectRatio)
+        self.centerOn(rect.center())
+        if uid:
+            self.panel.focus(uid, False)
+        self.panel.zoom_value.setText(f"{self.transform().m11():.0%}")
+
+    def hit(self, e):
+        items = self.items(e.position().toPoint())
+        return next((item for item in items if isinstance(item, PortItem)), items[0] if items else None)
+
+    def mousePressEvent(self, e):
+        item = self.hit(e)
+        if isinstance(item, PortItem) and e.button() == Qt.LeftButton:
+            self.pending = item
+            self.temp = self.scene().addPath(
+                G.QPainterPath(), G.QPen(G.QColor("#008479"), 2, Qt.DashLine)
+            )
+            self.temp.setZValue(-2)
+            e.accept()
+            return
+        super().mousePressEvent(e)
+
+    def mouseMoveEvent(self, e):
+        if self.pending:
+            self.temp.setPath(path(self.pending.scenePos(), self.mapToScene(e.position().toPoint())))
+            return
+        super().mouseMoveEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        if self.pending:
+            a = self.pending
+            self.pending = None
+            self.scene().removeItem(self.temp)
+            b = self.hit(e)
+            if isinstance(b, PortItem):
+                if a.port.direction == "in":
+                    a, b = b, a
+                self.panel.apply(
+                    "wire", source=a.key[0], output=a.key[1], target=b.key[0], input=b.key[1]
+                )
+            else:
+                self.panel.message("请将连线拖到端口圆点上")
+            return
+        super().mouseReleaseEvent(e)
+
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key_Delete:
+            self.panel.remove()
+        else:
+            super().keyPressEvent(e)
+
+    def render_graph(self):
+        self.pending = None
+        self.scene().clear()
+        self.cards = {}
+        self.ports = {}
+        self.wires = {}
+        g = self.panel.graph
+        for n in g.nodes:
+            self.cards[n.id] = card = Card(self, n, g.catalog[n.kind])
+            self.scene().addItem(card)
+        warnings = g.warnings
+        for w in g.cables:
+            self.wires[w.id] = wire = CableItem(w, COLORS[g.port(w.source, w.output).signal])
+            if self.cards[w.source].photo or self.cards[w.target].photo:
+                wire.setZValue(1)
+            if g.port(w.source, w.output).signal == "data":
+                wire.setPen(G.QPen(G.QColor("#258941"), 2, Qt.DashLine))
+            if w.id in warnings:
+                wire.setPen(G.QPen(G.QColor("#c47813"), 3, Qt.DashLine))
+                wire.setToolTip("⚠ " + " · ".join(warnings[w.id]))
+            self.scene().addItem(wire)
+        self.lines()
+        self.panel.sync()
+
+    def lines(self):
+        for w in self.panel.graph.cables:
+            edge = self.wires[w.id]
+            curve = path(
+                self.ports[w.source, w.output].scenePos(), self.ports[w.target, w.input].scenePos()
+            )
+            edge.setPath(curve)
+            middle = curve.pointAtPercent(0.5)
+            edge.caption.setPos(
+                middle.x() - edge.caption.boundingRect().width() / 2,
+                middle.y() - edge.caption.boundingRect().height() / 2,
+            )
+
+    def finish_move(self):
+        data = self.panel.graph.model_dump()
+        for n in data["nodes"]:
+            p = self.cards[n["id"]].pos()
+            n.update(x=p.x(), y=p.y())
+        try:
+            g = Layout.model_validate(data)
+            if g != self.panel.graph:
+                self.panel.commit(g, "移动节点", render=False)
+        except ValueError as exc:
+            self.panel.message(str(exc))
+            C.QTimer.singleShot(0, self.render_graph)
+
+
+class Canvas(W.QWidget):
+    def __init__(self, host):
+        super().__init__()
+        self.host = host
+        self.graph = Layout()
+        self.expanded = set()
+        self.sides = {}
+        self.bindings = {}
+        self.dirty = False
+        self.filename = None
+        self.history = []
+        self.events = []
+        self.task = None
+        self.tek_status = {"state": "idle"}
+        from .tek_control import TekControl
+
+        self.tek = TekControl(self)
+        self.view = View(self)
+        ui.layout(self, Library)
+        self.refresh()
+        self.selection()
+
+    def message(self, msg):
+        self.hint.setText(str(msg).splitlines()[0][:160])
+        self.host.note(msg)
+
+    def note(self, msg):
+        stamp = C.QTime.currentTime().toString("HH:mm:ss")
+        entry = stamp + "  " + str(msg)
+        self.events = (self.events + [entry])[-100:]
+        self.feed.appendPlainText(entry)
+
+    def models(self):
+        from labflow.software import BUILTINS
+
+        return BUILTINS | self.host.space.models | self.graph.custom | self.graph.definitions
+
+    def adapter(self, node):
+        model = self.graph.catalog[node.kind]
+        installed = self.host.space.models.get(node.kind)
+        return model.adapter if installed == model and model.actions else None
+
+    def actions(self, node):
+        return (
+            self.graph.catalog[node.kind].actions
+            if self.adapter(node) not in (None, *self.host.disabled)
+            else []
+        )
+
+    def refresh(self):
+        ui.library_items(self)
+        self.view.render_graph()
+        self.selection()
+        self.hint.setText("拖动端口接线，双击模块打开面板")
+
+    def sync(self):
+        g = self.graph
+        self.undo_btn.setEnabled(bool(self.history))
+        self.zoom_value.setText(f"{self.view.transform().m11():.0%}")
+        self.title.setToolTip(g.name)
+        self.host.setWindowTitle(g.name + (" *" if self.dirty else "") + " — LabFlow")
+        self.title.setText(
+            self.title.fontMetrics().elidedText(g.name, Qt.ElideRight, max(32, self.title.width() - 16))
+            + ("  •" if self.dirty else "")
+        )
+        warnings = g.warnings
+        self.count.setText(
+            f"{len(g.nodes)} 个模块    {len(g.cables)} 条连接"
+            + (f"   ⚠ {len(warnings)}" if warnings else "")
+        )
+        self.count.setToolTip("\n".join(f"{k} · {', '.join(v)}" for k, v in warnings.items()))
+        for n in g.nodes:
+            card = self.view.cards[n.id]
+            status = self.status(n)
+            card.state.setText(status)
+            card.state.setBrush(G.QColor("#167456" if n.id in self.bindings else "#687589"))
+
+    def link_id(self, n):
+        serial = self.bindings.get(n.id)
+        return next(
+            (
+                k
+                for k, v in self.host.service_state["links"].items()
+                if v["serial"] == serial
+                and v["instrument"] == n.kind
+                and v["driver"] == self.adapter(n)
+                and (not v["root"] or v["root"] == str(self.host.space.path))
+            ),
+            None,
+        )
+
+    def status(self, n):
+        if self.graph.catalog[n.kind].adapter in ("software", "mcp"):
+            return "软件" if self.graph.catalog[n.kind].adapter == "software" else "MCP · 按需连接"
+        if self.adapter(n) in self.host.disabled:
+            return "插件已停用"
+        if self.graph.catalog[n.kind].adapter and not self.adapter(n):
+            return "驱动或定义待核对"
+        if not self.actions(n):
+            return "参数记录"
+        serial = self.bindings.get(n.id)
+        if not serial:
+            return "未绑定"
+        if self.adapter(n) == "dt5740":
+            state = self.host.session.status()
+            if not state["connected"] or str(state["board"]["serial"]) != serial:
+                return "已离线"
+            if state.get("needs_reconnect"):
+                return "请检查设备"
+            return f"采集中 {state.get('rows', 0)}" if state["active"] else "在线"
+        link = self.host.service_state["links"].get(self.link_id(n))
+        if link:
+            return {"ready": "已连接", "busy": "任务执行中", "unknown": "状态未知"}.get(
+                link["state"], "待检查"
+            )
+        return "未连接"
+
+    def revision(self):
+        return hashlib.sha256(
+            asjson(
+                [
+                    self.graph.revision,
+                    sorted(self.bindings.items()),
+                    sorted(self.host.disabled),
+                    str(self.host.space.path),
+                    self.host.space.signature,
+                ]
+            ).encode()
+        ).hexdigest()
+
+    def snapshot(self):
+        missing = [
+            dict(node=n.id, key=p.key, label=p.label)
+            for n in self.graph.nodes
+            for p in self.graph.catalog[n.kind].parameters
+            if p.required and p.key not in n.values
+        ]
+        return dict(
+            self.graph.snapshot(),
+            library={k: m.model_dump() for k, m in self.models().items()},
+            workspace=self.host.space.info(),
+            missing_parameters=missing,
+            context_version=1,
+            revision=self.revision(),
+            bindings={
+                n.id: dict(
+                    serial=self.bindings.get(n.id),
+                    device=self.link_id(n),
+                    status=self.status(n),
+                    actions=[] if not self.actions(n) else self.actions(n),
+                )
+                for n in self.graph.nodes
+            },
+            acquisition=self.host.acquisition_status(),
+            device_service=self.host.service_state,
+            tek_task={k: v for k, v in self.tek_status.items() if k != "result"},
+            disabled_plugins=sorted(self.host.disabled),
+            events=self.events[-12:],
+        )
+
+    def check_edit(self):
+        if self.host.active or self.host.busy or self.task or self.host.space.run:
+            raise ValueError("采集或确认期间画布锁定")
+
+    def commit(self, g, description, render=True):
+        self.check_edit()
+        self.history = (self.history + [self.graph])[-25:]
+        self.graph = g
+        self.bindings = {k: v for k, v in self.bindings.items() if any(n.id == k for n in g.nodes)}
+        self.dirty = True
+        if render:
+            self.refresh()
+        else:
+            self.sync()
+        self.host.note(description)
+
+    def apply(self, op, **kw):
+        try:
+            graph, key = self.graph.edit(op, installed=self.models(), **kw)
+            self.commit(
+                graph,
+                {
+                    "context": "实验目标已更新",
+                    "parameters": "参数已保存",
+                    "wire": "接线完成"
+                    + (" · ⚠ " + "，".join(graph.warnings[key]) if key in graph.warnings else ""),
+                    "add": "添加模块",
+                    "remove": "已删除",
+                    "update": "已更新属性",
+                    "title": "实验改名",
+                    "import": "已导入仪器",
+                }[op],
+            )
+            self.focus(key, False)
+            return key
+        except Exception as exc:
+            self.message(exc)
+            return None
+
+    def undo(self):
+        try:
+            self.check_edit()
+        except ValueError as e:
+            return self.message(e)
+        if not self.history:
+            return
+        old = self.history.pop()
+        self.commit(old, "已撤销")
+        self.history.pop()
+        self.undo_btn.setEnabled(bool(self.history))
+
+    def add(self, key, point=None):
+        if point is None:
+            point = self.view.mapToScene(self.view.viewport().rect().center())
+            while self.view.scene().itemAt(point, G.QTransform()):
+                point += C.QPointF(42, 46)
+        uid = self.apply("add", kind=key, x=point.x() - 110, y=point.y() - 50)
+        if uid:
+            self.view.ensureVisible(self.view.cards[uid])
+
+    def selected(self):
+        items = self.view.scene().selectedItems()
+        return items[0].uid if len(items) == 1 else None
+
+    def focus(self, key, center=True):
+        obj = self.view.cards.get(key) or self.view.wires.get(key)
+        if obj:
+            self.view.scene().clearSelection()
+            obj.setSelected(True)
+            if center:
+                self.view.centerOn(obj)
+            return True
+        return False
+
+    def toggle_ports(self):
+        uid = self.selected()
+        self.expanded.symmetric_difference_update({uid})
+        self.refresh()
+        self.focus(uid, False)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "title"):
+            C.QTimer.singleShot(0, self, self.sync)
+
+    def selection(self):
+        if hasattr(self, "desc"):
+            ui.inspect(self, COLORS, SIGNALS)
+
+    def binding(self):
+        try:
+            self.check_edit()
+            uid = self.selected()
+            n = self.graph.node(uid)
+            if uid in self.bindings:
+                self.bindings.pop(uid)
+                self.host.note("解除绑定 · " + n.name)
+            else:
+                self.host.poll_devices()
+                links = {
+                    key: device
+                    for key, device in self.host.service_state["links"].items()
+                    if device["instrument"] == n.kind
+                    and device["driver"] == self.adapter(n)
+                    and (not device["root"] or device["root"] == str(self.host.space.path))
+                }
+                if links:
+                    key = next(iter(links))
+                    if len(links) > 1:
+                        key, ok = W.QInputDialog.getItem(
+                            self, "选择设备", "设备编号", list(links), 0, False
+                        )
+                        if not ok:
+                            return
+                    serial = links[key]["serial"]
+                elif self.adapter(n) == "dt5740":
+                    state = self.host.session.status()
+                    if not state["connected"]:
+                        raise ValueError("请先在连接管理或 WaveDAQ 中连接")
+                    serial = str(state["board"]["serial"])
+                elif self.adapter(n) in ("scope", "generator"):
+                    from labflow.tek import _config
+
+                    try:
+                        serial = _config(self.adapter(n), True)["serial"]
+                    except PermissionError as exc:
+                        raise ValueError("请先在连接管理中连接该仪器") from exc
+                else:
+                    raise ValueError("请先在连接管理中连接设备")
+                if any(
+                    self.adapter(v) == self.adapter(n) and self.bindings.get(v.id) == serial
+                    for v in self.graph.nodes
+                ):
+                    raise ValueError("同一个序列号已绑定其他节点")
+                if (
+                    W.QMessageBox.question(
+                        self,
+                        "绑定本次会话",
+                        f"将 {n.name} 绑定到序列号 {serial}？请核对仪器和实际接线。",
+                        W.QMessageBox.Yes | W.QMessageBox.No,
+                        W.QMessageBox.No,
+                    )
+                    != W.QMessageBox.Yes
+                ):
+                    return
+                self.bindings[uid] = serial
+                self.host.note("已绑定 · " + n.name + " · " + serial)
+            self.sync()
+            self.selection()
+        except Exception as e:
+            self.message(e)
+
+    def remove(self):
+        uid = self.selected()
+        if not uid:
+            return
+        if any(uid in (w.source, w.target) for w in self.graph.cables):
+            if W.QMessageBox.question(self, "删除节点", "同时移除关联接线？") != W.QMessageBox.Yes:
+                return
+        self.apply("remove", id=uid)
+
+    def edit(self):
+        uid = self.selected()
+        for obj in [*self.graph.nodes, *self.graph.cables]:
+            if obj.id != uid:
+                continue
+            name, ok = W.QInputDialog.getText(self, "属性", "名称", text=obj.name)
+            if not ok:
+                return
+            note, ok = W.QInputDialog.getMultiLineText(
+                self, "属性", "备注、参数、线缆、阻抗或衰减", obj.note
+            )
+            if ok:
+                self.apply("update", id=uid, name=name, note=note)
+            break
+
+    def rename(self):
+        value, ok = W.QInputDialog.getText(self, "实验名称", "名称", text=self.graph.name)
+        if ok:
+            self.apply("title", name=value)
+
+    def create(self):
+        name, ok = W.QInputDialog.getText(self, "创建自定义模块", "仪器名称")
+        if not ok:
+            return
+        value, ok = W.QInputDialog.getMultiLineText(
+            self,
+            "端口定义",
+            "每行填写 端口名,方向,信号类型\n方向 in / out    信号 " + " / ".join(COLORS),
+            "IN,in,analog\nOUT,out,analog",
+        )
+        if not ok:
+            return
+        try:
+            ports = [
+                dict(zip(("name", "direction", "signal"), line.split(","), strict=True))
+                for line in value.splitlines()
+                if line.strip()
+            ]
+            self.add_model(dict(name=name, ports=ports))
+        except Exception as e:
+            self.message(e)
+
+    def add_model(self, raw):
+        model = Instrument.model_validate(raw)
+        self.check_edit()
+        if self.host.space.path:
+            from uuid import uuid4
+
+            from labflow.workspace import save
+
+            key = model.id or "custom_" + uuid4().hex[:10]
+            model = model.model_copy(update=dict(id=key, sources=model.sources or ["本地手动录入"]))
+            path = self.host.space.path / "Instruments" / (key + ".instrument.json")
+            if path.exists() or key in self.models():
+                raise ValueError("同名仪器已存在")
+            save(path, model.model_dump())
+            self.host.reload_library(True)
+            return key
+        key = self.apply("import", **model.model_dump())
+        if key:
+            for i in range(self.lib.count()):
+                if self.lib.item(i).data(Qt.UserRole) == key:
+                    self.lib.setCurrentRow(i)
+        return key
+
+    def import_dialog(self):
+        filename, _ = W.QFileDialog.getOpenFileName(self, "导入模块", "", "JSON (*.json)")
+        if filename:
+            try:
+                self.add_model(read_json(Path(filename)))
+            except Exception as e:
+                self.message(e)
+
+    def export_part(self):
+        item = self.lib.currentItem()
+        if not item or not item.data(Qt.UserRole) or item.isHidden():
+            return self.message("请先在左侧选中仪器")
+        key = item.data(Qt.UserRole)
+        m = self.models()[key]
+        dst = W.QFileDialog.getSaveFileName(
+            self,
+            "导出模块",
+            str((self.host.space.path or Path.home()) / (key + ".instrument.json")),
+            "JSON (*.json)",
+        )[0]
+        if dst:
+            self.write(
+                m.model_copy(update=dict(id=key, sources=m.sources or ["画布导出"])), "导出模块", dst
+            )
+
+    def write(self, obj, title, path=None):
+        if not path and obj is self.graph and self.host.space.path:
+            folder = self.host.space.experiment(self.graph.name)
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                self.message(str(exc))
+                return None
+            path = W.QFileDialog.getSaveFileName(
+                self, title, str(folder / "experiment.json"), "JSON (*.json)"
+            )[0]
+            if not path:
+                return None
+        if not path:
+            path = W.QFileDialog.getSaveFileName(
+                self,
+                title,
+                str(self.host.space.path / "Experiments") if self.host.space.path else "",
+                "JSON (*.json)",
+            )[0]
+        if not path:
+            return None
+        try:
+            f = C.QSaveFile(str(path))
+            blob = obj.model_dump_json(indent=2).encode()
+            if not f.open(C.QIODevice.WriteOnly) or f.write(blob) != len(blob) or not f.commit():
+                raise OSError(f.errorString())
+            return str(path)
+        except Exception as e:
+            self.message(e)
+
+    def save(self, another=False):
+        path = self.write(self.graph, "保存实验", None if another else self.filename)
+        if not path:
+            return False
+        self.filename = path
+        if self.host.space.path:
+            try:
+                self.host.space.journal.ensure(self.host.space, self.graph.model_dump(), path)
+            except Exception as exc:
+                self.message("画布已保存，实验目录未同步 · " + str(exc))
+        self.dirty = False
+        self.sync()
+        self.host.note("画布已保存 · " + path)
+        return True
+
+    def discard(self):
+        if not self.dirty:
+            return True
+        choice = W.QMessageBox.warning(
+            self,
+            "实验尚未保存",
+            "保存当前实验画布吗？",
+            W.QMessageBox.Save | W.QMessageBox.Discard | W.QMessageBox.Cancel,
+            W.QMessageBox.Save,
+        )
+        return choice == W.QMessageBox.Discard or (choice == W.QMessageBox.Save and self.save())
+
+    def new(self, path=None):
+        try:
+            self.check_edit()
+            data = read_json(Path(path)) if path else {}
+            snapshot = isinstance(data, dict) and "layout" in data
+            graph = Layout.model_validate(data["layout"] if snapshot else data)
+            if not self.discard():
+                return
+            self.check_edit()
+            from labflow.journal import Journal
+
+            journal = Journal()
+            journal.find(self.host.space.path, path)
+            self.host.space.journal = journal
+            self.host.space.last = journal.latest
+            self.filename = None if snapshot else path
+            self.expanded.clear()
+            self.history.clear()
+            self.bindings.clear()
+            self.tek_status = {"state": "idle"}
+            self.graph = graph
+            self.dirty = False
+            self.refresh()
+            self.view.fit()
+            self.host.note("已打开实验 · " + graph.name)
+        except Exception as e:
+            self.message(e)
+
+    def open_file(self):
+        filename, _ = W.QFileDialog.getOpenFileName(
+            self,
+            "打开实验",
+            str(self.host.space.path / "Experiments") if self.host.space.path else "",
+            "JSON (*.json)",
+        )
+        if filename:
+            self.new(filename)
+
+    def approve(self, title, detail):
+        self.host.busy = True
+        try:
+            box = W.QMessageBox(self)
+            box.setWindowTitle(title)
+            box.setTextFormat(Qt.PlainText)
+            if title == "确认建立实验记录" and (len(detail) > 400 or detail.count("\n") > 10):
+                box.setText("请核对完整计划和条件。建立记录不会启动设备。")
+                preview = W.QPlainTextEdit()
+                preview.setReadOnly(True)
+                preview.setPlainText(detail)
+                preview.setMinimumSize(520, 280)
+                grid = box.layout()
+                grid.addWidget(preview, grid.rowCount(), 0, 1, grid.columnCount())
+            else:
+                box.setText(detail)
+            box.setStandardButtons(W.QMessageBox.Yes | W.QMessageBox.No)
+            box.setDefaultButton(W.QMessageBox.No)
+            if box.exec() != W.QMessageBox.Yes or not self.host.supervised.isChecked():
+                raise PermissionError("操作未批准")
+        finally:
+            self.host.busy = False
+
+    def remote(self, msg):
+        command = msg["action"]
+        if command == "experiment":
+            return self.snapshot()
+        if command == "tek_status":
+            return self.tek_status
+        if self.host.busy:
+            raise ValueError("正在确认")
+        if command == "focus":
+            if not self.focus(msg["node"]):
+                raise ValueError("找不到对象")
+            self.host.show()
+            self.host.raise_()
+            self.host.note("AI · 定位 " + msg["node"])
+            return {"selected": msg["node"]}
+        if msg["revision"] != self.revision():
+            raise ValueError("画布已变化，请重新读取")
+        params = msg["params"]
+        op = msg["operation"]
+        if command == "edit_experiment":
+            self.check_edit()
+            if not self.host.supervised.isChecked():
+                raise PermissionError("需要桌面监督模式")
+            if op not in ("add", "wire", "update", "remove", "title", "parameters", "context"):
+                raise ValueError("不支持该编辑")
+            graph, key = self.graph.edit(op, installed=self.models(), **params)
+            self.approve(
+                "确认 AI 编辑",
+                f"实验 {self.graph.name}\n{op}   {asjson(params)}\n仅修改画布。移除节点将同时移除关联接线。",
+            )
+            self.commit(graph, "AI · 画布已更新 · " + op)
+            self.host.show()
+            self.host.raise_()
+            self.focus(key)
+            return dict(id=key, revision=self.revision(), warnings=self.graph.warnings)
+        node = self.graph.node(msg["node"])
+        serial = self.bindings.get(node.id)
+        if self.adapter(node) in self.host.disabled:
+            raise PermissionError("插件已停用")
+        if not serial or op not in self.actions(node):
+            raise PermissionError("请在画布绑定可用仪器并选择支持的操作")
+        if self.adapter(node) == "dt5740":
+            state = self.host.session.status()
+            if not state["connected"] or str(state["board"]["serial"]) != serial:
+                raise PermissionError("设备绑定失效")
+            if op == "start":
+                if (
+                    not set(params) <= {"seconds", "target_events", "idle_timeout_s"}
+                    or type(params.get("seconds")) is not int
+                ):
+                    raise ValueError("请指定整秒时长 seconds")
+            elif op == "configure":
+                if set(params) != {"group", "threshold"} or not all(
+                    type(v) is int for v in params.values()
+                ):
+                    raise ValueError("需要 group 和 threshold")
+            elif params:
+                raise ValueError("无需参数")
+            if op == "start" and self.tasks.token:
+                if self.tasks.permit["node"] != node.id:
+                    raise PermissionError("授权节点不匹配")
+                return self.tasks.acquire(params)
+            if op == "configure":
+                self.tasks.revoke()
+            return self.host.dispatch(dict(action=op, **params))
+        if self.adapter(node) == "scpi":
+            from ..devices.api import call
+
+            key = self.link_id(node)
+            if not key:
+                raise ValueError("请重新连接")
+            return call(key, op, params)
+        return self.tek.tek_request(node, op, params, serial)

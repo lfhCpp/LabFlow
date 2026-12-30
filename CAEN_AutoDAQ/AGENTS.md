@@ -1,0 +1,4 @@
+# CAEN_AutoDAQ
+Linux only. C++20 links the vendor's CAENDigitizer and CAENComm. This project has one physical backend. Never add virtual instruments, generated detector samples, made-up measurements, fallback data or fake hardware tests. Use existing files read-only for regression tests. Skip unavailable tests explicitly.
+Connect read-only. No reset, clear, firmware operations, undocumented register access or configuration writes without explicit human approval and recorded before/after snapshots. Never treat a licence string as permission. Refuse unknown firmware for capture. Do not label a probe as ADC or a trapezoid without documented provenance.
+Keep SDK, decoding, storage, analysis, GUI and MCP separated. Distinguish unverified paths in docs/DEVELOPMENT_REPORT.md. Do not commit SDK binaries, private experiment files or credentials.

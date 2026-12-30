@@ -1,0 +1,131 @@
+"""Portable device profiles. Loading or validating a profile never opens a device."""
+
+import re
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, model_validator
+
+from .topology import Key, Name, Record, read_json, scan
+from .workspace import root, save
+
+
+class Connection(Record):
+    type: Literal["caen_usb", "visa_usb", "visa_tcpip", "tcp_socket", "serial"]
+    address: str = Field(min_length=1, max_length=240)
+    timeout_ms: int = Field(default=3000, ge=100, le=15000)
+    termination: Literal["LF", "CRLF", "CR"] = "LF"
+    baudrate: int = Field(default=9600, ge=300, le=4000000)
+    databits: Literal[7, 8] = 8
+    parity: Literal["N", "E", "O"] = "N"
+    stopbits: Literal[1, 2] = 1
+
+    @model_validator(mode="after")
+    def endpoint(self):
+        a = self.address
+        if self.type == "caen_usb":
+            if not re.fullmatch(r"0|[1-9][0-9]{0,2}", a) or int(a) > 255:
+                raise ValueError("CAEN USB 索引为 0–255")
+        elif self.type == "serial":
+            if not re.fullmatch(r"/dev/(?:tty(?:USB|ACM|S|AMA)\d+|serial/by-(?:id|path)/[\w.:+-]+)", a):
+                raise ValueError("请指定 /dev/ttyUSB0 或 /dev/serial/by-id/... 等串口")
+        elif self.type == "tcp_socket":
+            if (
+                not re.fullmatch(r"[a-zA-Z0-9.-]+:[0-9]{1,5}", a)
+                or not 1 <= int(a.split(":")[1]) <= 65535
+            ):
+                raise ValueError("请使用 host:port")
+        elif self.type == "visa_tcpip":
+            if not re.fullmatch(r"TCPIP0?::[A-Za-z0-9.-]+(?:::inst0)?::INSTR", a):
+                raise ValueError("需要 VXI-11 VISA 地址")
+        elif not re.fullmatch(
+            r"USB0?::(?:0[xX][0-9A-Fa-f]+|[0-9]+)::(?:0[xX][0-9A-Fa-f]+|[0-9]+)::[A-Za-z0-9_-]+(?:::[0-9]+)?::INSTR",
+            a,
+        ):
+            raise ValueError("需要 USBTMC VISA 地址")
+        return self
+
+
+class DeviceProfile(Record):
+    version: Literal[1] = 1
+    id: Key
+    name: Name
+    instrument: Key
+    serial: Name
+    model: str = Field(default="", max_length=100)
+    firmware: str = Field(default="", max_length=200)
+    connection: Connection
+
+    def validate_driver(self, driver):
+        if driver is None:
+            return
+        kind = self.connection.type
+        if driver == "dt5740" and kind == "caen_usb" and self.serial.isdecimal():
+            return
+        if (
+            driver in ("scope", "generator")
+            and kind.startswith("visa_")
+            and re.fullmatch(r"[A-Za-z0-9_-]+", self.serial)
+        ):
+            return
+        if driver == "scpi" and kind != "caen_usb" and self.model:
+            return
+        raise ValueError("型号与通信协议不兼容，SCPI 必须填写实际型号，CAEN 须使用数字序列号")
+
+
+def catalog():
+    path = root()
+    if not path or not path.is_dir():
+        raise ValueError("请先在 LabFlow 选择实验根目录，或使用 labflow devices root PATH")
+    models, errors = scan(path / "Instruments")
+    folder = path / "Devices"
+    profiles = {}
+    for f in sorted(folder.glob("*.device.json")):
+        try:
+            if f.is_symlink() or not f.is_file() or f.stat().st_size > 16384:
+                raise ValueError("无效文件")
+            p = DeviceProfile.model_validate(read_json(f))
+            if f.name != p.id + ".device.json":
+                raise ValueError("文件名必须匹配 id")
+            if p.instrument not in models:
+                raise ValueError("未安装型号 " + p.instrument)
+            p.validate_driver(models[p.instrument].adapter)
+            profiles[p.id] = p
+        except Exception as e:
+            errors.append(f.name + " · " + str(e)[:240])
+    return path, models, profiles, errors
+
+
+def store(profile, replace=False):
+    path, models, _, _ = catalog()
+    profile.validate_driver(models[profile.instrument].adapter)
+    f = path / "Devices" / (profile.id + ".device.json")
+    f.parent.mkdir(exist_ok=True)
+    if f.exists() and not replace:
+        raise ValueError("已有同名设备")
+    save(f, profile.model_dump())
+    return str(f)
+
+
+def discover():
+    from serial.tools.list_ports import comports
+
+    ports = [dict(path=p.device, serial=p.serial_number, description=p.description) for p in comports()]
+    usb = []
+    for d in Path("/sys/bus/usb/devices").glob("*"):
+        try:
+            if (
+                (d / "idVendor").exists()
+                and not d.name.startswith("usb")
+                and (d / "bDeviceClass").read_text().strip() != "09"
+            ):
+                usb.append(
+                    {
+                        k: (d / k).read_text().strip()
+                        for k in ("idVendor", "idProduct", "serial", "product")
+                        if (d / k).exists()
+                    }
+                )
+        except OSError:
+            continue
+    return dict(serial=ports, usb=usb)

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "scope_01",
+  "name": "模板 · scope_01",
+  "instrument": "scope",
+  "serial": "UNASSIGNED",
+  "model": "",
+  "firmware": "",
+  "connection": {
+    "type": "visa_tcpip",
+    "address": "TCPIP0::instrument.invalid::inst0::INSTR"
+  }
+}

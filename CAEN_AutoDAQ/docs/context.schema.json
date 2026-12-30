@@ -1,0 +1,560 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Cable": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "source": {
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "title": "Source",
+          "type": "string"
+        },
+        "output": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f<>]+$",
+          "title": "Output",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "title": "Target",
+          "type": "string"
+        },
+        "input": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f<>]+$",
+          "title": "Input",
+          "type": "string"
+        },
+        "name": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Name",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "output",
+        "target",
+        "input"
+      ],
+      "title": "Cable",
+      "type": "object"
+    },
+    "Context": {
+      "additionalProperties": false,
+      "properties": {
+        "goal": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Goal",
+          "type": "string"
+        },
+        "valid_event": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Valid Event",
+          "type": "string"
+        },
+        "limits": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Limits",
+          "type": "string"
+        },
+        "stop": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Stop",
+          "type": "string"
+        }
+      },
+      "title": "Context",
+      "type": "object"
+    },
+    "Instrument": {
+      "additionalProperties": false,
+      "properties": {
+        "queries": {
+          "maxProperties": 32,
+          "patternProperties": {
+            "^[A-Za-z0-9_-]{1,64}$": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x1f<>]+$",
+              "type": "string"
+            }
+          },
+          "title": "Queries",
+          "type": "object"
+        },
+        "version": {
+          "const": 1,
+          "default": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "revision": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "adapter": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Adapter"
+        },
+        "capabilities": {
+          "items": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "maxItems": 32,
+          "title": "Capabilities",
+          "type": "array"
+        },
+        "parameters": {
+          "items": {
+            "$ref": "#/$defs/Parameter"
+          },
+          "maxItems": 64,
+          "title": "Parameters",
+          "type": "array"
+        },
+        "sources": {
+          "items": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f<>]+$",
+                "type": "string"
+              },
+              {
+                "maxLength": 500,
+                "type": "string"
+              }
+            ]
+          },
+          "maxItems": 32,
+          "title": "Sources",
+          "type": "array"
+        },
+        "unknowns": {
+          "items": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "maxItems": 32,
+          "title": "Unknowns",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f<>]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "ports": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 128,
+          "title": "Ports",
+          "type": "array"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Note",
+          "type": "string"
+        },
+        "idn": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IdentityMatch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "name",
+        "ports"
+      ],
+      "title": "Instrument",
+      "type": "object"
+    },
+    "Node": {
+      "additionalProperties": false,
+      "properties": {
+        "values": {
+          "patternProperties": {
+            "^[A-Za-z0-9_-]{1,64}$": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            }
+          },
+          "title": "Values",
+          "type": "object"
+        },
+        "id": {
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f<>]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "x": {
+          "maximum": 50000,
+          "minimum": -50000,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "maximum": 50000,
+          "minimum": -50000,
+          "title": "Y",
+          "type": "number"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "x",
+        "y"
+      ],
+      "title": "Node",
+      "type": "object"
+    },
+    "Parameter": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f<>]+$",
+          "title": "Label",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "number",
+            "integer",
+            "choice",
+            "boolean",
+            "text"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "unit": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Unit",
+          "type": "string"
+        },
+        "choices": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f<>]+$",
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Choices",
+          "type": "array"
+        },
+        "minimum": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Minimum"
+        },
+        "maximum": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Maximum"
+        },
+        "required": {
+          "default": false,
+          "title": "Required",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "type"
+      ],
+      "title": "Parameter",
+      "type": "object"
+    },
+    "Port": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f<>]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "direction": {
+          "enum": [
+            "in",
+            "out"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "signal": {
+          "default": "analog",
+          "enum": [
+            "analog",
+            "charge",
+            "trigger",
+            "clock",
+            "power",
+            "other",
+            "data"
+          ],
+          "title": "Signal",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "direction"
+      ],
+      "title": "Port",
+      "type": "object"
+    },
+    "IdentityMatch": {
+      "additionalProperties": false,
+      "properties": {
+        "manufacturer": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f<>]+$",
+          "title": "Manufacturer",
+          "type": "string"
+        },
+        "model": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f<>]+$",
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "manufacturer",
+        "model"
+      ],
+      "title": "IdentityMatch",
+      "type": "object"
+    }
+  },
+  "type": "object",
+  "properties": {
+    "layout": {
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "$ref": "#/$defs/Context"
+        },
+        "definitions": {
+          "maxProperties": 128,
+          "patternProperties": {
+            "^[A-Za-z0-9_-]{1,64}$": {
+              "$ref": "#/$defs/Instrument"
+            }
+          },
+          "title": "Definitions",
+          "type": "object"
+        },
+        "version": {
+          "const": 1,
+          "default": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "name": {
+          "default": "未命名实验",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f<>]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "custom": {
+          "maxProperties": 64,
+          "patternProperties": {
+            "^[A-Za-z0-9_-]{1,64}$": {
+              "$ref": "#/$defs/Instrument"
+            }
+          },
+          "title": "Custom",
+          "type": "object"
+        },
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/Node"
+          },
+          "maxItems": 128,
+          "title": "Nodes",
+          "type": "array"
+        },
+        "cables": {
+          "items": {
+            "$ref": "#/$defs/Cable"
+          },
+          "maxItems": 512,
+          "title": "Cables",
+          "type": "array"
+        }
+      },
+      "title": "Layout",
+      "type": "object"
+    },
+    "context_version": {
+      "const": 1
+    },
+    "revision": {
+      "type": "string"
+    },
+    "physical_wiring_verified": {
+      "const": false
+    },
+    "warnings": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "workspace": {
+      "type": "object"
+    },
+    "bindings": {
+      "type": "object"
+    },
+    "library": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Instrument"
+      }
+    },
+    "missing_parameters": {
+      "type": "array"
+    }
+  },
+  "required": [
+    "layout",
+    "context_version",
+    "revision",
+    "physical_wiring_verified",
+    "warnings",
+    "workspace",
+    "library",
+    "bindings",
+    "missing_parameters"
+  ]
+}

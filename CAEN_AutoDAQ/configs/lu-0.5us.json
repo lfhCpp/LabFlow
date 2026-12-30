@@ -1,0 +1,11 @@
+{
+  "name": "历史复算 · 0.5 μs · 时基暂按同目录 readTree.C 第 74 行的 2 ns 标注，未经硬件确认",
+  "trace": "samples", "channel": 0, "board": 0, "probe": 1, "flags_zero": true,
+  "sample_rate_hz": 500000000,
+  "sign": 1, "pre": 512, "unit": "stored samples", "rails": [0,16383],
+  "train_rows": 12000, "gap_rows": 4000, "validation_rows": 40000, "target": 10000,
+  "thresholds": [4, 5, 6, 7, 8, 9, 10, 12], "baseline_crossing_cap": 0.01, "min_pulse_retention": 0.95,
+  "roi": [3000,4500], "bins": 48, "min_roi_entries": 200,
+  "reference": {"kind":"trapezoid","rise":32,"flat":12},
+  "candidates":[{"kind":"crrc","shaping_us":0.5,"order":4}]
+}

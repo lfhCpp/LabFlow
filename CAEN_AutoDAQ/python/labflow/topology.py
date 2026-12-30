@@ -1,0 +1,336 @@
+"""A wiring declaration. No driver imports or executable plugin fields."""
+
+import hashlib
+import json
+import math
+from pathlib import Path
+from typing import Annotated, Literal
+from uuid import uuid4
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+Name = Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[^\x00-\x1f<>]+$")]
+Key = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+Note = Annotated[str, Field(max_length=500)]
+
+
+class Record(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False, str_strip_whitespace=True)
+
+
+class Port(Record):
+    name: Name
+    direction: Literal["in", "out"]
+    signal: Literal["analog", "charge", "trigger", "clock", "power", "other", "data"] = "analog"
+    note: Note = ""
+
+
+class Parameter(Record):
+    key: Key
+    label: Name
+    type: Literal["number", "integer", "choice", "boolean", "text"]
+    unit: Note = ""
+    choices: list[Name] = Field(default_factory=list, max_length=64)
+    minimum: float | None = None
+    maximum: float | None = None
+    required: bool = False
+
+    @model_validator(mode="after")
+    def valid(self):
+        if self.type == "choice" and not self.choices:
+            raise ValueError("缺少选项")
+        if self.minimum is not None and self.maximum is not None and self.minimum > self.maximum:
+            raise ValueError("范围倒置")
+        return self
+
+    def check(self, v):
+        if self.type in ("number", "integer"):
+            if (
+                type(v) not in (float, int)
+                or not math.isfinite(v)
+                or (self.type == "integer" and type(v) is not int)
+            ):
+                raise ValueError(self.label + " 需要数字")
+            if (self.minimum is not None and v < self.minimum) or (
+                self.maximum is not None and v > self.maximum
+            ):
+                raise ValueError(self.label + " 超出范围")
+        elif self.type == "boolean":
+            if type(v) is not bool:
+                raise ValueError(self.label)
+        elif (
+            not isinstance(v, str)
+            or not v.strip()
+            or len(v) > 500
+            or (self.type == "choice" and v not in self.choices)
+        ):
+            raise ValueError(self.label)
+
+
+class IdentityMatch(Record):
+    manufacturer: Name
+    model: Name
+
+
+class Instrument(Record):
+    idn: IdentityMatch | None = None
+    queries: dict[Key, Name] = Field(default_factory=dict, max_length=32)
+    version: Literal[1] = 1
+    id: Key | None = None
+    revision: int = Field(default=1, ge=1)
+    adapter: Key | None = None
+    capabilities: list[Key] = Field(default_factory=list, max_length=32)
+    parameters: list[Parameter] = Field(default_factory=list, max_length=64)
+    sources: list[Name | Note] = Field(default_factory=list, max_length=32)
+    unknowns: list[Note] = Field(default_factory=list, max_length=32)
+
+    @property
+    def actions(self):
+        if self.adapter == "scpi":
+            return ["identify", *self.queries]
+        return [v for v in self.capabilities if v in ACTIONS.get(self.adapter, [])]
+
+    name: Name
+    ports: list[Port] = Field(max_length=128)
+    note: Note = ""
+
+    @model_validator(mode="after")
+    def unique(self):
+        import re
+
+        if self.idn and self.adapter != "scpi":
+            raise ValueError("idn 仅适用于 SCPI")
+        for key, cmd in self.queries.items():
+            if (
+                self.adapter != "scpi"
+                or key in ("identify", "status", "connect", "disconnect")
+                or not re.fullmatch(r":?[A-Za-z][A-Za-z0-9]*(?::[A-Za-z][A-Za-z0-9]*)*\?", cmd)
+            ):
+                raise ValueError("仅允许单条无参数 SCPI 查询")
+        if len({p.key for p in self.parameters}) != len(self.parameters):
+            raise ValueError("参数重复")
+        if self.capabilities and not self.adapter:
+            raise ValueError("动作需要适配器")
+        if len({p.name for p in self.ports}) != len(self.ports):
+            raise ValueError("端口名重复")
+        return self
+
+
+ACTIONS = {
+    "dt5740": ["status", "board", "configuration", "start", "stop", "configure"],
+    "scope": ["identify", "capture"],
+    "generator": ["identify", "burst"],
+}
+
+
+def pairs(items):
+    result = {}
+    for k, v in items:
+        if k in result:
+            raise ValueError("重复字段 " + k)
+        result[k] = v
+    return result
+
+
+def read_json(path):
+    if path.stat().st_size > 4_000_000:
+        raise ValueError("文件过大")
+    return json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=pairs)
+
+
+def scan(folder):
+    models = {}
+    errors = []
+    size = 0
+    for path in sorted(folder.glob("*.instrument.json")):
+        try:
+            if path.is_symlink() or not path.is_file() or path.stat().st_size > 128000:
+                raise ValueError("需要小于 128 KB 的普通文件")
+            raw = read_json(path)
+            model = Instrument.model_validate(raw)
+            if not model.id or path.name != model.id + ".instrument.json":
+                raise ValueError("文件名与 id 不匹配")
+            if not model.sources or not all(model.sources):
+                raise ValueError("缺少来源 sources")
+            cost = len(model.model_dump_json().encode())
+            if size + cost > 1000000:
+                raise ValueError("仪器库过大")
+            size += cost
+            models[model.id] = model
+        except Exception as exc:
+            errors.append(path.name + " · " + str(exc)[:160])
+    return models, errors
+
+
+SEEDS = Path(__file__).with_name("Instruments")
+LIBRARY, _errors = scan(SEEDS)
+if _errors:
+    raise ValueError(_errors)
+
+
+class Context(Record):
+    goal: Note = ""
+    valid_event: Note = ""
+    limits: Note = ""
+    stop: Note = ""
+
+
+class Node(Record):
+    values: dict[Key, float | int | str | bool] = Field(default_factory=dict)
+
+    id: Key
+    kind: Key
+    name: Name
+    x: float = Field(ge=-50000, le=50000)
+    y: float = Field(ge=-50000, le=50000)
+    note: Note = ""
+
+
+class Cable(Record):
+    id: Key
+    source: Key
+    output: Name
+    target: Key
+    input: Name
+    name: Note = ""
+    note: Note = ""
+
+
+class Layout(Record):
+    context: Context = Field(default_factory=Context)
+    definitions: dict[Key, Instrument] = Field(default_factory=dict, max_length=128)
+
+    version: Literal[1] = 1
+    name: Name = "未命名实验"
+    custom: dict[Key, Instrument] = Field(default_factory=dict, max_length=64)
+    nodes: list[Node] = Field(default_factory=list, max_length=128)
+    cables: list[Cable] = Field(default_factory=list, max_length=512)
+
+    @property
+    def catalog(self):
+        return LIBRARY | self.custom | self.definitions
+
+    def node(self, key):
+        for n in self.nodes:
+            if n.id == key:
+                return n
+        raise ValueError("找不到节点 " + str(key))
+
+    def port(self, key, label):
+        for p in self.catalog[self.node(key).kind].ports:
+            if p.name == label:
+                return p
+        raise ValueError("找不到端口 " + str(label))
+
+    @model_validator(mode="after")
+    def validate_graph(self):
+        if self.custom.keys() & LIBRARY.keys():
+            raise ValueError("不能覆盖内置设备")
+        ids = [item.id for item in self.nodes + self.cables]
+        if len(ids) != len(set(ids)):
+            raise ValueError("重复 ID")
+        if any(n.kind not in self.catalog for n in self.nodes):
+            raise ValueError("未知仪器")
+        for key, model in self.definitions.items():
+            if model.id != key:
+                raise ValueError("仪器快照 id 不匹配")
+        for n in self.nodes:
+            fields = {p.key: p for p in self.catalog[n.kind].parameters}
+            for k, v in n.values.items():
+                if k not in fields:
+                    raise ValueError("未知参数 " + k)
+                fields[k].check(v)
+        for w in self.cables:
+            self.port(w.source, w.output)
+            self.port(w.target, w.input)
+        if len(self.model_dump_json().encode()) > 1_500_000:
+            raise ValueError("项目过大")
+        return self
+
+    @property
+    def warnings(self):
+        issues = {}
+        used = {}
+        for w in self.cables:
+            a, b = self.port(w.source, w.output), self.port(w.target, w.input)
+            warn = []
+            if w.source == w.target:
+                warn.append("同一设备回接")
+            if (a.direction, b.direction) != ("out", "in"):
+                warn.append("端口方向与输出到输入不符")
+            if a.signal != b.signal:
+                warn.append(f"信号类型不匹配 {a.signal} → {b.signal}")
+            for end in ((w.source, w.output), (w.target, w.input)):
+                used.setdefault(end, []).append(w.id)
+            if warn:
+                issues[w.id] = warn
+        for (uid, port), ids in used.items():
+            if len(ids) > 1:
+                for key in set(ids):
+                    issues.setdefault(key, []).append(f"{uid}.{port} 多线占用")
+        return issues
+
+    @property
+    def revision(self):
+        return hashlib.sha256(self.model_dump_json().encode()).hexdigest()
+
+    def edit(self, op, *, installed=None, **values):
+        data = self.model_dump()
+        uid = uuid4().hex[:12]
+        if op == "add":
+            kind = values["kind"]
+            if installed is not None and kind not in self.custom and kind not in self.definitions:
+                if kind not in installed:
+                    raise ValueError("仪器未安装")
+                data["definitions"][kind] = installed[kind].model_dump()
+            if kind not in self.catalog and kind not in data["definitions"]:
+                raise ValueError("请先导入仪器")
+            values.setdefault(
+                "name",
+                data["definitions"][kind]["name"]
+                if kind in data["definitions"]
+                else self.catalog[kind].name,
+            )
+            data["nodes"].append(dict(values, id=uid))
+        elif op == "context":
+            data["context"] = values
+        elif op == "parameters":
+            uid = values["id"]
+            self.node(uid)
+            next(n for n in data["nodes"] if n["id"] == uid)["values"] = values["values"]
+        elif op == "wire":
+            data["cables"].append(dict(values, id=uid))
+        elif op == "import":
+            data["custom"][uid] = values
+        elif op == "title":
+            data["name"] = values["name"]
+        elif op in ("update", "remove"):
+            uid = values.pop("id")
+            for group in ("nodes", "cables"):
+                obj = next((x for x in data[group] if x["id"] == uid), None)
+                if obj is None:
+                    continue
+                if op == "remove":
+                    data[group].remove(obj)
+                    data["cables"] = [w for w in data["cables"] if uid not in (w["source"], w["target"])]
+                else:
+                    if set(values) - {"name", "note", "x", "y"}:
+                        raise ValueError("只可修改名称、备注或位置")
+                    obj.update(values)
+                break
+            else:
+                raise ValueError("未知对象")
+        else:
+            raise ValueError("不支持的操作")
+        return Layout.model_validate(data), uid
+
+    def snapshot(self):
+        connected = {k for w in self.cables for k in (w.source, w.target)}
+        return dict(
+            layout=self.model_dump(),
+            warnings=self.warnings,
+            revision=self.revision,
+            library={k: v.model_dump() for k, v in LIBRARY.items()},
+            unconnected=[n.id for n in self.nodes if n.id not in connected],
+            physical_wiring_verified=False,
+        )

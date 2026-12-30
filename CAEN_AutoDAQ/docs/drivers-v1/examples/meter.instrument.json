@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "meter",
+  "name": "SCPI 测量仪 · 仅示例",
+  "revision": 1,
+  "sources": [
+    "格式示例，需用本机手册逐项核实后替换"
+  ],
+  "ports": [
+    {
+      "name": "IN",
+      "direction": "in",
+      "signal": "analog"
+    }
+  ],
+  "adapter": "scpi",
+  "capabilities": [],
+  "queries": {
+    "frequency": "FREQ?"
+  },
+  "unknowns": [
+    "接口名、FREQ? 含义、单位及副作用均待核对"
+  ]
+}

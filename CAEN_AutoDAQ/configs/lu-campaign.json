@@ -1,0 +1,23 @@
+{
+  "training": {"kind":"root","path":"~/Work/Caen/Data.root","limit":56000},
+  "protocol": {
+    "name": "历史 CoMPASS · 梯形与 CRₚ𝓏–RCᵐ 配对比较",
+    "trace": "samples", "channel": 0, "board": 0, "probe": 1, "flags_zero": true,
+    "sign": 1, "pre": 512, "unit": "stored samples", "rails": [0,16383],
+    "train_rows": 12000, "gap_rows": 4000, "validation_rows": 40000, "target": 10000,
+    "thresholds": [4, 5, 6, 7, 8, 9, 10, 12], "baseline_crossing_cap": 0.01, "min_pulse_retention": 0.95,
+    "roi": [3000,4500], "bins": 48, "min_roi_entries": 200,
+    "reference": {"kind":"trapezoid","rise":32,"flat":12},
+    "candidates":[
+      {"kind":"trapezoid","rise":20,"flat":8},
+      {"kind":"trapezoid","rise":40,"flat":14},
+      {"kind":"crrc","order":1,"cr":32,"rc":16},
+      {"kind":"crrc","order":4,"cr":32,"rc":16},
+      {"kind":"crrc","order":4,"cr":16,"rc":8,"pz":128},
+      {"kind":"crrc","order":4,"cr":32,"rc":16,"pz":128},
+      {"kind":"crrc","order":4,"cr":48,"rc":24,"pz":256},
+      {"kind":"crrc","order":4,"cr":64,"rc":32,"pz":256},
+      {"kind":"crrc","order":4,"cr":96,"rc":48,"pz":256}
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "board_01",
+  "name": "模板 · board_01",
+  "instrument": "dt5740",
+  "serial": "000000000000",
+  "model": "",
+  "firmware": "",
+  "connection": {
+    "type": "caen_usb",
+    "address": "0"
+  }
+}

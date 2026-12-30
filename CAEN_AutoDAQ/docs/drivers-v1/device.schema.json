@@ -1,0 +1,142 @@
+{
+  "$defs": {
+    "Connection": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "caen_usb",
+            "visa_usb",
+            "visa_tcpip",
+            "tcp_socket",
+            "serial"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "address": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Address",
+          "type": "string"
+        },
+        "timeout_ms": {
+          "default": 3000,
+          "maximum": 15000,
+          "minimum": 100,
+          "title": "Timeout Ms",
+          "type": "integer"
+        },
+        "termination": {
+          "default": "LF",
+          "enum": [
+            "LF",
+            "CRLF",
+            "CR"
+          ],
+          "title": "Termination",
+          "type": "string"
+        },
+        "baudrate": {
+          "default": 9600,
+          "maximum": 4000000,
+          "minimum": 300,
+          "title": "Baudrate",
+          "type": "integer"
+        },
+        "databits": {
+          "default": 8,
+          "enum": [
+            7,
+            8
+          ],
+          "title": "Databits",
+          "type": "integer"
+        },
+        "parity": {
+          "default": "N",
+          "enum": [
+            "N",
+            "E",
+            "O"
+          ],
+          "title": "Parity",
+          "type": "string"
+        },
+        "stopbits": {
+          "default": 1,
+          "enum": [
+            1,
+            2
+          ],
+          "title": "Stopbits",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "address"
+      ],
+      "title": "Connection",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "default": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "id": {
+      "pattern": "^[A-Za-z0-9_-]{1,64}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f<>]+$",
+      "title": "Name",
+      "type": "string"
+    },
+    "instrument": {
+      "pattern": "^[A-Za-z0-9_-]{1,64}$",
+      "title": "Instrument",
+      "type": "string"
+    },
+    "serial": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f<>]+$",
+      "title": "Serial",
+      "type": "string"
+    },
+    "model": {
+      "default": "",
+      "maxLength": 100,
+      "title": "Model",
+      "type": "string"
+    },
+    "firmware": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Firmware",
+      "type": "string"
+    },
+    "connection": {
+      "$ref": "#/$defs/Connection"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "instrument",
+    "serial",
+    "connection"
+  ],
+  "title": "DeviceProfile",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "meter_01",
+  "name": "模板 · meter_01",
+  "instrument": "meter",
+  "serial": "UNASSIGNED",
+  "model": "UNASSIGNED",
+  "firmware": "",
+  "connection": {
+    "type": "serial",
+    "address": "/dev/serial/by-id/UNASSIGNED",
+    "baudrate": 9600,
+    "parity": "N",
+    "stopbits": 1,
+    "databits": 8,
+    "termination": "LF",
+    "timeout_ms": 3000
+  }
+}

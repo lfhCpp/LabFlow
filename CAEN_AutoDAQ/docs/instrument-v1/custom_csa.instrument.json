@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "id": "custom_csa",
+  "name": "自制 CSA",
+  "revision": 1,
+  "sources": [
+    "configs/csa.instrument.json"
+  ],
+  "ports": [
+    {
+      "note": "",
+      "name": "INPUT",
+      "direction": "in",
+      "signal": "charge"
+    },
+    {
+      "note": "",
+      "name": "TEST",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "note": "",
+      "name": "OUTPUT",
+      "direction": "out",
+      "signal": "analog"
+    }
+  ],
+  "adapter": null,
+  "capabilities": [],
+  "unknowns": [
+    "反馈电容",
+    "测试电容",
+    "供电条件"
+  ],
+  "parameters": [
+    {
+      "key": "cf",
+      "label": "反馈电容",
+      "type": "number",
+      "unit": "pF"
+    },
+    {
+      "key": "rf",
+      "label": "反馈电阻",
+      "type": "number",
+      "unit": "MΩ"
+    },
+    {
+      "key": "ct",
+      "label": "测试电容",
+      "type": "number",
+      "unit": "pF"
+    },
+    {
+      "key": "polarity",
+      "label": "极性",
+      "type": "choice",
+      "choices": [
+        "正",
+        "负"
+      ]
+    },
+    {
+      "key": "board",
+      "label": "板号",
+      "type": "text"
+    },
+    {
+      "key": "channel",
+      "label": "通道",
+      "type": "integer",
+      "minimum": 0
+    },
+    {
+      "key": "checked",
+      "label": "已核对接线",
+      "type": "boolean"
+    }
+  ]
+}

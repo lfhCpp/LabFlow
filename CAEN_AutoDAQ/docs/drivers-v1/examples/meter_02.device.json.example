@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "meter_02",
+  "name": "模板 · meter_02",
+  "instrument": "meter",
+  "serial": "UNASSIGNED",
+  "model": "UNASSIGNED",
+  "firmware": "",
+  "connection": {
+    "type": "tcp_socket",
+    "address": "instrument.invalid:5025"
+  }
+}

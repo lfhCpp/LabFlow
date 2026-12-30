@@ -1,0 +1,9 @@
+{
+  "name":"自制 CSA",
+  "note":"请按实际前放填写反馈电容、反馈电阻、测试电容与供电条件",
+  "ports":[
+    {"name":"INPUT","direction":"in","signal":"charge"},
+    {"name":"TEST","direction":"in","signal":"analog"},
+    {"name":"OUTPUT","direction":"out","signal":"analog"}
+  ]
+}

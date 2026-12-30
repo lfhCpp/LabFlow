@@ -1,0 +1,240 @@
+"""One declarative editor for all instruments. Drivers alone supply live controls."""
+
+from PySide6 import QtWidgets as W
+
+from ..storage import asjson
+from .common import action, label
+from .workspace_ui import DIALOG_STYLE
+
+
+class InstrumentPanel(W.QWidget):
+    def __init__(self, desktop, node):
+        super().__init__()
+        self.desktop = desktop
+        self.uid = node.id
+        self.setStyleSheet(DIALOG_STYLE)
+        self.resize(510, 620)
+        g = desktop.canvas
+        self.kind = node.kind
+        self.model = m = g.graph.catalog[node.kind]
+        self.adapter = g.adapter(node)
+        self.ops = g.actions(node)
+        outer = W.QVBoxLayout(self)
+        self.title = label("", True)
+        self.state = label()
+        outer.addWidget(self.title)
+        outer.addWidget(self.state)
+        self.tabs = W.QTabWidget()
+        outer.addWidget(self.tabs)
+        scroll = W.QScrollArea()
+        scroll.setWidgetResizable(True)
+        content = W.QWidget()
+        scroll.setWidget(content)
+        form = W.QFormLayout(content)
+        form.setVerticalSpacing(13)
+        self.tabs.addTab(scroll, "参数与备注")
+        self.fields = {}
+        form.addRow(label(m.name + "  ·  v" + str(m.revision)))
+        if m.note:
+            form.addRow(label(m.note))
+        for f in m.parameters:
+            if f.type in ("boolean", "choice"):
+                w = W.QComboBox()
+                w.addItem("未填写", None)
+                for v in [True, False] if f.type == "boolean" else f.choices:
+                    w.addItem(("是" if v else "否") if isinstance(v, bool) else v, v)
+            else:
+                w = W.QLineEdit()
+                w.setPlaceholderText(
+                    {"integer": "填写整数", "number": "填写数值", "text": "未填写"}[f.type]
+                )
+            form.addRow(label(f.label + (" *" if f.required else "") + "  " + f.unit), w)
+            self.fields[f.key] = w
+        self.memo = W.QPlainTextEdit()
+        self.memo.setMaximumHeight(94)
+        form.addRow("备注", self.memo)
+        self.save = action("保存到当前画布", self.apply, True)
+        form.addRow(self.save)
+        self.feedback = label("参数仅用于实验记录，留空表示未知。")
+        form.addRow(self.feedback)
+        self.info = W.QPlainTextEdit()
+        self.info.setReadOnly(True)
+        self.tabs.addTab(self.info, "接口与接线")
+        if m.adapter == "mcp" or node.kind in ("app_wavedaq", "app_studio"):
+            from .software import SoftwarePanel
+
+            self.software_panel = SoftwarePanel(self)
+            self.tabs.insertTab(0, self.software_panel, "软件 / MCP")
+            self.tabs.setCurrentIndex(0)
+        self.commands = {}
+        self.buttons = {}
+        if self.ops:
+            tab = W.QWidget()
+            actions = W.QFormLayout(tab)
+            self.tabs.insertTab(0, tab, "控制")
+            self.tabs.setCurrentIndex(0)
+            if self.adapter == "dt5740":
+                from . import present
+
+                self.go = action("打开 WaveDAQ", lambda: present(desktop.wave()), True)
+                actions.addRow(self.go)
+            if self.adapter == "scpi":
+                for key in self.model.queries:
+                    self.button(actions, key, key + "   ·   " + self.model.queries[key])
+            if "identify" in self.ops:
+                self.button(actions, "identify", "查询身份")
+            if "capture" in self.ops or "burst" in self.ops:
+                scope = self.adapter == "scope"
+                self.add(actions, "channel", "通道", 1, 4 if scope else 2, 1)
+                if scope:
+                    self.add(actions, "points", "采样点数", 32, 1000000, 10000)
+                    self.add(actions, "shots", "波形数", 1, 100000, 1)
+                    self.go = self.button(actions, "capture", "采集波形")
+                else:
+                    shape = W.QComboBox()
+                    shape.addItems(["SIN", "SQU", "RAMP"])
+                    actions.addRow("波形", shape)
+                    self.commands["shape"] = shape
+                    self.add(actions, "hz", "频率 Hz", 1.0, 1e6, 1000)
+                    self.add(actions, "vpp", "幅度 Vpp", 0.02, 1.0, 0.1)
+                    self.add(actions, "seconds", "时长 s", 0.05, 10.0, 1.0)
+                    self.go = self.button(actions, "burst", "限时输出")
+            self.abort = action("请求取消", g.tek.cancel_tek)
+            if self.adapter != "dt5740":
+                actions.addRow(self.abort)
+            else:
+                self.abort.hide()
+            self.details = W.QPlainTextEdit()
+            self.details.setReadOnly(True)
+            actions.addRow(self.details)
+        self.loaded = None
+        self.last = None
+        self.sync()
+
+    def add(self, form, key, title, lo, hi, value):
+        w = W.QSpinBox() if isinstance(lo, int) else W.QDoubleSpinBox()
+        if isinstance(w, W.QDoubleSpinBox):
+            w.setDecimals(5)
+        w.setRange(lo, hi)
+        w.setValue(value)
+        self.commands[key] = w
+        form.addRow(title, w)
+
+    def button(self, form, op, text):
+        b = action(text, lambda: self.run(op), op != "identify")
+        self.buttons[op] = b
+        form.addRow(b)
+        return b
+
+    def run(self, op):
+        g = self.desktop.canvas
+        try:
+            args = (
+                {}
+                if op == "identify"
+                else {k: w.currentText() if k == "shape" else w.value() for k, w in self.commands.items()}
+            )
+            if self.adapter == "scpi":
+                from ..devices.api import call
+
+                key = g.link_id(g.graph.node(self.uid))
+                if not key:
+                    raise ValueError("请先连接设备")
+                if not self.desktop.submit(
+                    lambda: call(key, op),
+                    lambda r: self.desktop.note(key + " · " + op + " 已读取"),
+                    self.desktop.note,
+                ):
+                    raise RuntimeError("请等待当前任务完成")
+                return
+            g.tek.tek_request(g.graph.node(self.uid), op, args, g.bindings[self.uid], "手动")
+        except Exception as exc:
+            self.desktop.note(exc)
+
+    def apply(self):
+        try:
+            g = self.desktop.canvas
+            values = {}
+            for f in self.model.parameters:
+                w = self.fields[f.key]
+                if isinstance(w, W.QComboBox):
+                    v = w.currentData()
+                else:
+                    v = w.text().strip()
+                    if not v:
+                        continue
+                    if f.type == "number":
+                        v = float(v)
+                    if f.type == "integer":
+                        v = int(v)
+                if v is not None:
+                    values[f.key] = v
+            graph, _ = g.graph.edit("parameters", id=self.uid, values=values)
+            graph, _ = graph.edit("update", id=self.uid, note=self.memo.toPlainText())
+            g.commit(graph, "已记录参数 · " + graph.node(self.uid).name)
+            g.focus(self.uid, False)
+            self.feedback.setText("已更新，请保存画布。")
+        except Exception as exc:
+            self.feedback.setText(str(exc)[:200])
+
+    def sync(self):
+        g = self.desktop.canvas
+        try:
+            n = g.graph.node(self.uid)
+        except ValueError:
+            return False
+        if n.kind != self.kind or g.graph.catalog[n.kind] != self.model or self.ops != g.actions(n):
+            return False
+        self.title.setText(n.name + "   /   " + n.id)
+        self.setWindowTitle(n.name)
+        self.state.setText(
+            g.status(n)
+            + "   "
+            + g.bindings.get(n.id, "")
+            + ("   ·   设备操作需监督确认" if self.ops else "   ·   参数记录")
+        )
+        self.save.setEnabled(
+            not (self.desktop.space.run or self.desktop.active or self.desktop.busy or g.task)
+        )
+        if self.loaded != (n.values, n.note):
+            self.loaded = n.values, n.note
+            self.memo.setPlainText(n.note)
+            for k, w in self.fields.items():
+                if isinstance(w, W.QComboBox):
+                    w.setCurrentIndex(max(0, w.findData(n.values.get(k))))
+                else:
+                    w.setText(str(n.values.get(k, "")))
+        if self.last is not g.graph:
+            self.last = g.graph
+            rows = [f"{p.name}   {p.direction}   {p.signal}   {p.note}" for p in self.model.ports]
+            rows += ["", "接线"]
+            warnings = g.graph.warnings
+            for w in g.graph.cables:
+                if n.id in (w.source, w.target):
+                    rows.append(
+                        f"{w.source}.{w.output} → {w.target}.{w.input}  {w.name} {w.note} "
+                        + ", ".join(warnings.get(w.id, []))
+                    )
+            rows += ["", "待核对", *self.model.unknowns, "", "资料来源", *self.model.sources]
+            self.info.setPlainText("\n".join(rows))
+        if self.ops:
+            mine = g.tek_status.get("node") == n.id
+            self.abort.setEnabled(bool(mine and g.task))
+            for b in self.buttons.values():
+                b.setEnabled(
+                    bool(
+                        g.bindings.get(n.id)
+                        and self.desktop.supervised.isChecked()
+                        and not g.task
+                        and not self.desktop.busy
+                        and not self.desktop.active
+                    )
+                )
+            text = (
+                asjson(self.desktop.acquisition_status())
+                if self.adapter == "dt5740"
+                else (asjson(g.tek_status) if mine else "在画布绑定仪器后操作。")
+            )
+            if text != self.details.toPlainText():
+                self.details.setPlainText(text)
+        return True

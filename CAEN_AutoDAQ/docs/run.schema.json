@@ -1,0 +1,338 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "directory": {
+      "type": "string"
+    },
+    "goal": {
+      "type": "string"
+    },
+    "plan": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "started": {
+      "type": "string"
+    },
+    "updated": {
+      "type": "string"
+    },
+    "finished": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1
+    },
+    "state": {
+      "enum": [
+        "running",
+        "failed",
+        "completed",
+        "cancelled",
+        "paused",
+        "stopping"
+      ]
+    },
+    "progress": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "experiment_id": {
+      "type": "string"
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "title",
+          "status"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "running",
+              "completed",
+              "failed",
+              "skipped"
+            ]
+          }
+        }
+      }
+    },
+    "context_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "analysis_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      }
+    },
+    "index": {
+      "const": "Report/LabFlow.html"
+    },
+    "index_error": {
+      "type": "string"
+    },
+    "wiring_reviews": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "sha256"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "pattern": "^Metadata/wiring_[0-9a-f]{32}[.]json$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "raw_inventory": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "sha256",
+            "bytes",
+            "files"
+          ],
+          "properties": {
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "files": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "incomplete": {
+              "const": true
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "incomplete",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "continuation": {
+      "type": "object",
+      "required": [
+        "record_sha256",
+        "context_sha256",
+        "previous",
+        "warnings"
+      ],
+      "properties": {
+        "previous": {
+          "type": "string"
+        },
+        "record_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "context_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "receipts": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    },
+    "requirements": {
+      "additionalProperties": false,
+      "properties": {
+        "min_valid": {
+          "minimum": 1,
+          "title": "Min Valid",
+          "type": "integer"
+        },
+        "channel": {
+          "minimum": 0,
+          "title": "Channel",
+          "type": "integer"
+        },
+        "trace": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "title": "Trace",
+          "type": "string"
+        },
+        "verification": {
+          "default": "holdout",
+          "enum": [
+            "holdout",
+            "replicate",
+            "separate_archive"
+          ],
+          "title": "Verification",
+          "type": "string"
+        },
+        "min_roi_entries": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Min Roi Entries",
+          "type": "integer"
+        },
+        "require_interval": {
+          "default": true,
+          "title": "Require Interval",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "min_valid",
+        "channel",
+        "trace"
+      ],
+      "title": "Requirements",
+      "type": "object"
+    },
+    "requirements_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "acceptance": {
+      "type": "object",
+      "required": [
+        "met",
+        "description",
+        "missing",
+        "selected",
+        "evidence",
+        "note"
+      ],
+      "properties": {
+        "met": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "selected": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "checkpoint": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "pending": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "maxLength": 250
+          }
+        }
+      },
+      "required": [
+        "at",
+        "summary",
+        "pending"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "id",
+    "directory",
+    "goal",
+    "plan",
+    "message",
+    "started",
+    "version",
+    "state",
+    "progress",
+    "results"
+  ],
+  "additionalProperties": false
+}

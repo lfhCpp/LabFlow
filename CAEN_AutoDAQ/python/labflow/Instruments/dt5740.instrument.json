@@ -1,0 +1,221 @@
+{
+  "name": "CAEN DT5740",
+  "ports": [
+    {
+      "name": "CH0",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH1",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH2",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH3",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH4",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH5",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH6",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH7",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH8",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH9",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH10",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH11",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH12",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH13",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH14",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH15",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH16",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH17",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH18",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH19",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH20",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH21",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH22",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH23",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH24",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH25",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH26",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH27",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH28",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH29",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH30",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "CH31",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "TRG IN",
+      "direction": "in",
+      "signal": "trigger",
+      "note": ""
+    }
+  ],
+  "note": "按实物核对 16/32 通道选件和启用组",
+  "version": 1,
+  "id": "dt5740",
+  "revision": 1,
+  "adapter": "dt5740",
+  "capabilities": [
+    "status",
+    "board",
+    "configuration",
+    "start",
+    "stop",
+    "configure"
+  ],
+  "sources": [
+    "LabFlow 0.5 内置端口声明，须核对实物"
+  ],
+  "unknowns": [],
+  "parameters": []
+}

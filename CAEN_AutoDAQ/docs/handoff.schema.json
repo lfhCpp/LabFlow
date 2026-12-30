@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schema",
+    "observed",
+    "revision",
+    "experiment",
+    "root",
+    "layout",
+    "drivers",
+    "bindings",
+    "warnings",
+    "missing_parameters",
+    "wiring_review",
+    "active_run_id",
+    "record",
+    "version",
+    "context_verified",
+    "planning",
+    "files",
+    "run_scope",
+    "service",
+    "unconfirmed",
+    "analysis",
+    "analyses",
+    "acceptance",
+    "raw_inventory",
+    "hardware_authorized"
+  ],
+  "properties": {
+    "schema": {
+      "const": "labflow.handoff.v1"
+    },
+    "observed": {
+      "type": "string"
+    },
+    "revision": {
+      "type": "string"
+    },
+    "experiment": {
+      "type": "object"
+    },
+    "root": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "layout": {
+      "type": "object"
+    },
+    "drivers": {
+      "type": "object"
+    },
+    "bindings": {
+      "type": "object"
+    },
+    "warnings": {
+      "type": "object"
+    },
+    "missing_parameters": {
+      "type": "array"
+    },
+    "wiring_review": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "active_run_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "record": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "version": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "context_verified": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "planning": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "files": {
+      "type": "object"
+    },
+    "run_scope": {
+      "enum": [
+        "desktop",
+        "history",
+        "none"
+      ]
+    },
+    "service": {
+      "type": "object"
+    },
+    "unconfirmed": {
+      "type": "array"
+    },
+    "analysis": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "analyses": {
+      "type": "array"
+    },
+    "acceptance": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "raw_inventory": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "hardware_authorized": {
+      "const": false
+    }
+  }
+}

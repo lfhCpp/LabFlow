@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schema",
+    "path",
+    "row",
+    "event",
+    "trace",
+    "offset",
+    "next_offset",
+    "total_points",
+    "values",
+    "dtype",
+    "unit",
+    "dt_s",
+    "timebase_source",
+    "trace_identity",
+    "source_state"
+  ],
+  "properties": {
+    "schema": {
+      "const": "labflow.waveform.v1"
+    },
+    "path": {
+      "type": "string"
+    },
+    "row": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "event": {
+      "type": "object"
+    },
+    "trace": {
+      "type": "string"
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "next_offset": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "total_points": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "values": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8192,
+      "items": {
+        "type": "number"
+      }
+    },
+    "dtype": {
+      "type": "string"
+    },
+    "unit": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "dt_s": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0
+    },
+    "timebase_source": {
+      "enum": [
+        "unknown",
+        "metadata"
+      ]
+    },
+    "trace_identity": {},
+    "source_state": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

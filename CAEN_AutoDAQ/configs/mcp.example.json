@@ -1,0 +1,1 @@
+{"mcpServers":{"labflow":{"command":"/absolute/path/LabFlow/LabFlow","args":["mcp","--portable"],"env":{"AUTODAQ_PERMISSION":"read-only"}}}}

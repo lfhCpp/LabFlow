@@ -1,0 +1,34 @@
+{
+  "name": "有源分路器",
+  "ports": [
+    {
+      "name": "IN",
+      "direction": "in",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "OUT 1",
+      "direction": "out",
+      "signal": "analog",
+      "note": ""
+    },
+    {
+      "name": "OUT 2",
+      "direction": "out",
+      "signal": "analog",
+      "note": ""
+    }
+  ],
+  "note": "",
+  "version": 1,
+  "id": "splitter",
+  "revision": 1,
+  "adapter": null,
+  "capabilities": [],
+  "sources": [
+    "LabFlow 0.5 内置端口声明，须核对实物"
+  ],
+  "unknowns": [],
+  "parameters": []
+}

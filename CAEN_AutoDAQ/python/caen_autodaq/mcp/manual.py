@@ -1,0 +1,29 @@
+"""CLI fallback when the user's Codex desktop does not load project MCP settings."""
+
+import json
+import os
+import sys
+
+TOOLS = "agent_handoff record_checkpoint driver_contract waveform_window review_validation experiment_brief get_display_analysis analyze_waveforms batch_analyze waveform_measurement review_interruption continue_record run_files request_wiring_review trace_signal_path describe_archive preflight_study run_history audit_run run_analysis analysis_status cancel_analysis audit_study inspect_campaign get_experiment_context experiment_tasks create_run update_progress set_step control_run record_fact finish_run publish_result instrument_capabilities list_devices device_state read_instrument get_live_waveform get_live_spectrum get_screen_capture operate_instrument get_tek_task cancel_tek_task propose_import prepare_connection discover_connections".split()
+
+
+def main(argv):
+    if not argv:
+        print(json.dumps(TOOLS))
+        return 0
+    if argv[0] not in TOOLS:
+        raise ValueError("不支持该操作")
+    import caen_autodaq.mcp as mcp
+
+    params = (
+        json.loads(sys.stdin.read(131073))
+        if argv[1:] == ["-"]
+        else json.loads(argv[1])
+        if len(argv) > 1
+        else {}
+    )
+    os.environ["AUTODAQ_PERMISSION"] = "supervised"
+    os.environ["LABFLOW_DESKTOP_OUTPUT"] = "mcp"
+    result = getattr(mcp, argv[0])(**params)
+    print(json.dumps(result, ensure_ascii=False, allow_nan=False))
+    return 0
