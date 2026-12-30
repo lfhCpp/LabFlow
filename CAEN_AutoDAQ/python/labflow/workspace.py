@@ -83,13 +83,20 @@ class Workspace:
         (path / "Devices").mkdir(parents=True, exist_ok=True)
         folder.mkdir(parents=True, exist_ok=True)
         (path / "Experiments").mkdir(exist_ok=True)
-        if not (folder / "Library.json").exists():
-            for src in SEEDS.glob("*.instrument.json"):
+        manifest = folder / "Library.json"
+        previous = read_json(manifest) if manifest.exists() else {}
+        # Original libraries did not track individual seeds. Respect past deletions.
+        legacy = {"amp", "csa", "detector", "dt5740", "generator", "scope", "splitter", "supply"}
+        known = set(previous.get("seeded_ids", legacy if previous else ()))
+        additions = LIBRARY.keys() - known
+        if additions:
+            for key in sorted(additions):
+                src = SEEDS / (key + ".instrument.json")
                 dst = folder / src.name
                 if not dst.exists():
                     with dst.open("xb") as f:
                         f.write(src.read_bytes())
-            save(folder / "Library.json", {"version": 1, "seeded": True})
+            save(manifest, dict(previous, version=1, seeded=True, seeded_ids=sorted(known | additions)))
         if persist:
             settings().parent.mkdir(parents=True, exist_ok=True)
             save(settings(), {"root": str(path)})

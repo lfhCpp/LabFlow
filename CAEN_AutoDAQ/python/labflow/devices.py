@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from .topology import Key, Name, Record, read_json, scan
+from .topology import HV_DRIVERS, MONITORS, Key, Name, Record, read_json, scan
 from .workspace import root, save
 
 
@@ -55,8 +55,45 @@ class DeviceProfile(Record):
     model: str = Field(default="", max_length=100)
     firmware: str = Field(default="", max_length=200)
     connection: Connection
+    board_address: int | None = Field(default=None, ge=0, le=31, exclude_if=lambda v: v is None)
 
     def validate_driver(self, driver):
+        if driver not in HV_DRIVERS and self.board_address is not None:
+            raise ValueError("Board address only applies to CAEN NIM HV")
+        if driver in MONITORS:
+            c = self.connection
+            expected = "MHV-4" if driver == "mhv4" else driver.upper()
+            if self.instrument != driver or self.model != expected:
+                raise ValueError("Expected instrument / model: " + driver + " / " + expected)
+            if driver == "n1081b":
+                from ipaddress import IPv4Address, IPv4Network
+
+                host, _, port = c.address.partition(":")
+                if (
+                    c.type != "tcp_socket"
+                    or port != "8080"
+                    or not any(
+                        IPv4Address(host) in IPv4Network(network)
+                        for network in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16")
+                    )
+                    or self.firmware
+                ):
+                    raise ValueError("N1081B: private IPv4:8080, leave firmware blank")
+                return
+            if c.type != "serial" or (c.databits, c.parity, c.stopbits) != (8, "N", 1):
+                raise ValueError("USB VCP 8N1 required")
+            if driver == "mhv4":
+                if c.baudrate != 9600 or self.firmware:
+                    raise ValueError("MHV-4: 9600 8N1, USB serial, leave firmware blank")
+            elif (
+                self.board_address is None
+                or c.termination != "CRLF"
+                or c.baudrate not in (9600, 19200, 38400, 57600, 115200)
+                or not self.serial.isascii()
+                or not self.serial.isdecimal()
+            ):
+                raise ValueError("CAEN: board address 0–31, CRLF, numeric serial, check baud rate")
+            return
         if driver is None:
             return
         kind = self.connection.type

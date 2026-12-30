@@ -6,10 +6,19 @@ import time
 from pathlib import Path
 
 from labflow import tek
+from labflow.topology import MONITORS
+
+from . import monitors
 
 
 def transport(stack, profile, driver):
     cfg = profile.connection
+    if driver in MONITORS:
+        profile.validate_driver(driver)
+        if driver == "n1081b":
+            return monitors.logic_reader(stack, cfg)
+        if driver == "mhv4":
+            monitors.usb_identity(profile)
     timeout = cfg.timeout_ms / 1000
     term = {"LF": "\n", "CR": "\r", "CRLF": "\r\n"}[cfg.termination]
     if cfg.type.startswith("visa_"):
@@ -44,6 +53,8 @@ def transport(stack, profile, driver):
         port.port = cfg.address
         port.open()
         stack.callback(port.close)
+        if driver == "mhv4":
+            return monitors.mhv_reader(port, term, timeout)
 
         def transact(data):
             if port.write(data) != len(data):
@@ -87,6 +98,8 @@ def identity(dev, p, driver, match=None):
         if p.model and info["model"] != p.model:
             raise ValueError("unexpected Tek model")
         return info
+    if driver in MONITORS:
+        return monitors.identity(dev, p, driver)
     reply = dev.query("*IDN?").strip()
     manufacturer, model, serial, fw = (x.strip() for x in reply.split(",", 3))
     if match and (match.manufacturer, match.model) != (manufacturer, model):

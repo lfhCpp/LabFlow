@@ -4,7 +4,7 @@ from pathlib import Path
 
 from labflow import assisted
 from labflow.devices import Connection, DeviceProfile, catalog, store
-from labflow.topology import Instrument, read_json
+from labflow.topology import HV_DRIVERS, MONITORS, Instrument, read_json
 from PySide6 import QtWidgets as W
 
 from ..devices import api
@@ -100,6 +100,7 @@ class DeviceManager(Found, W.QDialog):
             ("name", ui_text("显示名称")),
             ("serial", ui_text("序列号")),
             ("model", ui_text("实际型号")),
+            ("board_address", ui_text("板地址 0–31")),
             ("firmware", ui_text("固件标识")),
             ("timeout_ms", ui_text("超时 ms")),
             ("termination", ui_text("结束符")),
@@ -129,7 +130,8 @@ class DeviceManager(Found, W.QDialog):
                 self.hint = label()
                 self.hint.setObjectName("muted")
                 f.addRow(self.hint)
-                f.addRow(action(ui_text("只读识别并添加"), self.identify, True))
+                self.probe = action(ui_text("只读识别并添加"), self.identify, True)
+                f.addRow(self.probe)
                 f.addRow(self.advanced)
         self.controls["type"].currentIndexChanged.connect(self.protocol)
         self.controls["instrument"].currentIndexChanged.connect(self.suggest)
@@ -154,6 +156,33 @@ class DeviceManager(Found, W.QDialog):
 
     def suggest(self):
         m = self.host.space.models.get(self.controls["instrument"].currentData())
+        driver = m.adapter if m else None
+        self.probe.setVisible(
+            driver not in MONITORS and (not m or m.id not in ("mpr16", "n1410", "n1471h"))
+        )
+        self.form.setRowVisible(self.controls["board_address"], driver in HV_DRIVERS)
+        if driver in MONITORS:
+            self.advanced.setChecked(True)
+            if not self.editing:
+                c = self.controls
+                kind = "tcp_socket" if driver == "n1081b" else "serial"
+                c["type"].setCurrentIndex(c["type"].findData(kind))
+                c["model"].setText("MHV-4" if driver == "mhv4" else driver.upper())
+                c["termination"].setCurrentIndex(
+                    c["termination"].findData("CR" if driver == "mhv4" else "CRLF")
+                )
+                c["baudrate"].setText("9600")
+            self.hint.setText(
+                ui_text("USB 串口 · 核对板地址、波特率及序列号，保存后连接。")
+                if driver in HV_DRIVERS
+                else ui_text("USB 串口 · 填 USB 序列号，9600 8N1，核对结束符。")
+                if driver == "mhv4"
+                else ui_text("局域网 IP:8080 · 现场核对序列号，密码文件见接入说明。")
+            )
+            return
+        if m and m.id in ("mpr16", "n1410", "n1471h"):
+            self.hint.setText(ui_text("仅接线与参数记录，请从画布打开。"))
+            return
         self.hint.setText(
             ui_text("未指定型号时自动匹配，未知型号只添加身份查询。")
             if not m
@@ -269,7 +298,9 @@ class DeviceManager(Found, W.QDialog):
                 w.setText(str(values.get(k, "")))
         self.editor_title.setText(ui_text("设备配置") if p else ui_text("添加设备"))
         self.advanced.setChecked(bool(p))
-        self.auto.setEnabled(bool(p and p.connection.type in ("visa_tcpip", "tcp_socket")))
+        self.auto.setEnabled(
+            bool(p and p.instrument != "n1081b" and p.connection.type in ("visa_tcpip", "tcp_socket"))
+        )
         self.auto.setChecked(bool(p and p.id in assisted.trusted()))
         self.suggest()
         self.protocol()
@@ -302,6 +333,9 @@ class DeviceManager(Found, W.QDialog):
                 conn[k] = int(conn[k])
             if not fields["instrument"]:
                 raise ValueError(ui_text("手动保存需先选择仪器定义，或使用只读识别"))
+            board = fields.pop("board_address")
+            if fields["instrument"] in HV_DRIVERS:
+                fields["board_address"] = int(board)
             p = DeviceProfile(
                 **fields, connection=assisted.endpoint(conn.pop("address"), conn.pop("type"), conn)
             )
@@ -418,6 +452,8 @@ class DeviceManager(Found, W.QDialog):
             cfg = assisted.endpoint(c["address"].text(), c["type"].currentData(), opts)
             model = c["instrument"].currentData()
             m = self.host.space.models.get(model)
+            if m and (m.adapter in MONITORS or m.id == "mpr16"):
+                raise ValueError(self.hint.text())
             if m and (
                 (m.adapter == "dt5740") != (cfg.type == "caen_usb")
                 or (m.adapter in ("scope", "generator") and not cfg.type.startswith("visa_"))

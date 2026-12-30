@@ -86,8 +86,13 @@ def status_text(value):
 
 def warning_text(value):
     if LANG == "en":
-        return value.replace("信号类型不匹配 ", "Signal mismatch: ").replace(
-            " 多线占用", " has multiple wires"
+        return (
+            value.replace(
+                "MPR-16 偏压上限 ±400 V，请核对探测器限值与极性",
+                "MPR-16 bias limit ±400 V. Check detector limits and polarity.",
+            )
+            .replace("信号类型不匹配 ", "Signal mismatch: ")
+            .replace(" 多线占用", " has multiple wires")
         )
     return value
 

@@ -127,6 +127,20 @@
     },
     "connection": {
       "$ref": "#/$defs/Connection"
+    },
+    "board_address": {
+      "anyOf": [
+        {
+          "maximum": 31,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Board Address"
     }
   },
   "required": [
@@ -136,7 +150,7 @@
     "serial",
     "connection"
   ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "DeviceProfile",
-  "type": "object",
-  "$schema": "https://json-schema.org/draft/2020-12/schema"
+  "type": "object"
 }

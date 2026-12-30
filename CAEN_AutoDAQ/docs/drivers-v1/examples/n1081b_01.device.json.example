@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "n1081b_01",
+  "name": "N1081B",
+  "instrument": "n1081b",
+  "serial": "UNASSIGNED",
+  "model": "N1081B",
+  "firmware": "",
+  "connection": {
+    "type": "tcp_socket",
+    "address": "instrument.invalid:8080"
+  }
+}

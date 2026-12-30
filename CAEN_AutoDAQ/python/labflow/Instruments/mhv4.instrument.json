@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "id": "mhv4",
+  "name": "mesytec MHV-4",
+  "revision": 1,
+  "adapter": "mhv4",
+  "capabilities": [
+    "identify",
+    "monitor"
+  ],
+  "parameters": [
+    {
+      "key": "connector",
+      "label": "高压接口",
+      "type": "choice",
+      "choices": [
+        "SHV",
+        "BNC"
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "name": "HV0",
+      "direction": "out",
+      "signal": "power",
+      "note": "SHV / BNC"
+    },
+    {
+      "name": "HV1",
+      "direction": "out",
+      "signal": "power",
+      "note": "SHV / BNC"
+    },
+    {
+      "name": "HV2",
+      "direction": "out",
+      "signal": "power",
+      "note": "SHV / BNC"
+    },
+    {
+      "name": "HV3",
+      "direction": "out",
+      "signal": "power",
+      "note": "SHV / BNC"
+    },
+    {
+      "name": "NTC0",
+      "direction": "in",
+      "signal": "other",
+      "note": "Temperature / 温度"
+    },
+    {
+      "name": "NTC1",
+      "direction": "in",
+      "signal": "other",
+      "note": "Temperature / 温度"
+    },
+    {
+      "name": "NTC2",
+      "direction": "in",
+      "signal": "other",
+      "note": "Temperature / 温度"
+    },
+    {
+      "name": "NTC3",
+      "direction": "in",
+      "signal": "other",
+      "note": "Temperature / 温度"
+    }
+  ],
+  "note": "4 CH · ±800 V · 20 µA · USB",
+  "sources": [
+    "https://www.mesytec.com/products/nuclear-physics/MHV-4.html",
+    "https://www.mesytec.com/products/datasheets/MHV-4.pdf · V4.0_02 pp. 1, 6"
+  ],
+  "unknowns": [
+    "USB serial only / 仅核对 USB 序列号",
+    "Verify echo and line ending / 核实回显与结束符"
+  ]
+}

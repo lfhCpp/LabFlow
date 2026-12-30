@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "n1471",
+  "name": "CAEN N1471",
+  "revision": 1,
+  "adapter": "n1471",
+  "capabilities": [
+    "identify",
+    "monitor"
+  ],
+  "parameters": [],
+  "ports": [
+    {
+      "name": "HV0",
+      "direction": "out",
+      "signal": "power",
+      "note": "SHV · CH 0"
+    },
+    {
+      "name": "HV1",
+      "direction": "out",
+      "signal": "power",
+      "note": "SHV · CH 1"
+    },
+    {
+      "name": "HV2",
+      "direction": "out",
+      "signal": "power",
+      "note": "SHV · CH 2"
+    },
+    {
+      "name": "HV3",
+      "direction": "out",
+      "signal": "power",
+      "note": "SHV · CH 3"
+    },
+    {
+      "name": "INTERLOCK",
+      "direction": "in",
+      "signal": "other",
+      "note": "Interlock / 联锁"
+    }
+  ],
+  "note": "4 CH · 5.5 kV / 300 µA · USB VCP · MON",
+  "sources": [
+    "https://caen.it/products/n1471/",
+    "https://www.cns.s.u-tokyo.ac.jp/gitlab/mitimasa/sharaq13/uploads/e94dfbb5ec71d6ba188d92adab0bf96c/N1471_rev25.pdf#page=33"
+  ],
+  "unknowns": [
+    "Verify board address, firmware and load limits / 核实板址、固件与负载限制"
+  ]
+}

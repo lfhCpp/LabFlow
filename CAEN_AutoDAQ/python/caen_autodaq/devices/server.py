@@ -14,10 +14,12 @@ from uuid import uuid4
 
 from labflow import assisted, tek
 from labflow.devices import DeviceProfile, catalog
+from labflow.topology import MONITORS
 
 from ..experiments import Session
 from ..storage import asjson, now
 from .client import endpoint
+from .monitors import readback
 from .transports import identity, transport
 
 
@@ -42,7 +44,7 @@ class Hub:
     def snapshot(self):
         return dict(
             running=True,
-            protocol=12,
+            protocol=13,
             pid=os.getpid(),
             instance=self.boot,
             links=self.links.copy(),
@@ -194,6 +196,10 @@ class Hub:
             info = identity(dev, p, m.adapter, m.idn)
             if action == "identify":
                 result = info
+            elif m.adapter in MONITORS and action == "monitor":
+                if params:
+                    raise ValueError("Unexpected monitor parameters")
+                result = readback(dev, p, m.adapter, info)
             elif m.adapter == "scpi":
                 if params:
                     raise ValueError("只支持无参数查询")
@@ -331,6 +337,17 @@ class Hub:
                 cfg = Connection.model_validate(msg["connection"])
                 if any(h[0].connection.address == cfg.address for h in self.handles.values()):
                     raise ValueError("地址已连接，请查看设备状态")
+                if cfg.type in ("serial", "tcp_socket"):
+                    from labflow.workspace import root
+
+                    if root() and root().is_dir():
+                        _, models, profiles, _ = catalog()
+                        if any(
+                            models[p.instrument].adapter in MONITORS
+                            and p.connection.address == cfg.address
+                            for p in profiles.values()
+                        ):
+                            raise ValueError("Use saved NIM profile, not SCPI")
                 self.note("只读识别 · " + cfg.address)
                 with ExitStack() as stack:
                     if cfg.type == "caen_usb":

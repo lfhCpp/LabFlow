@@ -42,6 +42,7 @@ Drag modules from the library, connect their ports and double-click a module to 
 ## Instruments and analysis
 
 - The canvas and offline analysis do not need the CAEN SDK. Physical CAEN DT5740 acquisition requires the official Linux SDK and the C++ extension. Check firmware compatibility before capture.
+- [CAEN and mesytec setup](CAEN_AutoDAQ/docs/drivers-v1/NIM.md) covers read-only NIM monitoring, MPR-16 wiring and hardware acceptance.
 - LabFlow includes definitions for Tektronix MDO3000/4000 oscilloscopes and AFG31000 generators. Store model definitions in `Instruments/` and individual connection profiles in `Devices/` under the experiment root.
 - Import CoMPASS ROOT data or open a closed LabFlow HDF5 archive. Inspect noise, shape pulses, fit spectra and review coincidences. Verify the sampling interval before specifying shaping times in microseconds.
 

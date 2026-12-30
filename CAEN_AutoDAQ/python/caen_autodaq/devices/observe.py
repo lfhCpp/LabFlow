@@ -6,9 +6,11 @@ from uuid import uuid4
 
 import numpy as np
 from labflow import tek
+from labflow.topology import MONITORS
 from labflow.workspace import save
 
 from ..storage import now
+from .monitors import readback
 from .transports import identity
 
 
@@ -45,6 +47,13 @@ def capabilities(m):
             "generator": "identity, output state, frequency, voltage, offset",
             "dt5740": "board, configuration when idle",
             "scpi": "identity, explicit named queries",
+            **{
+                k: "VMON (V), IMON (µA), POL, STAT, BDILK, BDALARM"
+                for k in MONITORS
+                if k.startswith("n14")
+            },
+            "mhv4": "USB serial only, raw RU, RI, RP per channel",
+            "n1081b": "operator-declared serial, live version, functions and configuration A–D",
         }.get(m.adapter),
         screen=m.adapter == "scope",
         settling_s=None,
@@ -119,6 +128,8 @@ def observe(hub, msg):
             at=now(), board=hub.board.require().info(), configuration=hub.board.refresh()["configuration"]
         )
     info = identity(dev, p, m.adapter, m.idn)
+    if m.adapter in MONITORS:
+        return readback(dev, p, m.adapter, info)
     if m.adapter == "scope":
         keys = ["ACQ:STATE", "ACQ:MODE", "TRIG:A:MODE", "HOR:RECO", "CH1:SCA", "CH1:COUP"]
     elif m.adapter == "generator":

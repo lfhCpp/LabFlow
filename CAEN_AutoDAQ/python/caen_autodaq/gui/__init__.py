@@ -555,7 +555,8 @@ class Desktop(Projects, W.QMainWindow):
         try:
             plan = api.connection_plan(key)
             if (
-                token != digest(plan)
+                plan["model"]["adapter"] == "n1081b"
+                or token != digest(plan)
                 or token != trusted().get(key)
                 or plan["profile"]["connection"]["type"] not in ("visa_tcpip", "tcp_socket")
             ):

@@ -1,6 +1,17 @@
 """English UI catalog. Keep placeholders in source order."""
 
 EN = {
+    "板地址 0–31": "Board address 0–31",
+    "USB 串口 · 核对板地址、波特率及序列号，保存后连接。": "USB serial · Check board address, baud and serial before saving and connecting.",
+    "USB 串口 · 填 USB 序列号，9600 8N1，核对结束符。": "USB serial · Enter USB serial number, 9600 8N1. Check termination.",
+    "局域网 IP:8080 · 现场核对序列号，密码文件见接入说明。": "LAN IP:8080 · Verify label locally. See driver guide for password file.",
+    "仅接线与参数记录，请从画布打开。": "Wiring and metadata only. Open from the canvas.",
+    "读取状态": "Read status",
+    "高压接口": "HV connector",
+    "量程版本": "Range variant",
+    "量程选择": "Range control",
+    "量程": "Range",
+    "功耗模式": "Power mode",
     "禁用": "Off",
     "LabFlow   /   实验画布": "LabFlow   /   Experiment canvas",
     "监督模式 · 逐次确认": "Confirm each action",

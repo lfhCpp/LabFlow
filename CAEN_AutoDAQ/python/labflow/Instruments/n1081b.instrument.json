@@ -1,0 +1,284 @@
+{
+  "version": 1,
+  "id": "n1081b",
+  "name": "CAEN N1081B",
+  "revision": 1,
+  "adapter": "n1081b",
+  "capabilities": [
+    "identify",
+    "monitor"
+  ],
+  "parameters": [
+    {
+      "key": "section_A",
+      "label": "Section A",
+      "type": "text"
+    },
+    {
+      "key": "section_B",
+      "label": "Section B",
+      "type": "text"
+    },
+    {
+      "key": "section_C",
+      "label": "Section C",
+      "type": "text"
+    },
+    {
+      "key": "section_D",
+      "label": "Section D",
+      "type": "text"
+    }
+  ],
+  "ports": [
+    {
+      "name": "A IN1",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "A IN2",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "A IN3",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "A IN4",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "A IN5",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "A IN6",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "B IN1",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "B IN2",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "B IN3",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "B IN4",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "B IN5",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "B IN6",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "C IN1",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "C IN2",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "C IN3",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "C IN4",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "C IN5",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "C IN6",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "D IN1",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "D IN2",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "D IN3",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "D IN4",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "D IN5",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "D IN6",
+      "direction": "in",
+      "signal": "trigger",
+      "note": "NIM / TTL / analog LED"
+    },
+    {
+      "name": "A OUT1",
+      "direction": "out",
+      "signal": "trigger",
+      "note": "NIM / TTL"
+    },
+    {
+      "name": "A OUT2",
+      "direction": "out",
+      "signal": "trigger",
+      "note": "NIM / TTL"
+    },
+    {
+      "name": "A OUT3",
+      "direction": "out",
+      "signal": "trigger",
+      "note": "NIM / TTL"
+    },
+    {
+      "name": "A OUT4",
+      "direction": "out",
+      "signal": "trigger",
+      "note": "NIM / TTL"
+    },
+    {
+      "name": "B OUT1",
+      "direction": "out",
+      "signal": "trigger",
+      "note": "NIM / TTL"
+    },
+    {
+      "name": "B OUT2",
+      "direction": "out",
+      "signal": "trigger",
+      "note": "NIM / TTL"
+    },
+    {
+      "name": "B OUT3",
+      "direction": "out",
+      "signal": "trigger",
+      "note": "NIM / TTL"
+    },
+    {
+      "name": "B OUT4",
+      "direction": "out",
+      "signal": "trigger",
+      "note": "NIM / TTL"
+    },
+    {
+      "name": "C OUT1",
+      "direction": "out",
+      "signal": "trigger",
+      "note": "NIM / TTL"
+    },
+    {
+      "name": "C OUT2",
+      "direction": "out",
+      "signal": "trigger",
+      "note": "NIM / TTL"
+    },
+    {
+      "name": "C OUT3",
+      "direction": "out",
+      "signal": "trigger",
+      "note": "NIM / TTL"
+    },
+    {
+      "name": "C OUT4",
+      "direction": "out",
+      "signal": "trigger",
+      "note": "NIM / TTL"
+    },
+    {
+      "name": "D OUT1",
+      "direction": "out",
+      "signal": "trigger",
+      "note": "NIM / TTL"
+    },
+    {
+      "name": "D OUT2",
+      "direction": "out",
+      "signal": "trigger",
+      "note": "NIM / TTL"
+    },
+    {
+      "name": "D OUT3",
+      "direction": "out",
+      "signal": "trigger",
+      "note": "NIM / TTL"
+    },
+    {
+      "name": "D OUT4",
+      "direction": "out",
+      "signal": "trigger",
+      "note": "NIM / TTL"
+    }
+  ],
+  "note": "4 × (6 IN / 4 OUT) · WebSocket",
+  "sources": [
+    "https://caen.it/products/n1081b/",
+    "https://gitlab.nuclearinstruments.eu/public-repo/n1081/n1081b_sdk_python · 1.0.0 N1081B_sdk.py"
+  ],
+  "unknowns": [
+    "Verify endpoint and serial locally / 现场核对 IP 与铭牌，序列号为人工登记",
+    "Verify logic levels and impedance / 核对逻辑电平与阻抗"
+  ]
+}

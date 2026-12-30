@@ -1,0 +1,280 @@
+{
+  "version": 1,
+  "id": "mpr16",
+  "name": "mesytec MPR-16",
+  "revision": 1,
+  "adapter": null,
+  "capabilities": [],
+  "parameters": [
+    {
+      "key": "variant",
+      "label": "量程版本",
+      "type": "choice",
+      "choices": [
+        "25",
+        "100",
+        "500",
+        "1500"
+      ]
+    },
+    {
+      "key": "range_source",
+      "label": "量程选择",
+      "type": "choice",
+      "choices": [
+        "Panel",
+        "DB9 pin 8"
+      ]
+    },
+    {
+      "key": "range",
+      "label": "量程",
+      "type": "choice",
+      "choices": [
+        "Lo",
+        "Hi"
+      ]
+    },
+    {
+      "key": "power_mode",
+      "label": "功耗模式",
+      "type": "choice",
+      "choices": [
+        "LP",
+        "HP"
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "name": "IN1",
+      "direction": "in",
+      "signal": "charge",
+      "note": "DB25 · pin 11"
+    },
+    {
+      "name": "IN2",
+      "direction": "in",
+      "signal": "charge",
+      "note": "DB25 · pin 23"
+    },
+    {
+      "name": "IN3",
+      "direction": "in",
+      "signal": "charge",
+      "note": "DB25 · pin 10"
+    },
+    {
+      "name": "IN4",
+      "direction": "in",
+      "signal": "charge",
+      "note": "DB25 · pin 22"
+    },
+    {
+      "name": "IN5",
+      "direction": "in",
+      "signal": "charge",
+      "note": "DB25 · pin 9"
+    },
+    {
+      "name": "IN6",
+      "direction": "in",
+      "signal": "charge",
+      "note": "DB25 · pin 21"
+    },
+    {
+      "name": "IN7",
+      "direction": "in",
+      "signal": "charge",
+      "note": "DB25 · pin 8"
+    },
+    {
+      "name": "IN8",
+      "direction": "in",
+      "signal": "charge",
+      "note": "DB25 · pin 20"
+    },
+    {
+      "name": "IN9",
+      "direction": "in",
+      "signal": "charge",
+      "note": "DB25 · pin 19"
+    },
+    {
+      "name": "IN10",
+      "direction": "in",
+      "signal": "charge",
+      "note": "DB25 · pin 6"
+    },
+    {
+      "name": "IN11",
+      "direction": "in",
+      "signal": "charge",
+      "note": "DB25 · pin 18"
+    },
+    {
+      "name": "IN12",
+      "direction": "in",
+      "signal": "charge",
+      "note": "DB25 · pin 5"
+    },
+    {
+      "name": "IN13",
+      "direction": "in",
+      "signal": "charge",
+      "note": "DB25 · pin 17"
+    },
+    {
+      "name": "IN14",
+      "direction": "in",
+      "signal": "charge",
+      "note": "DB25 · pin 4"
+    },
+    {
+      "name": "IN15",
+      "direction": "in",
+      "signal": "charge",
+      "note": "DB25 · pin 16"
+    },
+    {
+      "name": "IN16",
+      "direction": "in",
+      "signal": "charge",
+      "note": "DB25 · pin 3"
+    },
+    {
+      "name": "OUT1",
+      "direction": "out",
+      "signal": "analog",
+      "note": "100 Ω · IDC34 · pins 1/2"
+    },
+    {
+      "name": "OUT2",
+      "direction": "out",
+      "signal": "analog",
+      "note": "100 Ω · IDC34 · pins 3/4"
+    },
+    {
+      "name": "OUT3",
+      "direction": "out",
+      "signal": "analog",
+      "note": "100 Ω · IDC34 · pins 5/6"
+    },
+    {
+      "name": "OUT4",
+      "direction": "out",
+      "signal": "analog",
+      "note": "100 Ω · IDC34 · pins 7/8"
+    },
+    {
+      "name": "OUT5",
+      "direction": "out",
+      "signal": "analog",
+      "note": "100 Ω · IDC34 · pins 9/10"
+    },
+    {
+      "name": "OUT6",
+      "direction": "out",
+      "signal": "analog",
+      "note": "100 Ω · IDC34 · pins 11/12"
+    },
+    {
+      "name": "OUT7",
+      "direction": "out",
+      "signal": "analog",
+      "note": "100 Ω · IDC34 · pins 13/14"
+    },
+    {
+      "name": "OUT8",
+      "direction": "out",
+      "signal": "analog",
+      "note": "100 Ω · IDC34 · pins 15/16"
+    },
+    {
+      "name": "OUT9",
+      "direction": "out",
+      "signal": "analog",
+      "note": "100 Ω · IDC34 · pins 17/18"
+    },
+    {
+      "name": "OUT10",
+      "direction": "out",
+      "signal": "analog",
+      "note": "100 Ω · IDC34 · pins 19/20"
+    },
+    {
+      "name": "OUT11",
+      "direction": "out",
+      "signal": "analog",
+      "note": "100 Ω · IDC34 · pins 21/22"
+    },
+    {
+      "name": "OUT12",
+      "direction": "out",
+      "signal": "analog",
+      "note": "100 Ω · IDC34 · pins 23/24"
+    },
+    {
+      "name": "OUT13",
+      "direction": "out",
+      "signal": "analog",
+      "note": "100 Ω · IDC34 · pins 25/26"
+    },
+    {
+      "name": "OUT14",
+      "direction": "out",
+      "signal": "analog",
+      "note": "100 Ω · IDC34 · pins 27/28"
+    },
+    {
+      "name": "OUT15",
+      "direction": "out",
+      "signal": "analog",
+      "note": "100 Ω · IDC34 · pins 29/30"
+    },
+    {
+      "name": "OUT16",
+      "direction": "out",
+      "signal": "analog",
+      "note": "100 Ω · IDC34 · pins 31/32"
+    },
+    {
+      "name": "BIAS",
+      "direction": "in",
+      "signal": "power",
+      "note": "LEMO · ±400 V max"
+    },
+    {
+      "name": "GUARD",
+      "direction": "out",
+      "signal": "power",
+      "note": "DB25 · pin 24 · filtered bias"
+    },
+    {
+      "name": "PULSER",
+      "direction": "in",
+      "signal": "analog",
+      "note": "CH 1–16"
+    },
+    {
+      "name": "LV",
+      "direction": "in",
+      "signal": "power",
+      "note": "DB9"
+    },
+    {
+      "name": "RANGE",
+      "direction": "in",
+      "signal": "other",
+      "note": "DB9 · pin 8"
+    }
+  ],
+  "note": "16 CH · CSA · 100 Ω",
+  "sources": [
+    "https://www.mesytec.com/products/nuclear-physics/MPR-16.html",
+    "https://www.mesytec.com/products/datasheets/MPR-16.pdf · V8.0_06 p. 2"
+  ],
+  "unknowns": [
+    "Check output option and revision / 核对差分输出版本，非 MPR-16L"
+  ]
+}

@@ -14,6 +14,7 @@
 |---|---|
 | 无通信的前放、探测器 | 仅有型号文件，adapter 为 null |
 | 已支持的 CAEN DT5740、Tek MDO、Tek AFG | 复用 dt5740、scope、generator。优先直接使用已安装型号，只新增实物配置 |
+| CAEN 四路 NIM、N1081B、mesytec MHV-4、MPR-16 | [专用只读适配器、接线和实机验收](NIM.md) |
 | 支持标准四段 *IDN? 的文本 SCPI 仪器 | scpi 型号及命名查询映射，再提供实物配置。仅查询 |
 | Modbus、定长二进制帧、校验和、自定义握手、厂商 SDK、其他写操作 | 编写并审查专用适配器。先交付设计与未启用的型号描述，禁止伪装成已有驱动 |
 
@@ -32,10 +33,10 @@ scpi 驱动自动提供 identify。额外读取项写入 queries，键为语义�
 | caen_usb | 以字符串表示的 0–255 索引 | dt5740，使用 SDK 核查数字序列号 |
 | visa_usb | USB0::VID::PID::串号::INSTR | USBTMC，Tek 或通用 SCPI |
 | visa_tcpip | TCPIP0::主机::inst0::INSTR | VXI-11，Tek 或通用 SCPI |
-| tcp_socket | 主机:端口 | 仅文本 SCPI，不能当作 VXI-11 |
-| serial | /dev/serial/by-id/...、/dev/ttyUSB0 等 | 仅文本 SCPI，须核实电平、接线和帧参数 |
+| tcp_socket | 主机:端口 | 文本 SCPI 或 N1081B 专用 WebSocket |
+| serial | /dev/serial/by-id/...、/dev/ttyUSB0 等 | 文本 SCPI、CAEN NIM HV 或 MHV-4，须核实电平、接线和帧参数 |
 
-timeout_ms 为 100–15000 毫秒。termination 取 LF、CRLF 或 CR，VISA 指写入结束符。串口另设 baudrate、databits、parity 和 stopbits，示例参数仅表示格式。串口及 TCP 单条响应限 8192 字节，要求 ASCII 和约定结束符。串口打开时控制线可能变化，端口枚举不打开串口。通用驱动要求 *IDN? 返回厂商、型号、序列号和固件四段。未知协议不得尝试通用身份查询。
+timeout_ms 为 100–15000 毫秒。termination 取 LF、CRLF 或 CR，VISA 指写入结束符。串口另设 baudrate、databits、parity 和 stopbits，示例参数仅表示格式。通用 SCPI 的串口及 TCP 单条响应限 8192 字节，要求 ASCII 和约定结束符。串口打开时控制线可能变化，端口枚举不打开串口。通用驱动要求 *IDN? 返回厂商、型号、序列号和固件四段。未知协议不得尝试通用身份查询。
 
 ## 四、专用适配器开发约定
 

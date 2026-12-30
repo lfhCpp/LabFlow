@@ -46,7 +46,11 @@ def connection_plan(key):
 def link(key, connect, plan=None):
     if connect:
         plan = plan or connection_plan(key)
-        ensure()
+        from labflow.topology import MONITORS
+
+        state = ensure()
+        if plan["model"]["adapter"] in MONITORS and state.get("protocol", 0) < 13:
+            raise RuntimeError("Restart idle device service for NIM support")
         return rpc("connect", key=key, timeout=45, **plan)
     return rpc("disconnect", key=key, timeout=45)
 

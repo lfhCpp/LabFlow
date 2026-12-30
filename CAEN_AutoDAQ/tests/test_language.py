@@ -65,7 +65,22 @@ assert w.canvas.view.cards[node['id']].state.text()==('Metadata only' if en else
 from caen_autodaq.gui.wavedaq import Workbench
 from caen_autodaq.gui.manager import DeviceManager
 panel=DeviceManager(w)
+panel.refresh()
 assert ("Connections" if en else "设备连接管理") in panel.windowTitle()
+from caen_autodaq.gui.instrument_panel import InstrumentPanel
+from labflow.topology import MONITORS
+for kind in (*MONITORS,"mpr16","n1410","n1471h"):
+    w.canvas.add(kind)
+    widget=InstrumentPanel(w,w.canvas.graph.nodes[-1])
+    assert ("monitor" in widget.buttons)==(kind in MONITORS)
+    if kind in MONITORS and kind != "n1081b":
+        assert widget.readings.rowCount()==4 and widget.readings.item(0,1) is None
+    widget.close()
+    box=panel.controls["instrument"]
+    box.setCurrentIndex(box.findData(kind))
+    assert panel.probe.isHidden()
+    if kind in MONITORS:
+        assert panel.controls["model"].text()==("MHV-4" if kind=="mhv4" else kind.upper())
 panel.close()
 studio=Workbench(studio=True,offline=True)
 assert studio.shaping.pz.specialValueText()==("Off" if en else "禁用")

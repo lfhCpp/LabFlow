@@ -179,6 +179,8 @@ def remember(key, plan=None):
     if plan is None:
         entries.pop(key, None)
     else:
+        if plan["profile"].get("instrument") == "n1081b":
+            raise ValueError("Verify N1081B endpoint manually before login")
         if plan["profile"]["connection"]["type"] not in ("visa_tcpip", "tcp_socket"):
             raise ValueError("仅允许自动连接已核对的网口设备")
         entries[key] = digest(plan)

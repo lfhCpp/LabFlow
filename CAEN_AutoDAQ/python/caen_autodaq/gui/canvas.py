@@ -3,7 +3,7 @@
 import hashlib
 from pathlib import Path
 
-from labflow.topology import Instrument, Layout, read_json
+from labflow.topology import MONITORS, Instrument, Layout, read_json
 from PySide6 import QtCore as C
 from PySide6 import QtGui as G
 from PySide6 import QtWidgets as W
@@ -1020,7 +1020,7 @@ class Canvas(W.QWidget):
             if op == "configure":
                 self.tasks.revoke()
             return self.host.dispatch(dict(action=op, **params))
-        if self.adapter(node) == "scpi":
+        if self.adapter(node) in ("scpi", *MONITORS):
             from ..devices.api import call
 
             key = self.link_id(node)

@@ -5,7 +5,7 @@ build-backend="setuptools.build_meta"
 name="caen-autodaq"
 version="0.16.0"
 requires-python=">=3.11"
-dependencies=["numpy>=2","scipy>=1.13","h5py>=3.11","matplotlib>=3.9","uproot>=5","scikit-optimize>=0.10","PySide6-Essentials>=6.7","pyqtgraph>=0.13","jsonschema>=4","mcp>=1.24,<2","pydantic>=2","pyvisa>=1.14","pyvisa-py>=0.8","pyusb>=1.3","pyserial>=3.5","zeroconf>=0.145,<1","ifaddr"]
+dependencies=["numpy>=2","scipy>=1.13","h5py>=3.11","matplotlib>=3.9","uproot>=5","scikit-optimize>=0.10","PySide6-Essentials>=6.7","pyqtgraph>=0.13","jsonschema>=4","mcp>=1.24,<2","pydantic>=2.12","pyvisa>=1.14","pyvisa-py>=0.8","pyusb>=1.3","pyserial>=3.5","websockets>=15,<17","zeroconf>=0.145,<1","ifaddr"]
 [project.optional-dependencies]
 dev=["pytest","ruff","pybind11>=2.13","cmake>=3.20","clang-format","caen-libs>=3.3,<4"]
 [project.scripts]

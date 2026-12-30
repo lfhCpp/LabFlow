@@ -342,7 +342,7 @@ def edit_experiment(revision: str, operation: str, params: dict) -> dict:
 
 @server.tool()
 def operate_instrument(node: str, revision: str, operation: str, params: dict | None = None) -> dict:
-    """Use a locally bound node. CAEN status, board, configuration, start {seconds,target_events?,idle_timeout_s?}, configure {group,threshold}, stop. Tek identify, capture {channel,points,shots}, burst {channel,shape,hz,vpp,seconds}. Tek returns a background task. Hardware writes require desktop approval."""
+    """Use a locally bound node. CAEN status, board, configuration, start {seconds,target_events?,idle_timeout_s?}, configure {group,threshold}, stop. NIM identify, monitor (no parameters). Tek identify, capture {channel,points,shots}, burst {channel,shape,hz,vpp,seconds}. Tek returns a background task. Hardware writes require desktop approval."""
     route = request if operation in ("status", "board", "configuration") else change
     return route("instrument", node=node, revision=revision, operation=operation, params=params or {})
 
@@ -531,7 +531,7 @@ def instrument_capabilities(instrument: str = "") -> dict:
 
 @server.tool()
 def read_instrument(device: str, query: str = "") -> dict:
-    """Explicitly refresh an already connected device. Optional query is a declared SCPI action name, never raw commands."""
+    """Explicitly refresh an already connected device. Empty query reads NIM monitoring data. Optional query is a declared SCPI action name, never raw commands."""
     from ..devices import api
 
     data = api.describe(device)

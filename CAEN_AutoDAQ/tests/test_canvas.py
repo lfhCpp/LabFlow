@@ -445,7 +445,11 @@ def test_directory_and_generated_panel(tmp_path, monkeypatch):
     g = w.canvas
     folder = w.space.path / "Instruments"
     try:
-        assert len(list(folder.glob("*.instrument.json"))) == 8
+        from labflow.topology import LIBRARY
+
+        assert {p.name for p in folder.glob("*.instrument.json")} == {
+            k + ".instrument.json" for k in LIBRARY
+        }
         spec = read_json(folder / "csa.instrument.json")
         spec.update(id="mycsa", name="自制前放")
         spec["parameters"][0]["required"] = True

@@ -116,7 +116,10 @@ class Instrument(Record):
         return self
 
 
+HV_DRIVERS = ("n1419", "n1470", "n1471")
+MONITORS = (*HV_DRIVERS, "mhv4", "n1081b")
 ACTIONS = {
+    **{k: ["identify", "monitor"] for k in MONITORS},
     "dt5740": ["status", "board", "configuration", "start", "stop", "configure"],
     "scope": ["identify", "capture"],
     "generator": ["identify", "burst"],
@@ -258,6 +261,8 @@ class Layout(Record):
                 warn.append("同一设备回接")
             if (a.direction, b.direction) != ("out", "in"):
                 warn.append("端口方向与输出到输入不符")
+            if self.node(w.target).kind == "mpr16" and w.input == "BIAS":
+                warn.append("MPR-16 偏压上限 ±400 V，请核对探测器限值与极性")
             if a.signal != b.signal:
                 warn.append(f"信号类型不匹配 {a.signal} → {b.signal}")
             for end in ((w.source, w.output), (w.target, w.input)):

@@ -1,5 +1,6 @@
 """One declarative editor for all instruments. Drivers alone supply live controls."""
 
+from labflow.topology import HV_DRIVERS, MONITORS
 from PySide6 import QtWidgets as W
 
 from ..storage import asjson
@@ -93,6 +94,8 @@ class InstrumentPanel(W.QWidget):
                     self.button(actions, key, key + "   ·   " + self.model.queries[key])
             if "identify" in self.ops:
                 self.button(actions, "identify", ui_text("查询身份"))
+            if "monitor" in self.ops:
+                self.button(actions, "monitor", ui_text("读取状态"))
             if "capture" in self.ops or "burst" in self.ops:
                 scope = self.adapter == "scope"
                 self.add(actions, "channel", ui_text("通道"), 1, 4 if scope else 2, 1)
@@ -110,10 +113,31 @@ class InstrumentPanel(W.QWidget):
                     self.add(actions, "seconds", ui_text("时长 s"), 0.05, 10.0, 1.0)
                     self.go = self.button(actions, "burst", ui_text("限时输出"))
             self.abort = action(ui_text("请求取消"), g.tek.cancel_tek)
-            if self.adapter != "dt5740":
+            if self.adapter in ("scope", "generator"):
                 actions.addRow(self.abort)
             else:
                 self.abort.hide()
+            if self.adapter in (*HV_DRIVERS, "mhv4"):
+                raw = self.adapter == "mhv4"
+                labels = (
+                    ["CH", "RU · raw", "RI · raw", "RP · raw"]
+                    if raw
+                    else ["CH", "VMON (V)", "IMON (µA)", "POL", "STAT"]
+                )
+                self.columns = (
+                    ("channel", "voltage_raw", "current_raw", "polarity_raw")
+                    if raw
+                    else ("channel", "VMON_V", "IMON_uA", "polarity", "status")
+                )
+                self.readings = table = W.QTableWidget(4, len(labels))
+                table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
+                table.verticalHeader().hide()
+                table.setHorizontalHeaderLabels(labels)
+                table.horizontalHeader().setSectionResizeMode(W.QHeaderView.Stretch)
+                table.setFixedHeight(165)
+                table.setAlternatingRowColors(True)
+                actions.addRow(table)
+                self.displayed = None
             self.details = W.QPlainTextEdit()
             self.details.setReadOnly(True)
             actions.addRow(self.details)
@@ -144,7 +168,7 @@ class InstrumentPanel(W.QWidget):
                 if op == "identify"
                 else {k: w.currentText() if k == "shape" else w.value() for k, w in self.commands.items()}
             )
-            if self.adapter == "scpi":
+            if self.adapter in ("scpi", *MONITORS):
                 from ..devices.api import call
 
                 key = g.link_id(g.graph.node(self.uid))
@@ -252,6 +276,30 @@ class InstrumentPanel(W.QWidget):
                 if self.adapter == "dt5740"
                 else (asjson(g.tek_status) if mine else ui_text("在画布绑定仪器后操作。"))
             )
+            if self.adapter in MONITORS:
+                link = self.desktop.service_state["links"].get(g.link_id(n))
+                ready = link and link["state"] == "ready"
+                if not ready:
+                    for button in self.buttons.values():
+                        button.setEnabled(False)
+                if hasattr(self, "readings") and link != self.displayed:
+                    self.displayed = link
+                    self.readings.clearContents()
+                    rows = link.get("last", {}).get("settings", {}).get("channels", []) if ready else []
+                    for row, values in enumerate(rows):
+                        for col, k in enumerate(self.columns):
+                            item = W.QTableWidgetItem(str(values[k]))
+                            item.setToolTip(item.text())
+                            self.readings.setItem(row, col, item)
+                if link:
+                    text = asjson(
+                        dict(
+                            state=link["state"],
+                            at=link["verified_at"],
+                            result=link.get("last", link["identity"]) if ready else None,
+                            error=link.get("error"),
+                        )
+                    )
             if text != self.details.toPlainText():
                 self.details.setPlainText(text)
         return True

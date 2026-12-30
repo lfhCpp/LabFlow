@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "n1410",
+  "name": "CAEN N1410",
+  "revision": 1,
+  "adapter": null,
+  "capabilities": [],
+  "parameters": [],
+  "ports": [
+    {
+      "name": "HV0",
+      "direction": "out",
+      "signal": "power",
+      "note": "SHV · CH 0"
+    },
+    {
+      "name": "HV1",
+      "direction": "out",
+      "signal": "power",
+      "note": "SHV · CH 1"
+    },
+    {
+      "name": "HV2",
+      "direction": "out",
+      "signal": "power",
+      "note": "SHV · CH 2"
+    },
+    {
+      "name": "HV3",
+      "direction": "out",
+      "signal": "power",
+      "note": "SHV · CH 3"
+    }
+  ],
+  "note": "4 CH · 1 kV / 200 µA · SHV",
+  "sources": [
+    "https://caen.it/products/n1410/"
+  ],
+  "unknowns": [
+    "Wiring only. Verify protocol and firmware / 仅接线，待核对通信手册和固件"
+  ]
+}
