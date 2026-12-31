@@ -186,6 +186,8 @@ def driver_contract(instrument=None, device=None):
         raise ValueError("型号文件过大")
     if m.adapter not in (None, "scpi", "software", "mcp", *ACTIONS):
         raise ValueError("未实现的适配器")
+    if m.n14xx and m.n14xx.verification != m.verification:
+        raise ValueError("Manual verification requires the reviewed factory definition")
     if set(m.capabilities) - set(m.actions):
         raise ValueError("型号声明了适配器不支持的动作")
     if device is not None:

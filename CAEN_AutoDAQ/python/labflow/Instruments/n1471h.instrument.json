@@ -2,9 +2,12 @@
   "version": 1,
   "id": "n1471h",
   "name": "CAEN N1471H",
-  "revision": 1,
-  "adapter": null,
-  "capabilities": [],
+  "revision": 2,
+  "adapter": "n14xx",
+  "capabilities": [
+    "identify",
+    "monitor"
+  ],
   "parameters": [],
   "ports": [
     {
@@ -32,11 +35,18 @@
       "note": "SHV · CH 3"
     }
   ],
-  "note": "4 CH · 5.5 kV / 20 µA · SHV",
+  "note": "4 CH · 5.5 kV / 20 µA · USB VCP · MON",
   "sources": [
     "https://caen.it/products/n1471h/"
   ],
   "unknowns": [
-    "Wiring only. Verify protocol and firmware / 仅接线，待核对通信手册和固件"
-  ]
+    "MON protocol, units and firmware require bench checks / 待实测 MON 命令、单位与固件"
+  ],
+  "n14xx": {
+    "channels": 4,
+    "max_voltage_v": 5500,
+    "max_current_ua": 20,
+    "vset_resolution_mv": 100,
+    "verification": "family_pending"
+  }
 }

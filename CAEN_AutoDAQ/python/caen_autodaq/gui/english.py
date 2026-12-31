@@ -1,6 +1,12 @@
 """English UI catalog. Keep placeholders in source order."""
 
 EN = {
+    "手册已验证": "Manual verified",
+    "系列兼容待实测": "Family protocol · bench test pending",
+    "实机已验证": "Hardware verified",
+    "记录实机验收": "Record hardware verification",
+    "请现场核对型号、序列号、固件、四路读数和单位、联锁及报警。确认全部相符？": "Have you checked the model, serial, firmware, four channels, units, interlock and alarms against the instrument?",
+    "请在五分钟内核对本次读数，超时后重新读取。": "Confirm this readback within five minutes or refresh it.",
     "板地址 0–31": "Board address 0–31",
     "USB 串口 · 核对板地址、波特率及序列号，保存后连接。": "USB serial · Check board address, baud and serial before saving and connecting.",
     "USB 串口 · 填 USB 序列号，9600 8N1，核对结束符。": "USB serial · Enter USB serial number, 9600 8N1. Check termination.",

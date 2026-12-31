@@ -72,7 +72,26 @@ class IdentityMatch(Record):
     model: Name
 
 
+N14_MODELS = ("n1410", "n1419", "n1470", "n1471", "n1471h")
+
+
+class N14Spec(Record):
+    channels: Literal[4]
+    max_voltage_v: int = Field(gt=0)
+    max_current_ua: int = Field(gt=0)
+    vset_resolution_mv: int = Field(gt=0)
+    verification: Literal["manual_verified", "family_pending"]
+
+
 class Instrument(Record):
+    n14xx: N14Spec | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @property
+    def verification(self):
+        if self.n14xx:
+            return self.n14xx.verification if self == LIBRARY.get(self.id) else "family_pending"
+        return None
+
     idn: IdentityMatch | None = None
     queries: dict[Key, Name] = Field(default_factory=dict, max_length=32)
     version: Literal[1] = 1
@@ -98,6 +117,11 @@ class Instrument(Record):
     def unique(self):
         import re
 
+        if self.adapter == "n14xx":
+            if self.id not in N14_MODELS or not self.n14xx:
+                raise ValueError("N14xx needs a supported model and specifications")
+        elif self.n14xx:
+            raise ValueError("N14xx specifications require the family driver")
         if self.idn and self.adapter != "scpi":
             raise ValueError("idn 仅适用于 SCPI")
         for key, cmd in self.queries.items():
@@ -116,8 +140,7 @@ class Instrument(Record):
         return self
 
 
-HV_DRIVERS = ("n1419", "n1470", "n1471")
-MONITORS = (*HV_DRIVERS, "mhv4", "n1081b")
+MONITORS = ("n14xx", "mhv4", "n1081b")
 ACTIONS = {
     **{k: ["identify", "monitor"] for k in MONITORS},
     "dt5740": ["status", "board", "configuration", "start", "stop", "configure"],

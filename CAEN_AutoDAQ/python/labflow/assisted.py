@@ -69,7 +69,8 @@ def guidance():
     return dict(
         resources=candidates(),
         instruments={
-            k: dict(name=m.name, adapter=m.adapter, actions=m.actions) for k, m in models.items()
+            k: dict(name=m.name, adapter=m.adapter, actions=m.actions, verification=m.verification)
+            for k, m in models.items()
         },
         errors=errors,
         protocols=Connection.model_json_schema(),

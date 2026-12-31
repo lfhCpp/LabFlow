@@ -14,7 +14,7 @@ from ..devices.client import RemoteSession
 from ..mcp.bridge import Bridge, request
 from .canvas import Canvas
 from .common import STYLE, action, label
-from .i18n import install_qt, model_text, ui_text
+from .i18n import install_qt, model_text, ui_text, verification_text
 from .projects import Projects
 
 __all__ = ["C", "G", "W", "Window", "launch"]
@@ -26,6 +26,12 @@ def present(view):
     view.show()
     view.raise_()
     view.activateWindow()
+
+
+def driver_name(kind):
+    if kind == "n14xx":
+        return "CAEN N14xx"
+    return LIBRARY[kind].name if kind in LIBRARY else "SCPI"
 
 
 class Desktop(Projects, W.QMainWindow):
@@ -125,9 +131,7 @@ class Desktop(Projects, W.QMainWindow):
         layout.addWidget(label(ui_text("仪器控制插件    /    关闭后保留接线")))
         checks = {}
         for kind, ops in {**ACTIONS, "scpi": ["identify", "queries"]}.items():
-            box = W.QCheckBox(
-                (LIBRARY[kind].name if kind in LIBRARY else "SCPI") + "    ·    " + ", ".join(ops)
-            )
+            box = W.QCheckBox(driver_name(kind) + "    ·    " + ", ".join(ops))
             box.setChecked(kind not in self.disabled)
             checks[kind] = box
             layout.addWidget(box)
@@ -142,6 +146,7 @@ class Desktop(Projects, W.QMainWindow):
                 + key
                 + "   ·   "
                 + (m.adapter or ui_text("参数记录"))
+                + (" · " + verification_text(m.verification) if m.verification else "")
             )
         items.addItems(self.space.errors)
         layout.addWidget(items)
@@ -174,7 +179,7 @@ class Desktop(Projects, W.QMainWindow):
         self.disabled = set(disabled)
         self.canvas.refresh()
         self.sync()
-        self.note(ui_text("已启用 · ") + "、".join(LIBRARY[k].name for k in ACTIONS if k not in disabled))
+        self.note(ui_text("已启用 · ") + "、".join(driver_name(k) for k in ACTIONS if k not in disabled))
 
     def note(self, text):
         self.canvas.note(text)

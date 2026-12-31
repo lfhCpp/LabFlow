@@ -60,6 +60,14 @@ def install_qt(app):
             app.installTranslator(translator)
 
 
+def verification_text(level):
+    return {
+        "manual_verified": ui_text("手册已验证"),
+        "family_pending": ui_text("系列兼容待实测"),
+        "hardware_verified": ui_text("实机已验证"),
+    }.get(level, "")
+
+
 def model_text(model, value):
     """Only translate factory definitions, never reinterpret imported labels."""
     from labflow.software import BUILTINS

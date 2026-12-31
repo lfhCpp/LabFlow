@@ -19,7 +19,7 @@ def main(argv):
         for name in ("start", "status", "stop", "run"):
             sub.add_parser(name)
     elif argv[0] == "devices":
-        for name in ("list", "status", "discover"):
+        for name in ("list", "status", "discover", "models"):
             sub.add_parser(name)
         plan = sub.add_parser("plan")
         plan.add_argument("address")
@@ -52,6 +52,8 @@ def main(argv):
             result = rpc("shutdown") if status()["running"] else {"running": False}
         elif v == "status":
             result = status()
+        elif v == "models":
+            result = api.models()
         elif v == "list":
             result = api.inventory()
         elif v == "discover":

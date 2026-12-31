@@ -68,13 +68,18 @@ panel=DeviceManager(w)
 panel.refresh()
 assert ("Connections" if en else "设备连接管理") in panel.windowTitle()
 from caen_autodaq.gui.instrument_panel import InstrumentPanel
-from labflow.topology import MONITORS
-for kind in (*MONITORS,"mpr16","n1410","n1471h"):
+from labflow.topology import N14_MODELS
+MONITORS=(*N14_MODELS,"mhv4","n1081b")
+for kind in (*MONITORS,"mpr16"):
     w.canvas.add(kind)
     widget=InstrumentPanel(w,w.canvas.graph.nodes[-1])
     assert ("monitor" in widget.buttons)==(kind in MONITORS)
     if kind in MONITORS and kind != "n1081b":
         assert widget.readings.rowCount()==4 and widget.readings.item(0,1) is None
+    if kind in N14_MODELS:
+        assert widget.adapter=="n14xx" and not widget.verify.isEnabled()
+        pending=kind in ("n1410","n1471h")
+        assert widget.level.text()==(("Family protocol · bench test pending" if en else "系列兼容待实测") if pending else ("Manual verified" if en else "手册已验证"))
     widget.close()
     box=panel.controls["instrument"]
     box.setCurrentIndex(box.findData(kind))

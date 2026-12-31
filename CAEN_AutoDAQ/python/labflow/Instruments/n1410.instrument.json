@@ -2,9 +2,12 @@
   "version": 1,
   "id": "n1410",
   "name": "CAEN N1410",
-  "revision": 1,
-  "adapter": null,
-  "capabilities": [],
+  "revision": 2,
+  "adapter": "n14xx",
+  "capabilities": [
+    "identify",
+    "monitor"
+  ],
   "parameters": [],
   "ports": [
     {
@@ -32,11 +35,18 @@
       "note": "SHV · CH 3"
     }
   ],
-  "note": "4 CH · 1 kV / 200 µA · SHV",
+  "note": "4 CH · 1 kV / 200 µA · USB VCP · MON",
   "sources": [
     "https://caen.it/products/n1410/"
   ],
   "unknowns": [
-    "Wiring only. Verify protocol and firmware / 仅接线，待核对通信手册和固件"
-  ]
+    "MON protocol, units and firmware require bench checks / 待实测 MON 命令、单位与固件"
+  ],
+  "n14xx": {
+    "channels": 4,
+    "max_voltage_v": 1000,
+    "max_current_ua": 200,
+    "vset_resolution_mv": 20,
+    "verification": "family_pending"
+  }
 }

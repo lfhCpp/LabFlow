@@ -2,8 +2,8 @@
   "version": 1,
   "id": "n1471",
   "name": "CAEN N1471",
-  "revision": 1,
-  "adapter": "n1471",
+  "revision": 2,
+  "adapter": "n14xx",
   "capabilities": [
     "identify",
     "monitor"
@@ -48,5 +48,12 @@
   ],
   "unknowns": [
     "Verify board address, firmware and load limits / 核实板址、固件与负载限制"
-  ]
+  ],
+  "n14xx": {
+    "channels": 4,
+    "max_voltage_v": 5500,
+    "max_current_ua": 300,
+    "vset_resolution_mv": 100,
+    "verification": "manual_verified"
+  }
 }

@@ -1,5 +1,6 @@
 """Visible, operator-selected library and per-experiment records."""
 
+import hashlib
 import json
 import os
 import re
@@ -8,6 +9,15 @@ from pathlib import Path
 from uuid import uuid4
 
 from .topology import LIBRARY, SEEDS, read_json, scan
+
+# Exact bundled revision 1 files. Never replace a local edit or restore a deletion.
+_N14_REV1 = {
+    "n1410": "c9568478d35193aac4422ef1e24876239893966126b7ff32c6557ddddb83579d",
+    "n1419": "3e0a92791d8dd66a66b31fc213c15e4be0a90dad6982c34a3bb3765f16d4b2b7",
+    "n1470": "6b035667ba27eda06603095ade536b48233e1085d6a9e8c7c63349d30b78bf0c",
+    "n1471": "7100a6ebddad4eb35420472868eba5f5fca67da6ae9154ff7d9f08a191da6962",
+    "n1471h": "031f8e33095fb6a2ff0751e1b7b9f568615f41e3785c37b6ee5be2a681614c3b",
+}
 
 
 def settings():
@@ -97,6 +107,15 @@ class Workspace:
                     with dst.open("xb") as f:
                         f.write(src.read_bytes())
             save(manifest, dict(previous, version=1, seeded=True, seeded_ids=sorted(known | additions)))
+        for key, checksum in _N14_REV1.items():
+            dst = folder / (key + ".instrument.json")
+            if (
+                not dst.is_symlink()
+                and dst.is_file()
+                and dst.stat().st_size < 128000
+                and hashlib.sha256(dst.read_bytes()).hexdigest() == checksum
+            ):
+                save(dst, read_json(SEEDS / dst.name))
         if persist:
             settings().parent.mkdir(parents=True, exist_ok=True)
             save(settings(), {"root": str(path)})

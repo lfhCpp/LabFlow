@@ -1,11 +1,11 @@
 """One declarative editor for all instruments. Drivers alone supply live controls."""
 
-from labflow.topology import HV_DRIVERS, MONITORS
+from labflow.topology import MONITORS
 from PySide6 import QtWidgets as W
 
 from ..storage import asjson
 from .common import action, label
-from .i18n import model_text, node_name, status_text, ui_text
+from .i18n import model_text, node_name, status_text, ui_text, verification_text
 from .workspace_ui import DIALOG_STYLE
 
 
@@ -92,6 +92,9 @@ class InstrumentPanel(W.QWidget):
             if self.adapter == "scpi":
                 for key in self.model.queries:
                     self.button(actions, key, key + "   ·   " + self.model.queries[key])
+            if self.adapter == "n14xx":
+                self.level = label(verification_text(m.verification))
+                actions.addRow(self.level)
             if "identify" in self.ops:
                 self.button(actions, "identify", ui_text("查询身份"))
             if "monitor" in self.ops:
@@ -117,7 +120,7 @@ class InstrumentPanel(W.QWidget):
                 actions.addRow(self.abort)
             else:
                 self.abort.hide()
-            if self.adapter in (*HV_DRIVERS, "mhv4"):
+            if self.adapter in ("n14xx", "mhv4"):
                 raw = self.adapter == "mhv4"
                 labels = (
                     ["CH", "RU · raw", "RI · raw", "RP · raw"]
@@ -138,6 +141,10 @@ class InstrumentPanel(W.QWidget):
                 table.setAlternatingRowColors(True)
                 actions.addRow(table)
                 self.displayed = None
+            if self.adapter == "n14xx":
+                self.verify = action(ui_text("记录实机验收"), self.accept_readback)
+                self.verify.setToolTip(ui_text("请在五分钟内核对本次读数，超时后重新读取。"))
+                actions.addRow(self.verify)
             self.details = W.QPlainTextEdit()
             self.details.setReadOnly(True)
             actions.addRow(self.details)
@@ -184,6 +191,39 @@ class InstrumentPanel(W.QWidget):
             g.tek.tek_request(g.graph.node(self.uid), op, args, g.bindings[self.uid], ui_text("手动"))
         except Exception as exc:
             self.desktop.note(exc)
+
+    def accept_readback(self):
+        from ..devices.client import rpc
+
+        link = self.displayed
+        if not link or not self.verify.isEnabled():
+            return
+        last = link["last"]
+        if (
+            W.QMessageBox.question(
+                self,
+                ui_text("记录实机验收"),
+                ui_text("请现场核对型号、序列号、固件、四路读数和单位、联锁及报警。确认全部相符？")
+                + "\n"
+                + asjson(last),
+                W.QMessageBox.Yes | W.QMessageBox.No,
+                W.QMessageBox.No,
+            )
+            != W.QMessageBox.Yes
+        ):
+            return
+        if not self.desktop.submit(
+            lambda: rpc(
+                "accept_n14xx",
+                key=link["id"],
+                lease=link["lease"],
+                at=last["at"],
+                operator_confirmed=True,
+            ),
+            lambda _: self.desktop.poll_devices(),
+            self.desktop.note,
+        ):
+            self.desktop.note(ui_text("请等待当前任务完成"))
 
     def apply(self):
         try:
@@ -279,6 +319,23 @@ class InstrumentPanel(W.QWidget):
             if self.adapter in MONITORS:
                 link = self.desktop.service_state["links"].get(g.link_id(n))
                 ready = link and link["state"] == "ready"
+                if self.adapter == "n14xx":
+                    level = (
+                        link.get("verification", self.model.verification)
+                        if ready
+                        else self.model.verification
+                    )
+                    self.level.setText(verification_text(level))
+                    self.verify.setVisible(level != "hardware_verified")
+                    self.verify.setEnabled(
+                        bool(
+                            ready
+                            and "monitor" in self.buttons
+                            and self.buttons["monitor"].isEnabled()
+                            and link.get("last", {}).get("at")
+                            and level != "hardware_verified"
+                        )
+                    )
                 if not ready:
                     for button in self.buttons.values():
                         button.setEnabled(False)

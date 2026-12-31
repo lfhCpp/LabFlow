@@ -18,6 +18,10 @@
 | 支持标准四段 *IDN? 的文本 SCPI 仪器 | scpi 型号及命名查询映射，再提供实物配置。仅查询 |
 | Modbus、定长二进制帧、校验和、自定义握手、厂商 SDK、其他写操作 | 编写并审查专用适配器。先交付设计与未启用的型号描述，禁止伪装成已有驱动 |
 
+### N14xx 专用适配器
+
+采用 adapter=n14xx，按具体型号命名文件。只允许 identify、monitor。n14xx 对象包含 channels、max_voltage_v、max_current_ua、vset_resolution_mv、verification。只有原版且经手册核对的型号允许声明 manual_verified。改过的定义使用 family_pending。不要在型号文件、实物配置或 AI 导入请求中声明 hardware_verified。按[现场流程](NIM.md)验收。
+
 ## 二、型号文件
 
 遵循 instrument.schema.json。放入 Instruments/<id>.instrument.json。必须与文件名对应，保留来源、未知项、端口方向、单位与物理属性。id 稳定，修订增加 revision。物理属性 parameters 只记录实验条件，不形成写命令。禁止嵌入可执行字符串、脚本路径、密码、IP、USB 索引、串口名称和授权。

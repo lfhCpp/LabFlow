@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "n1410_01",
+  "name": "N1410",
+  "instrument": "n1410",
+  "serial": "UNASSIGNED",
+  "model": "N1410",
+  "firmware": "",
+  "board_address": null,
+  "connection": {
+    "type": "serial",
+    "address": "/dev/serial/by-id/UNASSIGNED",
+    "baudrate": 9600,
+    "databits": 8,
+    "parity": "N",
+    "stopbits": 1,
+    "termination": "CRLF"
+  }
+}

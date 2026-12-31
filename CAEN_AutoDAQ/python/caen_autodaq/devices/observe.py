@@ -29,6 +29,8 @@ def capabilities(m):
     }
     return dict(
         adapter=m.adapter,
+        verification=m.verification,
+        specifications=m.n14xx.model_dump(exclude={"verification"}) if m.n14xx else None,
         sources=m.sources,
         unknowns=m.unknowns,
         parameters=[v.model_dump() for v in m.parameters],
@@ -47,11 +49,7 @@ def capabilities(m):
             "generator": "identity, output state, frequency, voltage, offset",
             "dt5740": "board, configuration when idle",
             "scpi": "identity, explicit named queries",
-            **{
-                k: "VMON (V), IMON (µA), POL, STAT, BDILK, BDALARM"
-                for k in MONITORS
-                if k.startswith("n14")
-            },
+            "n14xx": "VMON (V), IMON (µA), POL, STAT, BDILK, BDALARM",
             "mhv4": "USB serial only, raw RU, RI, RP per channel",
             "n1081b": "operator-declared serial, live version, functions and configuration A–D",
         }.get(m.adapter),
@@ -128,6 +126,10 @@ def observe(hub, msg):
             at=now(), board=hub.board.require().info(), configuration=hub.board.refresh()["configuration"]
         )
     info = identity(dev, p, m.adapter, m.idn)
+    if m.adapter == "n14xx":
+        if info != hub.links[key]["identity"]:
+            raise OSError("N14xx identity changed, reconnect")
+        return dict(readback(dev, p, m.adapter, info), verification=hub.links[key]["verification"])
     if m.adapter in MONITORS:
         return readback(dev, p, m.adapter, info)
     if m.adapter == "scope":

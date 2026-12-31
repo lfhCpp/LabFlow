@@ -1,5 +1,72 @@
 {
   "$defs": {
+    "IdentityMatch": {
+      "additionalProperties": false,
+      "properties": {
+        "manufacturer": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f<>]+$",
+          "title": "Manufacturer",
+          "type": "string"
+        },
+        "model": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f<>]+$",
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "manufacturer",
+        "model"
+      ],
+      "title": "IdentityMatch",
+      "type": "object"
+    },
+    "N14Spec": {
+      "additionalProperties": false,
+      "properties": {
+        "channels": {
+          "const": 4,
+          "title": "Channels",
+          "type": "integer"
+        },
+        "max_voltage_v": {
+          "exclusiveMinimum": 0,
+          "title": "Max Voltage V",
+          "type": "integer"
+        },
+        "max_current_ua": {
+          "exclusiveMinimum": 0,
+          "title": "Max Current Ua",
+          "type": "integer"
+        },
+        "vset_resolution_mv": {
+          "exclusiveMinimum": 0,
+          "title": "Vset Resolution Mv",
+          "type": "integer"
+        },
+        "verification": {
+          "enum": [
+            "manual_verified",
+            "family_pending"
+          ],
+          "title": "Verification",
+          "type": "string"
+        }
+      },
+      "required": [
+        "channels",
+        "max_voltage_v",
+        "max_current_ua",
+        "vset_resolution_mv",
+        "verification"
+      ],
+      "title": "N14Spec",
+      "type": "object"
+    },
     "Parameter": {
       "additionalProperties": false,
       "properties": {
@@ -130,6 +197,28 @@
   },
   "additionalProperties": false,
   "properties": {
+    "n14xx": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/N14Spec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "idn": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/IdentityMatch"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "queries": {
       "maxProperties": 32,
       "patternProperties": {
@@ -251,5 +340,45 @@
   ],
   "title": "Instrument",
   "type": "object",
-  "$schema": "https://json-schema.org/draft/2020-12/schema"
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "adapter": {
+            "const": "n14xx"
+          }
+        },
+        "required": [
+          "adapter"
+        ]
+      },
+      "then": {
+        "required": [
+          "n14xx"
+        ],
+        "properties": {
+          "n14xx": {
+            "$ref": "#/$defs/N14Spec"
+          },
+          "id": {
+            "enum": [
+              "n1410",
+              "n1419",
+              "n1470",
+              "n1471",
+              "n1471h"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "n14xx": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
 }

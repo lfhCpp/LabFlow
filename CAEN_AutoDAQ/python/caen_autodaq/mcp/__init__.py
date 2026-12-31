@@ -518,15 +518,15 @@ def record_fact(experiment_id: str, text: str) -> dict:
 
 @server.tool()
 def instrument_capabilities(instrument: str = "") -> dict:
-    """Machine-readable driver actions, bounds, units, readbacks and unknowns. Empty lists the installed instrument IDs."""
+    """Driver actions, model verification, bounds, units and unknowns. Use device_state for physical verification. Empty lists installed models."""
     from labflow.devices import catalog
 
+    from ..devices import api
     from ..devices.observe import capabilities
 
-    models = catalog()[1]
     if instrument:
-        return capabilities(models[instrument])
-    return {k: dict(name=m.name, adapter=m.adapter, actions=m.actions) for k, m in models.items()}
+        return capabilities(catalog()[1][instrument])
+    return api.models()
 
 
 @server.tool()

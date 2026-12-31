@@ -4,14 +4,14 @@ from pathlib import Path
 
 from labflow import assisted
 from labflow.devices import Connection, DeviceProfile, catalog, store
-from labflow.topology import HV_DRIVERS, MONITORS, Instrument, read_json
+from labflow.topology import MONITORS, N14_MODELS, Instrument, read_json
 from PySide6 import QtWidgets as W
 
 from ..devices import api
 from ..storage import asjson
 from .common import action, label
 from .found import Found
-from .i18n import model_text, ui_text
+from .i18n import model_text, ui_text, verification_text
 from .workspace_ui import DIALOG_STYLE
 
 PROTOCOLS = {
@@ -157,30 +157,30 @@ class DeviceManager(Found, W.QDialog):
     def suggest(self):
         m = self.host.space.models.get(self.controls["instrument"].currentData())
         driver = m.adapter if m else None
-        self.probe.setVisible(
-            driver not in MONITORS and (not m or m.id not in ("mpr16", "n1410", "n1471h"))
-        )
-        self.form.setRowVisible(self.controls["board_address"], driver in HV_DRIVERS)
+        self.probe.setVisible(driver not in MONITORS and (not m or m.id != "mpr16"))
+        self.form.setRowVisible(self.controls["board_address"], driver == "n14xx")
         if driver in MONITORS:
             self.advanced.setChecked(True)
             if not self.editing:
                 c = self.controls
                 kind = "tcp_socket" if driver == "n1081b" else "serial"
                 c["type"].setCurrentIndex(c["type"].findData(kind))
-                c["model"].setText("MHV-4" if driver == "mhv4" else driver.upper())
+                c["model"].setText("MHV-4" if driver == "mhv4" else m.id.upper())
                 c["termination"].setCurrentIndex(
                     c["termination"].findData("CR" if driver == "mhv4" else "CRLF")
                 )
                 c["baudrate"].setText("9600")
             self.hint.setText(
-                ui_text("USB 串口 · 核对板地址、波特率及序列号，保存后连接。")
-                if driver in HV_DRIVERS
+                verification_text(m.verification)
+                + " · "
+                + ui_text("USB 串口 · 核对板地址、波特率及序列号，保存后连接。")
+                if driver == "n14xx"
                 else ui_text("USB 串口 · 填 USB 序列号，9600 8N1，核对结束符。")
                 if driver == "mhv4"
                 else ui_text("局域网 IP:8080 · 现场核对序列号，密码文件见接入说明。")
             )
             return
-        if m and m.id in ("mpr16", "n1410", "n1471h"):
+        if m and m.id == "mpr16":
             self.hint.setText(ui_text("仅接线与参数记录，请从画布打开。"))
             return
         self.hint.setText(
@@ -334,7 +334,7 @@ class DeviceManager(Found, W.QDialog):
             if not fields["instrument"]:
                 raise ValueError(ui_text("手动保存需先选择仪器定义，或使用只读识别"))
             board = fields.pop("board_address")
-            if fields["instrument"] in HV_DRIVERS:
+            if fields["instrument"] in N14_MODELS:
                 fields["board_address"] = int(board)
             p = DeviceProfile(
                 **fields, connection=assisted.endpoint(conn.pop("address"), conn.pop("type"), conn)

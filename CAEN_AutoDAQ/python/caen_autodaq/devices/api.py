@@ -2,10 +2,18 @@
 
 import os
 
+from labflow.assisted import digest
 from labflow.devices import catalog
 
 from ..mcp.bridge import request
 from .client import ensure, rpc, status
+
+
+def models():
+    return {
+        k: dict(name=m.name, adapter=m.adapter, actions=m.actions, verification=m.verification)
+        for k, m in catalog()[1].items()
+    }
 
 
 def inventory():
@@ -21,7 +29,18 @@ def inventory():
         m = models[p.instrument]
         link = state["links"].get(key)
         result[key] = dict(
-            profile=p.model_dump(), driver=m.adapter, actions=m.actions, queries=m.queries, link=link
+            verification=link.get("verification", m.verification)
+            if link
+            and link["instrument"] == m.id
+            and link["root"] == str(path)
+            and link["state"] == "ready"
+            and link["fingerprint"] == digest(dict(profile=p.model_dump(), model=m.model_dump()))
+            else m.verification,
+            profile=p.model_dump(),
+            driver=m.adapter,
+            actions=m.actions,
+            queries=m.queries,
+            link=link,
         )
     return dict(root=str(path) if path else None, devices=result, errors=errors, service=state)
 
@@ -49,7 +68,7 @@ def link(key, connect, plan=None):
         from labflow.topology import MONITORS
 
         state = ensure()
-        if plan["model"]["adapter"] in MONITORS and state.get("protocol", 0) < 13:
+        if plan["model"]["adapter"] in MONITORS and state.get("protocol", 0) < 14:
             raise RuntimeError("Restart idle device service for NIM support")
         return rpc("connect", key=key, timeout=45, **plan)
     return rpc("disconnect", key=key, timeout=45)

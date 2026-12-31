@@ -18,6 +18,7 @@ from labflow.topology import MONITORS
 
 from ..experiments import Session
 from ..storage import asjson, now
+from . import n14xx
 from .client import endpoint
 from .monitors import readback
 from .transports import identity, transport
@@ -44,7 +45,7 @@ class Hub:
     def snapshot(self):
         return dict(
             running=True,
-            protocol=13,
+            protocol=14,
             pid=os.getpid(),
             instance=self.boot,
             links=self.links.copy(),
@@ -74,7 +75,12 @@ class Hub:
         for other, entry in self.handles.items():
             old = entry[0]
             if old.connection.address == p.connection.address or (
-                old.serial == p.serial and entry[1].adapter == m.adapter
+                entry[1].adapter == m.adapter
+                and (
+                    (old.instrument == p.instrument and int(old.serial) == int(p.serial))
+                    if m.adapter == "n14xx"
+                    else old.serial == p.serial
+                )
             ):
                 raise RuntimeError("该地址或仪器已连接为 " + other)
         driver = m.adapter
@@ -116,6 +122,9 @@ class Hub:
                 verified_at=now(),
                 state="ready",
             )
+            if driver == "n14xx":
+                link = self.links[key]
+                link["verification"] = "hardware_verified" if n14xx.verified(link) else m.verification
         self.note(key + " 已连接 · " + p.serial)
         return self.links[key]
 
@@ -194,6 +203,8 @@ class Hub:
         self.links[key] = dict(self.links[key], state="busy", operation=action)
         try:
             info = identity(dev, p, m.adapter, m.idn)
+            if m.adapter == "n14xx" and info != self.links[key]["identity"]:
+                raise OSError("N14xx identity changed, reconnect")
             if action == "identify":
                 result = info
             elif m.adapter in MONITORS and action == "monitor":
@@ -218,6 +229,8 @@ class Hub:
                 fn = tek.capture_scope if action == "capture" else tek.generator_step
                 with tek.managed(m.adapter, dev, cfg):
                     result = fn(base=base, confirm=confirm, cancel=token, **params)
+            if m.adapter == "n14xx":
+                result = dict(result, verification=self.links[key]["verification"])
             self.links[key] = dict(
                 self.links[key], state="ready", identity=info, verified_at=now(), last=result
             )
@@ -302,6 +315,19 @@ class Hub:
                 except Exception:
                     self.grant = None
                     raise
+            if op == "accept_n14xx":
+                key = msg["key"]
+                if self.profile(key) != self.handles[key][:3]:
+                    raise PermissionError("Profile changed")
+                link = self.links[key]
+                n14xx.accept(link, msg)
+                self.links[key] = dict(
+                    link,
+                    verification="hardware_verified",
+                    last=dict(link["last"], verification="hardware_verified"),
+                )
+                self.note(key + " · N14xx 实机验收已记录")
+                return dict(verification="hardware_verified")
             if op in ("readback", "screenshot"):
                 from . import observe
 

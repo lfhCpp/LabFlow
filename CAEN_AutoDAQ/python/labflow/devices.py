@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from .topology import HV_DRIVERS, MONITORS, Key, Name, Record, read_json, scan
+from .topology import MONITORS, N14_MODELS, Key, Name, Record, read_json, scan
 from .workspace import root, save
 
 
@@ -58,13 +58,16 @@ class DeviceProfile(Record):
     board_address: int | None = Field(default=None, ge=0, le=31, exclude_if=lambda v: v is None)
 
     def validate_driver(self, driver):
-        if driver not in HV_DRIVERS and self.board_address is not None:
+        if driver != "n14xx" and self.board_address is not None:
             raise ValueError("Board address only applies to CAEN NIM HV")
         if driver in MONITORS:
             c = self.connection
-            expected = "MHV-4" if driver == "mhv4" else driver.upper()
-            if self.instrument != driver or self.model != expected:
-                raise ValueError("Expected instrument / model: " + driver + " / " + expected)
+            model_id = self.instrument if driver == "n14xx" else driver
+            if driver == "n14xx" and model_id not in N14_MODELS:
+                raise ValueError("Unsupported N14xx model")
+            expected = "MHV-4" if driver == "mhv4" else model_id.upper()
+            if self.instrument != model_id or self.model != expected:
+                raise ValueError("Expected instrument / model: " + model_id + " / " + expected)
             if driver == "n1081b":
                 from ipaddress import IPv4Address, IPv4Network
 

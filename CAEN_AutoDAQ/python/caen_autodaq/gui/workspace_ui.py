@@ -72,7 +72,7 @@ def icon(key, color=INK):
 
 
 def model_icon(key, m):
-    if key in ("n1410", "n1419", "n1470", "n1471", "n1471h", "mhv4"):
+    if m.adapter in ("n14xx", "mhv4"):
         return "supply"
     if key == "mpr16":
         return "amp"

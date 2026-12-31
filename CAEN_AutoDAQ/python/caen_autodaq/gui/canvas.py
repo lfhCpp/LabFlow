@@ -706,7 +706,9 @@ class Canvas(W.QWidget):
                 else:
                     raise ValueError(ui_text("请先在连接管理中连接设备"))
                 if any(
-                    self.adapter(v) == self.adapter(n) and self.bindings.get(v.id) == serial
+                    self.adapter(v) == self.adapter(n)
+                    and (self.adapter(n) != "n14xx" or v.kind == n.kind)
+                    and self.bindings.get(v.id) == serial
                     for v in self.graph.nodes
                 ):
                     raise ValueError(ui_text("同一个序列号已绑定其他节点"))
