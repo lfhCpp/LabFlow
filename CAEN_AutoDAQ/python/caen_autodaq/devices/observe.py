@@ -21,6 +21,7 @@ def capabilities(m):
         "burst": Burst.model_json_schema(),
     }
     return dict(
+        monitoring=m.monitor.model_dump() if m.monitor else dict(source="undeclared"),
         adapter=m.adapter,
         interface=m.role,
         driver_script=m.driver,

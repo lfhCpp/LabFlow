@@ -42,6 +42,7 @@ Drag modules from the library, connect their ports and double-click a module to 
 ## Instruments and analysis
 
 - The canvas and offline analysis do not need the CAEN SDK. Physical CAEN DT5740 acquisition requires the official Linux SDK and the C++ extension. Check firmware compatibility before capture.
+- [Background monitoring and event history](CAEN_AutoDAQ/docs/drivers-v1/MONITORING.md). Connected profiles with reviewed readbacks can update locally without an agent. Use `./LabFlow devices summary` or MCP `get_lab_state`.
 - [Illustrated instruments](CAEN_AutoDAQ/docs/drivers-v1/PANELS.md) appear at 125% zoom. Wire named ports and see cached readbacks. Add artwork and JSON under `Panels/<id>/` without changing drivers.
 - [Add a driver without rebuilding](CAEN_AutoDAQ/docs/drivers-v1/PLUGINS.md). Bundled and imported models use the same loader and visible `Drivers/` directory. Declare actions in a model JSON and place the Python protocol in `Drivers/`. Review code locally before use. Scripts run without a sandbox. The panel, CLI and MCP share one service.
 - New, pending hardware verification: multichannel scope frames (Tek, RIGOL, Keysight), arbitrary waveform upload with outputs off (AFG31000, DG1000Z), and an optional FELib/Dig2 backend for CAEN DT/VX 2730, 2740 and 2745 Scope firmware. All use a common HDF5 waveform interface.

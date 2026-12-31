@@ -117,7 +117,47 @@ LEGACY_INTERFACES = {
 }
 
 
+class Monitor(Record):
+    """Explicitly reviewed background read contract. No commands or executable expressions."""
+
+    version: Literal[1] = 1
+    source: Literal["settings", "telemetry", "acquisition", "unsupported", "manual"]
+    interval_s: float | None = Field(default=None, ge=1, le=300)
+    ttl_s: float | None = Field(default=None, ge=2, le=900)
+    fields: list[Name] = Field(default_factory=list, max_length=64)
+    channel_fields: list[Name] = Field(default_factory=list, max_length=64)
+    units: dict[Name, Name] = Field(default_factory=dict, max_length=64)
+    meaning: dict[Name, Literal["measured", "setting", "status", "raw", "counter"]] = Field(
+        default_factory=dict, max_length=64
+    )
+    alarm_nonzero: Name | None = None
+    note: Note = ""
+
+    @model_validator(mode="after")
+    def valid(self):
+        names = self.fields + self.channel_fields
+        if self.source in ("unsupported", "manual"):
+            if names or self.meaning or self.units or self.interval_s or self.ttl_s or self.alarm_nonzero:
+                raise ValueError("Inactive monitor cannot declare polling")
+            return self
+        if not self.interval_s or not self.ttl_s or self.ttl_s < 2 * self.interval_s:
+            raise ValueError("Specify interval and TTL >= twice the interval")
+        if (
+            not names
+            or len(set(names)) != len(names)
+            or set(names) & {"channels", "channel"}
+            or self.units.keys() - set(names)
+            or self.meaning.keys() != set(names)
+            or any(self.meaning[k] == "raw" for k in self.units)
+        ):
+            raise ValueError("Specify unique monitor fields and known units")
+        if self.alarm_nonzero and self.alarm_nonzero not in self.fields:
+            raise ValueError("Unknown alarm field")
+        return self
+
+
 class Instrument(Record):
+    monitor: Monitor | None = Field(default=None, exclude_if=lambda v: v is None)
     interface: Key | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode="before")
@@ -175,6 +215,25 @@ class Instrument(Record):
     def unique(self):
         import re
 
+        if (
+            self.monitor
+            and self.monitor.source == "unsupported"
+            and (self.operations or "monitor" in self.actions)
+        ):
+            raise ValueError("Readback required for monitored or reviewed operations")
+        if self.monitor and self.monitor.interval_s:
+            if (
+                self.adapter != "plugin"
+                or self.role == "scpi"
+                or (self.role == "dt5740") != (self.monitor.source == "acquisition")
+            ):
+                raise ValueError("Auto monitoring needs a reviewed driver and compatible source")
+            if self.monitor.source == "acquisition" and (
+                self.monitor.channel_fields
+                or set(self.monitor.fields)
+                - {"events", "rows", "stage", "seconds", "mean_rate", "event_unit"}
+            ):
+                raise ValueError("Invalid acquisition fields")
         if self.adapter == "plugin":
             if self.interface is not None and self.interface not in LEGACY_INTERFACES:
                 raise ValueError("Unknown UI interface")

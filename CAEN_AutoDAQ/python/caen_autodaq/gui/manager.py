@@ -143,6 +143,9 @@ class DeviceManager(Found, W.QDialog):
         self.controls["name"].setPlaceholderText(ui_text("自定义设备名称"))
         self.controls["model"].setPlaceholderText(ui_text("SCPI 身份回复的第 2 项"))
         self.controls["firmware"].setPlaceholderText(ui_text("可选，填写后严格匹配"))
+        self.monitor_box = W.QCheckBox(ui_text("连接后自动监测（仅只读）"))
+        self.monitor_box.setChecked(True)
+        f.addRow(self.monitor_box)
         self.manual = action(ui_text("保存手动配置"), self.save)
         f.addRow(self.manual)
         helper = label(
@@ -159,6 +162,9 @@ class DeviceManager(Found, W.QDialog):
     def suggest(self):
         m = self.host.space.models.get(self.controls["instrument"].currentData())
         driver = m.role if m else None
+        self.monitor_box.setVisible(
+            bool(m and m.monitor and m.monitor.interval_s and m.monitor.source != "acquisition")
+        )
         self.probe.setVisible(
             driver != "plugin" and driver not in MONITORS and (not m or m.id != "mpr16")
         )
@@ -271,6 +277,7 @@ class DeviceManager(Found, W.QDialog):
         active = self.editing in self.host.service_state["links"]
         self.connect_btn.setEnabled(bool(self.editing in self.profiles and not active))
         self.disconnect_btn.setEnabled(active)
+        self.monitor_box.setEnabled(not active)
 
     def render_state(self):
         self.buttons_state()
@@ -291,6 +298,12 @@ class DeviceManager(Found, W.QDialog):
                     link.get("state"), ui_text("未连接")
                 ),
             )
+            if link and link.get("state") == "ready":
+                info = link.get("monitor", {})
+                if info.get("enabled"):
+                    item.setText(2, ui_text("自动监测") + f" · {info['interval_s']:g} s")
+                elif info.get("reason") == "unsupported" or info.get("source") == "unsupported":
+                    item.setText(2, ui_text("不支持回读"))
             if k in self.profiles and not link:
                 m = self.host.space.models.get(self.profiles[k].instrument)
                 if m and not m.actions:
@@ -306,6 +319,7 @@ class DeviceManager(Found, W.QDialog):
         if item is None:
             self.table.setCurrentItem(None)
         p = self.profiles.get(self.editing)
+        self.monitor_box.setChecked(not p or p.auto_monitor)
         values = {"timeout_ms": "3000", "baudrate": "9600"}
         if p:
             values = p.model_dump()
@@ -356,7 +370,9 @@ class DeviceManager(Found, W.QDialog):
             if fields["instrument"] in N14_MODELS:
                 fields["board_address"] = int(board)
             p = DeviceProfile(
-                **fields, connection=assisted.endpoint(conn.pop("address"), conn.pop("type"), conn)
+                **fields,
+                auto_monitor=self.monitor_box.isChecked(),
+                connection=assisted.endpoint(conn.pop("address"), conn.pop("type"), conn),
             )
             target = store(p, replace=self.editing == p.id)
             self.refresh()
@@ -514,6 +530,8 @@ class DeviceManager(Found, W.QDialog):
                 self.last_identity = dict(info, address=c["address"].text().strip())
                 self.output.setPlainText(asjson(info))
                 p, new = assisted.proposal(cfg, info, model)
+                if not quick and model and self.monitor_box.isVisible():
+                    p = p.model_copy(update={"auto_monitor": self.monitor_box.isChecked()})
                 summary = asjson(p.model_dump()) + (
                     ui_text("\n新建通用只读定义 · ") + new.name if new else ""
                 )

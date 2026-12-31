@@ -218,6 +218,143 @@
       ],
       "title": "Operation",
       "type": "object"
+    },
+    "Monitor": {
+      "additionalProperties": false,
+      "description": "Explicitly reviewed background read contract. No commands or executable expressions.",
+      "properties": {
+        "version": {
+          "const": 1,
+          "default": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "source": {
+          "enum": [
+            "settings",
+            "telemetry",
+            "acquisition",
+            "unsupported",
+            "manual"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "interval_s": {
+          "anyOf": [
+            {
+              "maximum": 300,
+              "minimum": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Interval S"
+        },
+        "ttl_s": {
+          "anyOf": [
+            {
+              "maximum": 900,
+              "minimum": 2,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ttl S"
+        },
+        "fields": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f<>]+$",
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Fields",
+          "type": "array"
+        },
+        "channel_fields": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f<>]+$",
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Channel Fields",
+          "type": "array"
+        },
+        "units": {
+          "maxProperties": 64,
+          "patternProperties": {
+            "^[^\\x00-\\x1f<>]+$": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x1f<>]+$",
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 64,
+            "minLength": 1
+          },
+          "title": "Units",
+          "type": "object"
+        },
+        "meaning": {
+          "maxProperties": 64,
+          "patternProperties": {
+            "^[^\\x00-\\x1f<>]+$": {
+              "enum": [
+                "measured",
+                "setting",
+                "status",
+                "raw",
+                "counter"
+              ],
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 64,
+            "minLength": 1
+          },
+          "title": "Meaning",
+          "type": "object"
+        },
+        "alarm_nonzero": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x1f<>]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alarm Nonzero"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "title": "Monitor",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -389,6 +526,17 @@
       ],
       "default": null,
       "title": "Interface"
+    },
+    "monitor": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Monitor"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "required": [

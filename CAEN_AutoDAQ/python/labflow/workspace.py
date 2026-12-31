@@ -47,6 +47,29 @@ _PRE_PLUGIN = {
 }
 
 
+_PRE_MONITOR = {
+    "n1471": "03e11c82217458cdb9b0be4ef1b8309a8e40792e3c3f9b3f972ddf7538bc9e64",
+    "dt2745": "4083f5919de0ee5fdd49d1b504dc845e4a98f42e53290f02b69b238b6c9a29aa",
+    "dt2730": "aa7ecc1ea64a56f32d5f856dd4800ccca169ea2bffb9ca6efd41917d5ccc9d81",
+    "vx2730": "fd4ff70a6e4cfa004a405ff8e7d5f21936a43ecb70ae89d43368334ce940d7f2",
+    "n1470": "e12137689251314d3de21bdb4d185274f4aa1cf190014661585fa8f2b060c3f4",
+    "dt2740": "f147e04d66ebf4b0c18dfdb7adb43548b85e0afe3c41ce45a6de506ae13eaf01",
+    "n1410": "76c3ab1a98035d394f6e96caa151ccea9256820bfc0146603f4e43e89afece51",
+    "infiniivision3000t": "d19494b88c96b20b50370660b2ae5678a35b45228acaa09e3044af3c3d3db3a8",
+    "scope": "73107579650123d675552b3ec0c9defbe22c25d272b4b3742c5bb1f036cf24c2",
+    "mhv4": "e62d77f5c414bc7e61c3dde8c3f402fbac8f242e348e405a96b81c4c3e25f40c",
+    "dt5740": "fd03d354485619c07880a572c249a81979d869884684f99dda66462a20e2e3c2",
+    "n1081b": "43e247aed7a0beac8a9e2b73998e4f4cb43b3b120bdaa9d514bfa8972d23dd77",
+    "vx2745": "b47c45fe61b1af8969ef7001d729d018a386bfdf3196adf088f3e714101e81c5",
+    "generator": "2b6cfab0539f7ac8046fd554fe242dfed64ea75d1f8b5b50bcfab720372687cc",
+    "dg1000z": "7eeb4a79872b21589992ebacc7d874fa8b254162804784b167aa82ce13d84cb1",
+    "ds1000z": "e1756d7dce21dfb88428b98d2110120d71df0f99a7becb4b0dbb735e8fde5cfa",
+    "n1419": "67873d4d798953aec0e624c48e269bad748ee70cd44e822ecb321a825d268aaa",
+    "n1471h": "c9c7b53c3f356f8d490a752c7998c3bd31da83f6c5077cc1e5c5e13aed05ca44",
+    "vx2740": "6fb6864a2e1066e671fa7a22ee28b452df1f82a8f86aee3a9486d1e37966d88c",
+}
+
+
 def seed_drivers(path, previous):
     folder = path / "Drivers"
     if folder.is_symlink():
@@ -171,7 +194,7 @@ class Workspace:
                     seeded_ids=sorted(known | additions),
                 ),
             )
-        for key, checksum in [*_PRISTINE_REV1.items(), *_PRE_PLUGIN.items()]:
+        for key, checksum in [*_PRISTINE_REV1.items(), *_PRE_PLUGIN.items(), *_PRE_MONITOR.items()]:
             dst = folder / (key + ".instrument.json")
             if (
                 not dst.is_symlink()
@@ -294,6 +317,9 @@ class Workspace:
             record["message"] = "接续 " + continuation["previous"] + " · 等待人工复核"
         save(folder / "run.json", record)
         self.run = record
+        from .telemetry import notify
+
+        notify(self.path, "run_started", run_id=uid, experiment_id=record["experiment_id"])
         self.journal.append("Notebook.md", uid + " · " + goal)
         return record
 
@@ -389,6 +415,10 @@ class Workspace:
                 r["index_error"] = str(exc)[:300]
         save(Path(r["directory"]) / "run.json", r)
         self.run = r
+        if state:
+            from .telemetry import notify
+
+            notify(self.path, "run_finished", run_id=uid, state=state)
         try:
             if state:
                 self.log(message)

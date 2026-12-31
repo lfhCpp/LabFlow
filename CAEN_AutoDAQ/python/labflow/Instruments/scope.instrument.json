@@ -44,5 +44,26 @@
   ],
   "parameters": [],
   "driver": "visa_bench",
-  "interface": "scope"
+  "interface": "scope",
+  "monitor": {
+    "source": "settings",
+    "interval_s": 3,
+    "ttl_s": 9,
+    "fields": [
+      "ACQ:STATE",
+      "ACQ:MODE",
+      "TRIG:A:MODE",
+      "HOR:RECO",
+      "CH1:SCA",
+      "CH1:COUP"
+    ],
+    "meaning": {
+      "ACQ:STATE": "status",
+      "ACQ:MODE": "setting",
+      "TRIG:A:MODE": "setting",
+      "HOR:RECO": "setting",
+      "CH1:SCA": "setting",
+      "CH1:COUP": "setting"
+    }
+  }
 }

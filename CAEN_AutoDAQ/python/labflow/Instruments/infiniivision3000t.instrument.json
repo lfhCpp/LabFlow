@@ -38,5 +38,22 @@
     "Check physical channel count and firmware / 核对实物通道数及固件，待实机验收"
   ],
   "driver": "visa_bench",
-  "interface": "visa_scope"
+  "interface": "visa_scope",
+  "monitor": {
+    "source": "settings",
+    "interval_s": 3,
+    "ttl_s": 9,
+    "fields": [
+      ":OPER:COND",
+      ":WAV:SOUR",
+      ":WAV:FORM",
+      ":WAV:UNS"
+    ],
+    "meaning": {
+      ":OPER:COND": "status",
+      ":WAV:SOUR": "setting",
+      ":WAV:FORM": "setting",
+      ":WAV:UNS": "setting"
+    }
+  }
 }

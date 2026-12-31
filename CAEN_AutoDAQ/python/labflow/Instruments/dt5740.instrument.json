@@ -219,5 +219,30 @@
   "unknowns": [],
   "parameters": [],
   "driver": "caen_dt5740",
-  "interface": "dt5740"
+  "interface": "dt5740",
+  "monitor": {
+    "source": "acquisition",
+    "interval_s": 1,
+    "ttl_s": 6,
+    "fields": [
+      "stage",
+      "events",
+      "event_unit",
+      "rows",
+      "seconds",
+      "mean_rate"
+    ],
+    "units": {
+      "seconds": "s",
+      "mean_rate": "1/s"
+    },
+    "meaning": {
+      "stage": "status",
+      "events": "counter",
+      "event_unit": "status",
+      "rows": "counter",
+      "seconds": "counter",
+      "mean_rate": "counter"
+    }
+  }
 }

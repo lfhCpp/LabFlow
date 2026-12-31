@@ -200,6 +200,15 @@ class RunAnalysis:
         elif state.get("error"):
             message += " · " + state["error"]
         save(base / "status.json", self.snapshot())
+        from .telemetry import notify
+
+        notify(
+            space.path,
+            "analysis_finished",
+            run_id=state["run_id"],
+            job_id=state["job_id"],
+            state=state["state"],
+        )
         if run and run["id"] == state["run_id"]:
             space.update(
                 run["id"], message, result=result["report"] if result else None, receipt=state["job_id"]

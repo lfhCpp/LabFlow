@@ -1,5 +1,7 @@
 # CAEN & mesytec | 接入与验收 · Integration and acceptance
 
+[自动监测、无回读设备和实验历史 / Background monitoring](MONITORING.md)
+
 ## 中文
 
 在 Ubuntu 仓库根目录运行 `./LabFlow`，打开实验目录。旧目录按 Library.json 补齐新型号，保留同名文件。设备服务协议需要 14 或更新版本。如仍在运行旧服务，先结束任务并断开所有仪器，再用 `./LabFlow service stop` 退出旧服务。下次连接自动启动。新电脑先运行 `./LabFlow --install`。

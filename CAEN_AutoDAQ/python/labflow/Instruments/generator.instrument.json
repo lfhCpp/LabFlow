@@ -38,5 +38,34 @@
   ],
   "parameters": [],
   "driver": "visa_bench",
-  "interface": "generator"
+  "interface": "generator",
+  "monitor": {
+    "source": "settings",
+    "interval_s": 3,
+    "ttl_s": 9,
+    "fields": [
+      "OUTP1:STAT",
+      "SOUR1:FREQ",
+      "SOUR1:VOLT",
+      "SOUR1:VOLT:OFFS",
+      "OUTP2:STAT",
+      "SOUR2:FREQ",
+      "SOUR2:VOLT",
+      "SOUR2:VOLT:OFFS"
+    ],
+    "units": {
+      "SOUR1:FREQ": "Hz",
+      "SOUR2:FREQ": "Hz"
+    },
+    "meaning": {
+      "OUTP1:STAT": "status",
+      "SOUR1:FREQ": "setting",
+      "SOUR1:VOLT": "setting",
+      "SOUR1:VOLT:OFFS": "setting",
+      "OUTP2:STAT": "status",
+      "SOUR2:FREQ": "setting",
+      "SOUR2:VOLT": "setting",
+      "SOUR2:VOLT:OFFS": "setting"
+    }
+  }
 }

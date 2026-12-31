@@ -28,5 +28,30 @@
     "Check physical channel count and firmware / 核对实物通道数及固件，待实机验收"
   ],
   "driver": "visa_bench",
-  "interface": "visa_awg"
+  "interface": "visa_awg",
+  "monitor": {
+    "source": "settings",
+    "interval_s": 3,
+    "ttl_s": 9,
+    "fields": [
+      ":OUTP1",
+      ":OUTP2",
+      ":SOUR1:FUNC",
+      ":SOUR1:VOLT",
+      ":SOUR1:VOLT:OFFS",
+      ":SOUR2:FUNC",
+      ":SOUR2:VOLT",
+      ":SOUR2:VOLT:OFFS"
+    ],
+    "meaning": {
+      ":OUTP1": "status",
+      ":OUTP2": "status",
+      ":SOUR1:FUNC": "setting",
+      ":SOUR1:VOLT": "setting",
+      ":SOUR1:VOLT:OFFS": "setting",
+      ":SOUR2:FUNC": "setting",
+      ":SOUR2:VOLT": "setting",
+      ":SOUR2:VOLT:OFFS": "setting"
+    }
+  }
 }

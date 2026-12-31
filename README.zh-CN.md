@@ -42,6 +42,7 @@ cd LabFlow
 ## 仪器与分析
 
 - 画布与离线分析无需 CAEN SDK。用 CAEN DT5740 实物采集需要安装官方 Linux SDK 并编译 C++ 扩展，采集前应核实固件兼容性。
+- [自动监测与实验历史](CAEN_AutoDAQ/docs/drivers-v1/MONITORING.md)。设备服务在后台读取已连接设备的受支持字段，无需运行 AI。用 `./LabFlow devices summary` 或 MCP `get_lab_state` 查询。
 - [实物示意图与状态反馈](CAEN_AutoDAQ/docs/drivers-v1/PANELS.md)。放大到 125% 可在图上接线、查看最近读数。把图片和清单放入 `Panels/<id>/` 即可扩展，无需改驱动。
 - [给 AI 的驱动接入规范与示例](CAEN_AutoDAQ/docs/drivers-v1/PLUGINS.md)。发行版和导入的型号共用同一个加载器及实验目录中的脚本。可在插件管理中按型号查看脚本和信任状态。在型号 JSON 声明动作，将独立协议脚本放入 `Drivers/`，无需重新编译。脚本在本机运行，没有沙箱，首次使用前请审查。面板、CLI 和 MCP 共用连接。
 - 新增泰克、RIGOL、Keysight 多通道示波器读帧，AFG31000 和 DG1000Z 关闭输出时上传任意波形，可选 CAEN DT/VX 2730、2740、2745 的 FELib/Dig2 Scope 后端。统一使用 HDF5 波形读取接口，均待实机验收。

@@ -282,5 +282,18 @@
     "Verify logic levels and impedance / 核对逻辑电平与阻抗"
   ],
   "driver": "caen_n1081b",
-  "interface": "n1081b"
+  "interface": "n1081b",
+  "monitor": {
+    "source": "settings",
+    "interval_s": 10,
+    "ttl_s": 30,
+    "fields": [
+      "functions",
+      "sections"
+    ],
+    "meaning": {
+      "functions": "raw",
+      "sections": "raw"
+    }
+  }
 }

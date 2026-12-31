@@ -113,7 +113,12 @@ class InstrumentPanel(W.QWidget):
                 actions.addRow(self.level)
             if "identify" in self.ops:
                 self.button(actions, "identify", ui_text("查询身份"))
-            if "monitor" not in self.ops and "identify" in self.ops and self.adapter != "scpi":
+            if (
+                "monitor" not in self.ops
+                and "identify" in self.ops
+                and self.adapter != "scpi"
+                and not (m.monitor and m.monitor.source == "unsupported")
+            ):
                 self.refresh_status = action(ui_text("读取状态"), self.read_status)
                 actions.addRow(self.refresh_status)
             if "monitor" in self.ops:
@@ -438,16 +443,34 @@ class InstrumentPanel(W.QWidget):
                 if self.adapter == "dt5740"
                 else (asjson(g.tek_status) if mine else ui_text("在画布绑定仪器后操作。"))
             )
+            from labflow.panels import current_observation
+
+            link = self.desktop.service_state["links"].get(g.link_id(n))
+            observation = current_observation(link) if not self.desktop.service_error else None
             if hasattr(self, "refresh_status"):
                 link = self.desktop.service_state["links"].get(g.link_id(n))
                 self.refresh_status.setEnabled(
                     bool(link and link["state"] == "ready" and self.buttons["identify"].isEnabled())
                 )
-                if link and link.get("last", {}).get("settings") is not None and not g.task:
-                    text = asjson(link["last"])
+                if link and not g.task:
+                    if observation:
+                        text = asjson(observation)
+                    elif link.get("observation"):
+                        text = ui_text("读数已过期")
+                    elif (
+                        link.get("last", {}).get("settings") is not None
+                        and link["state"] == "ready"
+                        and not self.desktop.service_error
+                    ):
+                        text = asjson(link["last"])
             if self.adapter in MONITORS:
                 link = self.desktop.service_state["links"].get(g.link_id(n))
-                ready = link and link["state"] == "ready"
+                ready = link and link["state"] == "ready" and not self.desktop.service_error
+                latest = (
+                    observation
+                    if link and link.get("observation")
+                    else (link.get("last") if ready else None)
+                )
                 if self.adapter == "n14xx":
                     level = (
                         link.get("verification", self.model.verification)
@@ -468,21 +491,24 @@ class InstrumentPanel(W.QWidget):
                 if not ready:
                     for button in self.buttons.values():
                         button.setEnabled(False)
-                if hasattr(self, "readings") and link != self.displayed:
+                if hasattr(self, "readings") and (
+                    link != self.displayed or latest != getattr(self, "latest", None)
+                ):
+                    self.latest = latest
                     self.displayed = link
                     self.readings.clearContents()
-                    rows = link.get("last", {}).get("settings", {}).get("channels", []) if ready else []
+                    rows = (latest or {}).get("settings", {}).get("channels", [])
                     for row, values in enumerate(rows):
                         for col, k in enumerate(self.columns):
-                            item = W.QTableWidgetItem(str(values[k]))
+                            item = W.QTableWidgetItem(str(values.get(k, "—")))
                             item.setToolTip(item.text())
                             self.readings.setItem(row, col, item)
                 if link:
                     text = asjson(
                         dict(
                             state=link["state"],
-                            at=link["verified_at"],
-                            result=link.get("last", link["identity"]) if ready else None,
+                            at=(latest or {}).get("at"),
+                            result=latest if ready else None,
                             error=link.get("error"),
                         )
                     )

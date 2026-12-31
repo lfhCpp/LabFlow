@@ -23,6 +23,15 @@ def main(argv):
         for name in ("list", "status", "discover", "models"):
             sub.add_parser(name)
         sub.add_parser("drivers")
+        sub.add_parser("summary")
+        for name in ("changes", "history", "wait"):
+            query = sub.add_parser(name)
+            query.add_argument("--cursor", default="")
+            query.add_argument("--device", default="")
+            query.add_argument("--limit", type=int, default=20)
+            query.add_argument("--run-id", default="")
+            if name == "wait":
+                query.add_argument("--seconds", type=int, default=20)
         trust = sub.add_parser("trust")
         trust.add_argument("instrument")
         trust.add_argument("--sha256", required=True)
@@ -49,7 +58,15 @@ def main(argv):
     a = parser.parse_args([x for x in argv[1:] if x != "--json"])
     try:
         v = a.verb
-        if v == "start":
+        if v == "summary":
+            from labflow.telemetry import summary
+
+            result = summary()
+        elif v in ("changes", "history", "wait"):
+            from labflow.telemetry import history
+
+            result = history(a.cursor, a.device, a.limit, v == "wait", a.run_id, getattr(a, "seconds", 0))
+        elif v == "start":
             result = ensure()
         elif v == "run":
             from .server import serve

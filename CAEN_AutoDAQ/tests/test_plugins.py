@@ -100,6 +100,7 @@ def test_migrate_workspace(tmp_path, monkeypatch):
     for key in ("scope", "generator", "dt5740", "dt2740", "n1419"):
         path = old / (key + ".instrument.json")
         obj = json.loads((SEEDS / path.name).read_text())
+        obj.pop("monitor", None)
         obj["adapter"] = obj.pop("interface")
         obj.pop("driver")
         if key == "generator":

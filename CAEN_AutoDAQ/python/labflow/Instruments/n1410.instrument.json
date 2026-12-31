@@ -50,5 +50,33 @@
     "verification": "family_pending"
   },
   "driver": "caen_n14xx",
-  "interface": "n14xx"
+  "interface": "n14xx",
+  "monitor": {
+    "source": "settings",
+    "interval_s": 2,
+    "ttl_s": 6,
+    "fields": [
+      "interlock",
+      "alarm"
+    ],
+    "channel_fields": [
+      "VMON_V",
+      "IMON_uA",
+      "status",
+      "polarity"
+    ],
+    "units": {
+      "VMON_V": "V",
+      "IMON_uA": "µA"
+    },
+    "alarm_nonzero": "alarm",
+    "meaning": {
+      "interlock": "status",
+      "alarm": "status",
+      "VMON_V": "measured",
+      "IMON_uA": "measured",
+      "status": "status",
+      "polarity": "status"
+    }
+  }
 }

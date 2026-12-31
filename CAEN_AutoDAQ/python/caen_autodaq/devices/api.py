@@ -32,6 +32,7 @@ def models():
             adapter=m.adapter,
             interface=m.role,
             driver=m.driver,
+            monitoring=m.monitor.model_dump() if m.monitor else None,
             actions=m.actions,
             verification=m.verification,
         )
@@ -63,6 +64,7 @@ def inventory():
             driver=m.role,
             operations=list(m.operations),
             driver_script=m.driver,
+            monitoring=m.monitor.model_dump() if m.monitor else None,
             actions=m.actions,
             queries=m.queries,
             link=link,
@@ -92,6 +94,8 @@ def link(key, connect, plan=None):
         plan = plan or connection_plan(key)
 
         state = ensure()
+        if plan["model"].get("monitor") and state.get("protocol", 0) < 18:
+            raise RuntimeError("Restart idle device service for monitoring")
         if state.get("protocol", 0) < 16 and (
             plan["model"]["adapter"] == "plugin"
             or any(a in REQUESTS for a in plan["model"]["capabilities"])

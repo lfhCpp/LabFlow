@@ -76,6 +76,17 @@ def test_mhv4_wiring(tmp_path, monkeypatch):
         v.zoom(0.7)
         assert not v.cards[a].photo and v.ports[a, "HV0"].pos().x() == 226
         assert p.graph.cables[0].input == "BIAS"
+        from labflow.workspace import save
+
+        layout = p.graph.model_dump()
+        layout["definitions"]["mhv4"].pop("monitor")
+        legacy = tmp_path / "legacy.json"
+        save(legacy, layout)
+        p.dirty = False
+        p.new(legacy)
+        assert p.graph.definitions["mhv4"].monitor == LIBRARY["mhv4"].monitor
+        assert p.adapter(p.graph.node(a)) == "mhv4"
+        assert "monitor" not in read_json(legacy)["definitions"]["mhv4"]
     finally:
         p.dirty = False
         w.close()

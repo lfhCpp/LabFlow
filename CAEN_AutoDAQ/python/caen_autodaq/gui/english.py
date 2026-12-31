@@ -1,6 +1,9 @@
 """English UI catalog. Keep placeholders in source order."""
 
 EN = {
+    "自动监测": "Monitoring",
+    "不支持回读": "No readback",
+    "连接后自动监测（仅只读）": "Monitor automatically on connection (read only)",
     "已读取状态": "Status refreshed",
     "部分读数待核对": "Partial readback",
     "暂无读数": "No readback",

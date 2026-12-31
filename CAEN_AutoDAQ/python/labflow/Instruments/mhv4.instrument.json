@@ -79,5 +79,22 @@
     "Verify echo and line ending / 核实回显与结束符"
   ],
   "driver": "mesytec_mhv4",
-  "interface": "mhv4"
+  "interface": "mhv4",
+  "monitor": {
+    "source": "settings",
+    "interval_s": 3,
+    "ttl_s": 9,
+    "fields": [],
+    "channel_fields": [
+      "voltage_raw",
+      "current_raw",
+      "polarity_raw"
+    ],
+    "note": "USB serial only. Raw replies, preserve explicit units.",
+    "meaning": {
+      "voltage_raw": "raw",
+      "current_raw": "raw",
+      "polarity_raw": "raw"
+    }
+  }
 }

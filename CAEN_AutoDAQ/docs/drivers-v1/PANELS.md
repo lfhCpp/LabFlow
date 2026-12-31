@@ -1,5 +1,7 @@
 # LabFlow 实物示意图协议 v1 / Instrument illustration contract
 
+[自动监测、无回读设备和实验历史 / Background monitoring](MONITORING.md)
+
 [JSON Schema](panel.schema.json) · [MHV-4 完整清单](../../python/labflow/Panels/mhv4/front.json) · [面板图片](../../python/labflow/Panels/mhv4/front.png)
 
 ## 给生成插件的 AI
@@ -35,7 +37,7 @@
 | acquisition | 服务 acquisitions 按型号和绑定序列号索引的 last.acquisition | DT5740 的 stage、events 和全程平均 mean_rate，事件口径取决于固件 |
 | capture | 最近完成操作的 panel_capture.capture | Dig2 的 events |
 
-设备服务协议 17 增加 acquisitions 和 panel_capture。读取状态、采集等操作会替换上一次快照，其他来源空缺时显示横线。采集会话时间表示服务状态快照时间。示波器的 waveform 取已关闭的实测 V 波形，单通道取末次，多通道取第一条，最多前 8192 点压缩为最多 160 组最小最大值。自适应纵轴，仅供预览。面板下方标注通道、原始总点数与时间。读取失败不改变采集结果。
+设备服务协议 18 将实时 observation、人工读取 last、采集状态 acquisitions 和波形 panel_capture 分开。状态读取不会覆盖已采集的波形。优先使用 observation，超过 monitor.ttl_s 或 max_age_s 即隐藏，不回退到旧数据。采集会话时间表示服务状态快照时间。示波器的 waveform 取已关闭的实测 V 波形，单通道取末次，多通道取第一条，最多前 8192 点压缩为最多 160 组最小最大值。自适应纵轴，仅供预览。面板下方标注通道、原始总点数与时间。读取失败不改变采集结果。
 
 N14xx 的 BDILK 和 ALARM 显示驱动原始返回。MHV-4 仅显示单位明确的读数。信号发生器 LEVEL 保留设备设置的原文，不假设 Vpp。N1081B 显示读到的逻辑分区数。MPR-16 和五个通用模块只展示接口与参数记录状态。多针接口的 CHANNEL MAP 是逻辑通道展开图，请另查实物针脚图。
 
@@ -55,4 +57,4 @@ MHV-4 示例使用 [官网](https://www.mesytec.com/products/nuclear-physics/MHV
 
 ## English summary
 
-Deliver inert artwork and a matching JSON manifest under Panels/<instrument id>/. Use normalized top-left coordinates for named port centers and [left, top, width, height] for read-only display regions. Use the shared service cache only. Bind a literal field in channel (indexed by channel), settings, acquisition or capture. Use number, text, flag or count. Optional waveform.rect shows the min/max envelope of the first 8192 voltage samples at most, scaled to fit. The latest operation replaces previous readings. Multi-pin channel maps show logical connections only. Never embed commands, simulated values or status in the artwork. Missing and expired data must remain visibly unknown. Check the example and schema above. The canvas switches between the standard card and the illustrated panel at 125% zoom.
+Deliver inert artwork and a matching JSON manifest under Panels/<instrument id>/. Use normalized top-left coordinates for named port centers and [left, top, width, height] for read-only display regions. Use the shared service cache only. Bind a literal field in channel (indexed by channel), settings, acquisition or capture. Use number, text, flag or count. Optional waveform.rect shows the min/max envelope of the first 8192 voltage samples at most, scaled to fit. Automatic observations expire independently of captured waveforms. Multi-pin channel maps show logical connections only. Never embed commands, simulated values or status in the artwork. Missing and expired data must remain visibly unknown. Check the example and schema above. The canvas switches between the standard card and the illustrated panel at 125% zoom.

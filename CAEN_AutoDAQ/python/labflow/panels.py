@@ -120,20 +120,40 @@ def display_value(row, binding):
     return sign + magnitude + (" " + binding.unit if binding.unit else "")
 
 
-def sample(link, spec):
+def current_observation(link):
+    if not link or link.get("state") != "ready":
+        return None
+    obs = link.get("observation")
+    if not obs or obs.get("identity") != link.get("identity"):
+        return None
+    try:
+        age = (datetime.now(UTC) - datetime.fromisoformat(obs["at"])).total_seconds()
+        if 0 <= age <= link["monitor"]["ttl_s"]:
+            return obs
+    except (ValueError, KeyError, TypeError, OverflowError):
+        pass
+    return None
+
+
+def sample(link, spec, *, capture=False):
     if not link or link.get("instrument") != spec.instrument:
         return "", {}
     if link.get("state") == "busy":
         return "busy", {}
     if link.get("state") != "ready":
         return "", {}
-    data = link.get("panel_capture") or link.get("last") or {}
+    if not capture and link.get("monitor", {}).get("reason") == "unsupported":
+        return "unsupported", {}
+    data = (link.get("panel_capture") if capture else link.get("observation") or link.get("last")) or {}
+    ttl = spec.max_age_s
+    if not capture and link.get("observation"):
+        ttl = min(ttl, link.get("monitor", {}).get("ttl_s") or ttl)
     try:
         if not link.get("identity") or data.get("identity") != link["identity"]:
             return "", {}
         stamp = datetime.fromisoformat(data["at"])
         age = (datetime.now(UTC) - stamp).total_seconds()
-        if not 0 <= age <= spec.max_age_s:
+        if not 0 <= age <= ttl:
             return "stale", {}
         return stamp.astimezone().strftime("%H:%M:%S"), data
     except (KeyError, TypeError, ValueError, OverflowError):
@@ -143,8 +163,13 @@ def sample(link, spec):
 def readings(link, spec):
     blank = ["—"] * len(spec.displays)
     state, data = sample(link, spec)
+    capture_state, captured = sample(link, spec, capture=True)
+    if captured:
+        data = dict(data, capture=captured["capture"], envelope=captured.get("envelope"))
+        if not state or state == "stale":
+            state = capture_state
     if not data:
-        return state, blank
+        return state or capture_state, blank
     try:
         settings = data.get("settings", {})
         channels = {}

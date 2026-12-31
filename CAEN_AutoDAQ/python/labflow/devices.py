@@ -55,6 +55,7 @@ class Connection(Record):
 
 
 class DeviceProfile(Record):
+    auto_monitor: bool = Field(default=True, exclude_if=lambda v: v is True)
     version: Literal[1] = 1
     id: Key
     name: Name

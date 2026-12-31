@@ -182,6 +182,8 @@ def driver_contract(instrument=None, device=None):
             device=DeviceProfile.model_json_schema(),
             actions=ACTIONS,
             panel=Panel.model_json_schema(),
+            monitoring_guide="docs/drivers-v1/MONITORING.md",
+            monitoring="Optional monitor object. No implicit polling. Only audited side-effect-free reads are permitted.",
             panel_guide="docs/drivers-v1/PANELS.md",
             plugin=dict(
                 path="Drivers/<driver>.py",

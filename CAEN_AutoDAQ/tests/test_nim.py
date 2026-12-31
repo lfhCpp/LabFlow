@@ -91,6 +91,7 @@ def test_n14_directory_migration(tmp_path, monkeypatch):
     save(folder / "Library.json", dict(version=1, seeded=True, seeded_ids=list(LIBRARY)))
     file = folder / "n1419.instrument.json"
     original = read_json(SEEDS / file.name)
+    original.pop("monitor", None)
     original.pop("n14xx")
     original.pop("driver")
     original.pop("interface")

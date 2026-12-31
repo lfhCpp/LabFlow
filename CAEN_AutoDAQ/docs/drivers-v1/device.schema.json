@@ -142,6 +142,11 @@
       ],
       "default": null,
       "title": "Board Address"
+    },
+    "auto_monitor": {
+      "default": true,
+      "title": "Auto Monitor",
+      "type": "boolean"
     }
   },
   "required": [

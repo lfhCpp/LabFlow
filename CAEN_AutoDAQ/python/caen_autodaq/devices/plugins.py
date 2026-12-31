@@ -101,7 +101,11 @@ def load_reviewed(root, m):
     mod.__file__ = str(path)
     mod.INTERFACE = m.role
     exec(compile(data, str(path), "exec", dont_inherit=True), mod.__dict__)
-    hooks = ["identity", "settings"]
+    hooks = ["identity"]
+    if not (m.role == "plugin" and m.monitor and m.monitor.source == "unsupported" and not m.operations):
+        hooks.append("settings")
+    if m.monitor and m.monitor.source == "telemetry":
+        hooks.append("telemetry")
     if m.operations:
         hooks.append("execute")
     if m.role == "dt5740":

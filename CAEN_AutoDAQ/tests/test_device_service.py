@@ -35,6 +35,7 @@ def test_profile_schema():
     from labflow.topology import LIBRARY, Instrument
 
     doc = LIBRARY["scope"].model_dump()
+    doc.pop("monitor", None)
     doc.pop("driver")
     doc.pop("interface")
     doc.update(adapter="scpi", capabilities=[], queries={"frequency": "FREQ?"})
@@ -79,6 +80,8 @@ def test_service_clients(tmp_path, monkeypatch):
             time.sleep(0.08)
         assert status()["pid"] == proc.pid
         instance = status()["instance"]
+        assert cli("devices", "summary")["devices"][profile.id]["state"] == "disconnected"
+        assert not cli("devices", "wait", "--seconds", "0")["events"]
         assert cli("service", "start")["instance"] == instance
         assert cli("devices", "list", "--json")["service"]["instance"] == instance
         assert cli("device", "describe", "profile01")["profile"]["serial"] == "UNASSIGNED"
@@ -107,6 +110,14 @@ def test_service_clients(tmp_path, monkeypatch):
             )
             async with stdio_client(params) as streams, ClientSession(*streams) as client:
                 await client.initialize()
+                for name, args in [
+                    ("get_lab_state", {}),
+                    ("get_state_changes", {"cursor": ""}),
+                    ("wait_for_event", {"cursor": "", "timeout_s": 0}),
+                    ("get_device_history", {"device": profile.id}),
+                ]:
+                    response = await client.call_tool(name, args)
+                    assert not response.isError and "cursor" in json.loads(response.content[0].text)
                 result = await client.call_tool("list_devices", {})
                 assert json.loads(result.content[0].text)["service"]["instance"] == instance
                 result = await client.call_tool("device_state", {"device": profile.id})

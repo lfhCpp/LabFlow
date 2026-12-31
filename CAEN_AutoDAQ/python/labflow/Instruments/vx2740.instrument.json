@@ -349,5 +349,31 @@
     "Check physical channel count and firmware / 核对实物通道数及固件，待实机验收"
   ],
   "driver": "caen_dig2",
-  "interface": "caen_dig2"
+  "interface": "caen_dig2",
+  "monitor": {
+    "source": "settings",
+    "interval_s": 15,
+    "ttl_s": 45,
+    "fields": [
+      "RecordLengthS",
+      "RecordLengthT",
+      "PreTriggerS",
+      "AcqTriggerSource",
+      "endpoint",
+      "enabled"
+    ],
+    "units": {
+      "RecordLengthS": "samples",
+      "PreTriggerS": "samples"
+    },
+    "note": "Scope firmware only",
+    "meaning": {
+      "RecordLengthS": "setting",
+      "RecordLengthT": "setting",
+      "PreTriggerS": "setting",
+      "AcqTriggerSource": "setting",
+      "endpoint": "setting",
+      "enabled": "setting"
+    }
+  }
 }

@@ -20,6 +20,7 @@ from labflow.topology import MONITORS
 from ..storage import asjson, now
 from . import n14xx, plugins
 from .client import endpoint
+from .monitoring import Monitoring
 from .transports import transport
 
 
@@ -65,9 +66,12 @@ class Hub:
         self.prev = None
         self.frame = 0
         self.frame_guard = threading.Lock()
+        self.monitor = Monitoring(self)
+        self.event_lock = threading.Lock()
 
     def note(self, text):
-        self.events = (self.events + [dict(time=now(), message=text)])[-20:]
+        with self.event_lock:
+            self.events = (self.events + [dict(time=now(), message=text)])[-20:]
 
     def snapshot(self):
         board = self.board.status()
@@ -95,7 +99,8 @@ class Hub:
             }
         return dict(
             running=True,
-            protocol=17,
+            protocol=18,
+            history_error=self.monitor.error,
             pid=os.getpid(),
             instance=self.boot,
             links=self.links.copy(),
@@ -161,6 +166,7 @@ class Hub:
             if driver == "n14xx":
                 link = self.links[key]
                 link["verification"] = "hardware_verified" if n14xx.verified(link) else m.verification
+        self.monitor.connect(key)
         self.note(key + " 已连接 · " + p.serial)
         return self.links[key]
 
@@ -172,6 +178,8 @@ class Hub:
             self.board.close()
         else:
             stack.close()
+        self.monitor.event(key, "disconnected")
+        self.monitor.due.pop(self.links[key]["lease"], None)
         del self.handles[key]
         del self.links[key]
         self.note(key + " 已断开")
@@ -207,8 +215,8 @@ class Hub:
         self.links[key] = dict(self.links[key], state="busy", operation=action)
         try:
             info = dev.identity(p)
-            if m.role == "n14xx" and info != self.links[key]["identity"]:
-                raise OSError("N14xx identity changed, reconnect")
+            if info != self.links[key]["identity"]:
+                raise OSError("Device identity changed, reconnect")
             if action == "identify":
                 result = info
             elif action in m.queries:
@@ -239,6 +247,7 @@ class Hub:
                     spec = REQUESTS[action].model_validate(params)
                 else:
                     spec = params
+                self.links[key] = dict(self.links[key], observation=None, panel_capture=None, last={})
                 token = threading.Event()
                 self.task = (key, token)
                 result = dev.run(p, info, action, spec, base, confirm, token)
@@ -252,12 +261,17 @@ class Hub:
                 last=result,
                 panel_capture=capture_preview(action, result, info)
                 if action in ("capture", "capture_frame", "capture_events") and action not in m.queries
-                else None,
+                else self.links[key].get("panel_capture"),
             )
+            if action == "monitor" and m.monitor and m.monitor.source == "settings":
+                self.monitor.observe(key, result["settings"], result["at"], "manual")
+            elif action not in ("identify", "monitor") and action not in m.queries:
+                self.monitor.event(key, "task_finished", action=action)
             self.note(key + " · " + action + " 完成")
             return result
         except Exception as e:
             self.links[key] = dict(self.links[key], state="unknown", error=str(e)[:300])
+            self.monitor.event(key, "task_failed", action=action, reason=type(e).__name__)
             self.note(key + " · 操作未完成，请核对现场")
             raise
         finally:
@@ -322,7 +336,14 @@ class Hub:
             return {"cancel_requested": True}
         if not self.gate.acquire(blocking=False):
             raise RuntimeError("设备服务正执行操作，请稍后查询状态")
+        slot = None
         try:
+            key = msg.get("key")
+            if key in self.handles:
+                candidate = self.monitor.lock(key)
+                if not candidate.acquire(timeout=3):
+                    raise RuntimeError("Monitoring read in progress. Retry when complete.")
+                slot = candidate
             if self.quitting:
                 raise RuntimeError("服务正在退出")
             if op in ("grant", "budget_start"):
@@ -353,18 +374,23 @@ class Hub:
                 from . import observe
 
                 key = msg["key"]
+                model = self.handles[key][1]
+                if model.monitor and model.monitor.source == "unsupported":
+                    raise ValueError("Readback unsupported")
                 try:
                     result = (
                         observe.observe(self, msg)
                         if op == "readback"
                         else observe.screenshot(self, msg, confirm)
                     )
-                    self.links[key] = dict(
-                        self.links[key], last=result, verified_at=now(), panel_capture=None
-                    )
+                    self.links[key] = dict(self.links[key], last=result, verified_at=now())
+                    spec = self.handles[key][1].monitor
+                    if op == "readback" and spec and spec.source == "settings":
+                        self.monitor.observe(key, result["settings"], result["at"], "manual")
                     self.note(key + " · " + op)
                     return result
                 except Exception as exc:
+                    self.monitor.event(key, "read_failed", reason=type(exc).__name__)
                     self.note(key + " · " + str(exc)[:130])
                     if (
                         key in self.links
@@ -459,6 +485,8 @@ class Hub:
                 )
             raise ValueError("unknown operation")
         finally:
+            if slot:
+                slot.release()
             self.gate.release()
 
 
@@ -504,9 +532,12 @@ def serve():
         with Server(str(path), Handler) as server:
             path.chmod(0o600)
             server.hub = Hub()
+            server.hub.monitor.worker.start()
             try:
                 server.serve_forever(0.12)
             finally:
+                server.hub.monitor.stop.set()
+                server.hub.monitor.worker.join()
                 path.unlink(missing_ok=True)
 
 

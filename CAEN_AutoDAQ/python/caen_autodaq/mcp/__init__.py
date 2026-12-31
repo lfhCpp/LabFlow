@@ -467,6 +467,42 @@ def list_devices() -> dict:
 
 
 @server.tool()
+def get_lab_state() -> dict:
+    """Compact shared cache and event cursor. No hardware access. Check source, age and errors."""
+    from labflow.telemetry import summary
+
+    return summary()
+
+
+@server.tool()
+def get_state_changes(cursor: str, device: str = "", limit: int = 20) -> dict:
+    """Changes after get_lab_state or a prior page, including readings. Keep filters stable. Empty cursor starts at first event."""
+    from labflow.telemetry import history
+
+    return history(cursor, device, limit)
+
+
+@server.tool()
+def get_device_history(device: str = "", run_id: str = "", cursor: str = "", limit: int = 20) -> dict:
+    """Paged history in a run time window, including other connected devices. Check serial. Empty filters cover this workspace."""
+    from labflow.telemetry import history
+
+    return history(cursor, device, limit, run_id=run_id)
+
+
+@server.tool()
+async def wait_for_event(
+    cursor: str, timeout_s: int = 20, device: str = "", include_changes: bool = False
+) -> dict:
+    """Wait up to 60 seconds for alerts, connection and task events. Pass a summary cursor. Optional readings, no device commands."""
+    import asyncio
+
+    from labflow.telemetry import history
+
+    return await asyncio.to_thread(history, cursor, device, 20, not include_changes, "", timeout_s)
+
+
+@server.tool()
 def device_state(device: str) -> dict:
     """Return profile and timestamped service cache without opening an instrument."""
     from ..devices.api import describe

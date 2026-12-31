@@ -195,7 +195,7 @@ class Card(W.QGraphicsPathItem):
 
         data = {}
         if self.trace_item is not None:
-            _, data = sample(link, self.art)
+            captured_at, data = sample(link, self.art, capture=True)
             stamp = data.get("at")
             if stamp != self.trace_stamp:
                 self.trace_stamp = stamp
@@ -219,13 +219,14 @@ class Card(W.QGraphicsPathItem):
         caption = {
             "": ui_text("暂无读数"),
             "stale": ui_text("读数已过期"),
+            "unsupported": ui_text("不支持回读"),
             "invalid": ui_text("读数待核对"),
             "busy": ui_text("任务执行中"),
             "partial": ui_text("部分读数待核对"),
         }.get(state, ui_text("回读时间 · ") + state)
         if data.get("envelope"):
             capture = data["capture"]
-            caption = f"CH{capture['channel']} · {capture['points']} pts · {state}"
+            caption = f"CH{capture['channel']} · {capture['points']} pts · {captured_at}"
         self.freshness.setText(caption)
         for (meter, x, y, w, h), v in zip(self.meters, values, strict=True):
             if meter.text() == v:
@@ -562,8 +563,20 @@ class Canvas(W.QWidget):
         for n in g.nodes:
             card = self.view.cards[n.id]
             status = self.status(n)
-            card.state.setText(status_text(status))
-            card.state.setBrush(G.QColor("#167456" if n.id in self.bindings else "#687589"))
+            link = self.host.service_state.get("links", {}).get(self.link_id(n), {})
+            from labflow.panels import current_observation
+
+            alarm = link.get("monitor", {}).get("alarm") and current_observation(link)
+            card.state.setText(status_text(status) + (" · ALARM" if alarm else ""))
+            card.state.setBrush(
+                G.QColor(
+                    "#ba3030"
+                    if alarm or link.get("state") == "unknown"
+                    else "#167456"
+                    if n.id in self.bindings
+                    else "#687589"
+                )
+            )
 
         self.sync_readings()
 
@@ -995,6 +1008,19 @@ class Canvas(W.QWidget):
             data = read_json(Path(path)) if path else {}
             snapshot = isinstance(data, dict) and "layout" in data
             graph = Layout.model_validate(data["layout"] if snapshot else data)
+            if not snapshot:
+                from labflow.topology import LIBRARY
+
+                # Upgrade only the in-memory copy of an exact pre-monitor factory definition.
+                for key, old in graph.definitions.items():
+                    installed = self.host.space.models.get(key)
+                    if (
+                        installed
+                        and installed.monitor
+                        and installed == LIBRARY.get(key)
+                        and old == installed.model_copy(update={"monitor": None})
+                    ):
+                        graph.definitions[key] = installed
             if not self.discard():
                 return
             self.check_edit()
