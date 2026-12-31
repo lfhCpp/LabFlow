@@ -3,7 +3,7 @@
   "id": "dt2745",
   "name": "CAEN DT2745",
   "revision": 1,
-  "adapter": "caen_dig2",
+  "adapter": "plugin",
   "capabilities": [
     "identify",
     "capture_events"
@@ -347,5 +347,7 @@
   "note": "Scope FW · 16 bit · 125 MS/s · FELib",
   "unknowns": [
     "Check physical channel count and firmware / 核对实物通道数及固件，待实机验收"
-  ]
+  ],
+  "driver": "caen_dig2",
+  "interface": "caen_dig2"
 }

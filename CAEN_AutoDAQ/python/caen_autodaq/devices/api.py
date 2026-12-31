@@ -15,7 +15,11 @@ def preview_upload(instrument, params):
     from labflow.wave_records import prepare_waveform
 
     path, library, _, _ = catalog()
-    if instrument not in ("generator", "dg1000z") or "upload_waveform" not in library[instrument].actions:
+    if (
+        instrument not in library
+        or library[instrument].driver != "visa_bench"
+        or "upload_waveform" not in library[instrument].actions
+    ):
         raise ValueError("Unknown AWG")
     _, plan = prepare_waveform(Upload.model_validate(params), instrument, path)
     return dict(plan, hardware_access=False)
@@ -23,7 +27,14 @@ def preview_upload(instrument, params):
 
 def models():
     return {
-        k: dict(name=m.name, adapter=m.adapter, actions=m.actions, verification=m.verification)
+        k: dict(
+            name=m.name,
+            adapter=m.adapter,
+            interface=m.role,
+            driver=m.driver,
+            actions=m.actions,
+            verification=m.verification,
+        )
         for k, m in catalog()[1].items()
     }
 
@@ -49,7 +60,9 @@ def inventory():
             and link["fingerprint"] == digest(dict(profile=p.model_dump(), model=m.model_dump()))
             else m.verification,
             profile=p.model_dump(),
-            driver=m.adapter,
+            driver=m.role,
+            operations=list(m.operations),
+            driver_script=m.driver,
             actions=m.actions,
             queries=m.queries,
             link=link,
@@ -79,11 +92,11 @@ def link(key, connect, plan=None):
         plan = plan or connection_plan(key)
 
         state = ensure()
-        if state.get("protocol", 0) < 15 and (
+        if state.get("protocol", 0) < 16 and (
             plan["model"]["adapter"] == "plugin"
             or any(a in REQUESTS for a in plan["model"]["capabilities"])
         ):
-            raise RuntimeError("Restart idle device service for waveform support")
+            raise RuntimeError("Restart idle device service for unified drivers")
         return rpc("connect", key=key, timeout=45, **plan)
     return rpc("disconnect", key=key, timeout=45)
 
@@ -96,7 +109,7 @@ def call(key, action, params=None):
         raise ValueError("动作未声明")
     params = {} if params is None else params
     if (
-        (data["driver"] == "plugin" and action != "identify")
+        (action in data["operations"])
         or data["driver"] != "scpi"
         and action
         in (

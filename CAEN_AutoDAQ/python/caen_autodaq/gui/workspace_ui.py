@@ -72,11 +72,11 @@ def icon(key, color=INK):
 
 
 def model_icon(key, m):
-    if m.adapter in ("n14xx", "mhv4"):
+    if m.role in ("n14xx", "mhv4"):
         return "supply"
     if key == "mpr16":
         return "amp"
-    return key if key in PATHS else "amp" if key == "csa" else m.adapter or "module"
+    return key if key in PATHS else "amp" if key == "csa" else m.role or "module"
 
 
 def button(key, tip, cmd, caption="", role="tool"):
@@ -440,11 +440,11 @@ def library_items(p):
     p.lib.clear()
     groups = {ui_text("仪器"): [], ui_text("信号链"): [], ui_text("软件与服务"): []}
     for key, m in p.models().items():
-        if m.adapter in p.host.disabled:
+        if m.id in p.host.disabled:
             continue
         group = (
             ui_text("软件与服务")
-            if m.adapter in ("software", "mcp")
+            if m.role in ("software", "mcp")
             else ui_text("仪器")
             if m.actions or key == "supply"
             else ui_text("信号链")
@@ -469,7 +469,7 @@ def library_items(p):
             item.setData(Qt.UserRole, key)
             item.setData(
                 Qt.UserRole + 1,
-                (model_text(m, m.name) + " " + m.name + " " + key + " " + (m.adapter or "")).casefold(),
+                (model_text(m, m.name) + " " + m.name + " " + key + " " + (m.role or "")).casefold(),
             )
             item.setSizeHint(C.QSize(165, 36))
             item.setToolTip(
@@ -511,8 +511,8 @@ def inspect(p, colors, signals):
     p.bind.setText(ui_text("解除绑定") if uid in p.bindings else ui_text("绑定设备"))
     p.expand.setVisible(bool(n and len(p.graph.catalog[n.kind].ports) > 8))
     p.expand.setText(ui_text("收起接口") if uid in p.expanded else ui_text("展开接口"))
-    p.open_panel.setEnabled(bool(n and p.adapter(n) not in p.host.disabled))
-    p.photo_button.setVisible(bool(n and p.graph.catalog[n.kind].adapter not in ("software", "mcp")))
+    p.open_panel.setEnabled(bool(n and n.kind not in p.host.disabled))
+    p.photo_button.setVisible(bool(n and p.graph.catalog[n.kind].role not in ("software", "mcp")))
 
     def head(t):
         return '<p style="font-size:16px;font-weight:600;margin:8px 0">' + escape(t) + "</p>"

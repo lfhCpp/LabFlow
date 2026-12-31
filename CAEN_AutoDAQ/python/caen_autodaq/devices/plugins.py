@@ -2,26 +2,44 @@
 
 import hashlib
 import json
-from importlib import import_module
 from pathlib import Path
 from types import ModuleType
 
 from labflow.operation_guard import _folder
+from labflow.topology import LIBRARY, SEEDS
+from labflow.workspace import root as selected_root
 
+from ..storage import now
 from .controlled import reviewed
 
 
-def bundled(adapter):
-    return import_module(
-        "labflow.Drivers."
-        + {
-            "scope": "visa_bench",
-            "generator": "visa_bench",
-            "visa_scope": "visa_bench",
-            "visa_awg": "visa_bench",
-            "caen_dig2": "caen_dig2",
-        }[adapter]
-    )
+def installed(key):
+    """Standalone entry points resolve the same workspace files as saved devices."""
+    folder = selected_root()
+    if folder is None:
+        return SEEDS.parent, LIBRARY[key]
+    from labflow.topology import scan
+
+    models, _ = scan(folder / "Instruments")
+    if key not in models:
+        raise ValueError("Missing instrument definition: " + key)
+    return folder, models[key]
+
+
+def resolve(key):
+    folder, m = installed(key)
+    return load_reviewed(folder, m)[0]
+
+
+def discovery(interface):
+    from labflow.topology import scan
+
+    root = selected_root()
+    models = scan(root / "Instruments")[0] if root else LIBRARY
+    candidates = [m for m in models.values() if m.role == interface]
+    if not candidates or len({m.driver for m in candidates}) != 1:
+        raise ValueError("Select a saved device to identify this interface")
+    return load_reviewed(root or SEEDS.parent, candidates[0])[0]
 
 
 def source(root, model):
@@ -47,13 +65,22 @@ def receipt(sha):
 
 
 def describe(root, model):
-    path, _, sha = source(root, model)
+    path, data, sha = source(root, model)
     record = receipt(sha)
-    return dict(
-        path=str(path),
-        sha256=sha,
-        trusted=not record.is_symlink() and record.is_file() and record.read_text() == json.dumps(sha),
+    approved = not record.is_symlink() and record.is_file() and record.read_text() == json.dumps(sha)
+    reference = SEEDS.parent / "Drivers" / path.name
+    released = (
+        (model == LIBRARY.get(model.id) or (model.role == "scpi" and model.driver == "scpi"))
+        and reference.is_file()
+        and reference.read_bytes() == data
     )
+    return dict(path=str(path), sha256=sha, trusted=approved or released)
+
+
+def check(root, model, sha):
+    state = describe(root, model)
+    if not state["trusted"] or state["sha256"] != sha:
+        raise PermissionError("Driver changed or not trusted. Review in Connections before reconnecting")
 
 
 def authorize(root, model, expected, approve):
@@ -69,55 +96,96 @@ def authorize(root, model, expected, approve):
 
 def load_reviewed(root, m):
     path, data, sha = source(root, m)
-    if describe(root, m) != dict(path=str(path), sha256=sha, trusted=True):
-        raise PermissionError("Review driver locally with ./LabFlow devices drivers")
+    check(root, m, sha)
     mod = ModuleType("labflow_local_" + sha)
     mod.__file__ = str(path)
+    mod.INTERFACE = m.role
     exec(compile(data, str(path), "exec", dont_inherit=True), mod.__dict__)
-    for name in ["identity", "settings"] + (["execute"] if m.operations else []):
+    hooks = ["identity", "settings"]
+    if m.operations:
+        hooks.append("execute")
+    if m.role == "dt5740":
+        hooks.extend(["attach", "backend", "command", "enumerate_usb"])
+    if m.role == "scpi":
+        hooks.append("query")
+    if m.role in ("scope", "generator", "visa_scope", "visa_awg", "caen_dig2") and not callable(
+        getattr(mod, "run_reviewed", None)
+    ):
+        hooks.append("execute")
+    for name in hooks:
         if not callable(getattr(mod, name, None)):
             raise ValueError("Missing driver hook " + name)
     return mod, sha
 
 
 class Session:
-    def __init__(self, stack, p, m, root):
+    def __init__(self, stack, p, m, root, shared=None):
         from .transports import transport
 
         self.root, self.model = root, m
-        if m.adapter == "plugin":
-            mod, self.sha = load_reviewed(root, m)
-        else:
-            mod = bundled(m.adapter)
+        mod, self.sha = load_reviewed(root, m)
         self.module = mod
-        self.dev = mod.connect(stack, p) if hasattr(mod, "connect") else transport(stack, p, m.adapter)
+        if m.role == "dt5740":
+            self.dev = shared.acquire(root, m, mod, self.sha)
+            mod.attach(stack, self.dev, p)
+        elif hasattr(mod, "connect"):
+            self.dev = mod.connect(stack, p)
+        else:
+            self.dev = transport(stack, p, m.role)
+
+    def check(self):
+        check(self.root, self.model, self.sha)
 
     def identity(self, p):
-        custom = self.model.adapter == "plugin"
-        if custom:
-            state = describe(self.root, self.model)
-            if state["sha256"] != self.sha or not state["trusted"]:
-                raise PermissionError("Driver changed, disconnect and review")
+        self.check()
         info = self.module.identity(self.dev, p)
-        if custom:
-            if (info["model"], info["serial"]) != (p.model, p.serial) or (
-                p.firmware and info["firmware"] != p.firmware
+        role = self.model.role
+        if role == "n1081b":
+            if info["declared_serial"] != p.serial:
+                raise PermissionError("Unexpected instrument label")
+        else:
+            serial = info["serial"]
+            if role in ("dt5740", "n14xx"):
+                matches = int(serial) == int(p.serial)
+            else:
+                matches = serial == p.serial
+            if (
+                not matches
+                or (p.model and info["model"] != p.model)
+                or (p.firmware and info["firmware"] != p.firmware)
             ):
                 raise PermissionError("Plugin identity mismatch")
+        match = self.model.idn
+        if match and (match.manufacturer, match.model) != (info["manufacturer"], info["model"]):
+            raise PermissionError("SCPI model mismatch")
+        if role == "plugin":
             info = dict(info, family="plugin-" + p.instrument, driver_sha256=self.sha)
         return info
+
+    def observe(self, p, info, link):
+        data = self.settings(p, info)
+        if self.model.role == "dt5740":
+            return dict(at=now(), board=info, configuration=data)
+        result = dict(at=now(), identity=info, settings=data)
+        if "verification" in link:
+            result["verification"] = link["verification"]
+        return result
 
     def settings(self, p, info):
         return self.module.settings(self.dev, p, info)
 
     def run(self, p, info, action, spec, base, confirm, cancel):
-        if self.model.adapter != "plugin":
+        if action not in self.model.operations and callable(getattr(self.module, "run_reviewed", None)):
             return self.module.run_reviewed(
                 self.dev, p, info, action, spec, base, confirm, cancel, self.root
             )
 
+        if hasattr(spec, "model_dump"):
+            spec = spec.model_dump()
+        info = dict(info, family=info.get("family", "plugin-" + p.instrument))
+
         def snapshot():
-            if self.identity(p) != info:
+            if dict(self.identity(p), family=info["family"]) != info:
                 raise PermissionError("Identity changed")
             data = self.settings(p, info)
             if not isinstance(data, dict) or not data:
@@ -133,3 +201,53 @@ class Session:
             if not isinstance(result, dict) or len(json.dumps(result, allow_nan=False)) > 32768:
                 raise ValueError("Return a small JSON object, store data on disk")
             return dict(directory=str(folder), result=result)
+
+
+class Acquisition:
+    """Keep the live backend reachable for stop/close even after an on-disk change."""
+
+    def __init__(self):
+        self.device = None
+
+    def status(self):
+        return self.device.status() if self.device else dict(connected=False, active=False)
+
+    @property
+    def state(self):
+        return self.status()
+
+    @property
+    def preview(self):
+        return self.device.preview if self.device else []
+
+    def stop(self):
+        return self.device.stop() if self.device else self.status()
+
+    def close(self):
+        if self.device:
+            self.device.close()
+            self.device = None
+
+    def acquire(self, folder, m, mod, sha):
+        if self.device and self.state["connected"]:
+            if self.sha != sha:
+                raise PermissionError("Disconnect the active board first")
+        else:
+            self.device = mod.backend()
+            self.module, self.model, self.folder, self.sha = mod, m, folder, sha
+        return self.device
+
+    def checked(self):
+        if self.device and self.state["connected"]:
+            check(self.folder, self.model, self.sha)
+            if installed(self.model.id) != (Path(self.folder), self.model):
+                raise PermissionError("Board definition changed")
+            return self.device
+        folder, m = installed("dt5740")
+        if m.role != "dt5740":
+            raise ValueError("Expected acquisition interface")
+        mod, sha = load_reviewed(folder, m)
+        return self.acquire(folder, m, mod, sha)
+
+    def refresh(self):
+        return self.checked().refresh()

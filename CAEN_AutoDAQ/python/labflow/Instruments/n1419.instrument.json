@@ -3,7 +3,7 @@
   "id": "n1419",
   "name": "CAEN N1419",
   "revision": 2,
-  "adapter": "n14xx",
+  "adapter": "plugin",
   "capabilities": [
     "identify",
     "monitor"
@@ -55,5 +55,7 @@
     "max_current_ua": 200,
     "vset_resolution_mv": 10,
     "verification": "manual_verified"
-  }
+  },
+  "driver": "caen_n14xx",
+  "interface": "n14xx"
 }

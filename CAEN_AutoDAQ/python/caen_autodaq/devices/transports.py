@@ -5,20 +5,9 @@ import socket
 import time
 from pathlib import Path
 
-from labflow import tek
-from labflow.topology import MONITORS
 
-from . import monitors, plugins
-
-
-def transport(stack, profile, driver):
+def transport(stack, profile, driver, *, serial_reader=None):
     cfg = profile.connection
-    if driver in MONITORS:
-        profile.validate_driver(driver)
-        if driver == "n1081b":
-            return monitors.logic_reader(stack, cfg)
-        if driver == "mhv4":
-            monitors.usb_identity(profile)
     timeout = cfg.timeout_ms / 1000
     term = {"LF": "\n", "CR": "\r", "CRLF": "\r\n"}[cfg.termination]
     if cfg.type.startswith("visa_"):
@@ -53,8 +42,8 @@ def transport(stack, profile, driver):
         port.port = cfg.address
         port.open()
         stack.callback(port.close)
-        if driver == "mhv4":
-            return monitors.mhv_reader(port, term, timeout)
+        if serial_reader:
+            return serial_reader(port, term, timeout)
 
         def transact(data):
             if port.write(data) != len(data):
@@ -89,23 +78,3 @@ def transport(stack, profile, driver):
             return data.decode("ascii").strip()
 
     return Line()
-
-
-def identity(dev, p, driver, match=None):
-    if isinstance(dev, plugins.Session):
-        return dev.identity(p)
-    if driver in ("generator", "scope"):
-        cfg = dict(visa=p.connection.address, serial=p.serial, firmware=p.firmware)
-        info = tek.verified(dev, driver, cfg, bool(p.firmware))[1]
-        if p.model and info["model"] != p.model:
-            raise ValueError("unexpected Tek model")
-        return info
-    if driver in MONITORS:
-        return monitors.identity(dev, p, driver)
-    reply = dev.query("*IDN?").strip()
-    manufacturer, model, serial, fw = (x.strip() for x in reply.split(",", 3))
-    if match and (match.manufacturer, match.model) != (manufacturer, model):
-        raise PermissionError("instrument definition mismatch")
-    if (model, serial) != (p.model, p.serial) or (p.firmware and p.firmware != fw):
-        raise PermissionError("identity mismatch")
-    return dict(idn=reply, model=model, serial=serial, firmware=fw)

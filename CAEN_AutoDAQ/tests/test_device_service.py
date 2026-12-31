@@ -35,6 +35,8 @@ def test_profile_schema():
     from labflow.topology import LIBRARY, Instrument
 
     doc = LIBRARY["scope"].model_dump()
+    doc.pop("driver")
+    doc.pop("interface")
     doc.update(adapter="scpi", capabilities=[], queries={"frequency": "FREQ?"})
     assert Instrument.model_validate(doc).actions == ["identify", "frequency"]
     for invalid in ("FREQ 1", "*RST", "FREQ?;OUTP ON", "FREQ?\nOUTP?"):

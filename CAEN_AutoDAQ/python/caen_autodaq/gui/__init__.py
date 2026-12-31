@@ -3,7 +3,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from labflow.topology import ACTIONS, LIBRARY
 from labflow.workspace import Workspace
 from PySide6 import QtCore as C
 from PySide6 import QtGui as G
@@ -14,7 +13,7 @@ from ..devices.client import RemoteSession
 from ..mcp.bridge import Bridge, request
 from .canvas import Canvas
 from .common import STYLE, action, label
-from .i18n import install_qt, model_text, ui_text, verification_text
+from .i18n import install_qt, model_text, ui_text
 from .projects import Projects
 
 __all__ = ["C", "G", "W", "Window", "launch"]
@@ -26,18 +25,6 @@ def present(view):
     view.show()
     view.raise_()
     view.activateWindow()
-
-
-def driver_name(kind):
-    if kind == "plugin":
-        return "Python · Drivers/"
-    if kind in ("visa_scope", "visa_awg", "caen_dig2"):
-        return {"visa_scope": "VISA Scope", "visa_awg": "VISA AWG", "caen_dig2": "CAEN Digitizer 2.0"}[
-            kind
-        ]
-    if kind == "n14xx":
-        return "CAEN N14xx"
-    return LIBRARY[kind].name if kind in LIBRARY else "SCPI"
 
 
 class Desktop(Projects, W.QMainWindow):
@@ -135,26 +122,33 @@ class Desktop(Projects, W.QMainWindow):
         dlg.setWindowTitle(ui_text("插件管理 · 当前会话"))
         layout = W.QVBoxLayout(dlg)
         layout.addWidget(label(ui_text("仪器控制插件    /    关闭后保留接线")))
+        from ..devices import plugins
+
         checks = {}
-        for kind, ops in {**ACTIONS, "scpi": ["identify", "queries"]}.items():
-            box = W.QCheckBox(driver_name(kind) + "    ·    " + ", ".join(ops))
-            box.setChecked(kind not in self.disabled)
-            checks[kind] = box
-            layout.addWidget(box)
-        layout.addWidget(label(ui_text("已加载的仪器定义    /    文件与驱动")))
-        items = W.QListWidget()
-        for key, m in self.canvas.models().items():
-            items.addItem(
-                model_text(m, m.name)
-                + "   ·   "
-                + str(len(m.ports))
-                + ui_text(" 个端口   /   ")
-                + key
-                + "   ·   "
-                + (m.adapter or ui_text("参数记录"))
-                + (" · " + verification_text(m.verification) if m.verification else "")
-            )
-        items.addItems(self.space.errors)
+        items = W.QTreeWidget()
+        items.setRootIsDecorated(False)
+        items.setHeaderLabels([ui_text("型号"), "Drivers/", ui_text("状态")])
+        items.setColumnWidth(0, 245)
+        items.setColumnWidth(1, 185)
+        dlg.resize(730, 560)
+        for key, m in sorted(self.space.models.items()):
+            if not m.actions or not m.driver:
+                continue
+            status = ui_text("待核对")
+            if self.space.path:
+                try:
+                    detail = plugins.describe(self.space.path, m)
+                    if detail["trusted"]:
+                        status = ui_text("已信任")
+                except Exception as exc:
+                    status = str(exc)
+            item = W.QTreeWidgetItem(items, [model_text(m, m.name), m.driver + ".py", status])
+            item.setToolTip(0, key + " · " + ", ".join(m.actions))
+            item.setToolTip(2, status)
+            item.setCheckState(0, C.Qt.Unchecked if key in self.disabled else C.Qt.Checked)
+            checks[key] = item
+        for error in self.space.errors:
+            W.QTreeWidgetItem(items, [error])
         layout.addWidget(items)
         layout.addWidget(action(ui_text("重新扫描"), lambda: (dlg.reject(), self.reload_library(True))))
         layout.addWidget(
@@ -163,29 +157,29 @@ class Desktop(Projects, W.QMainWindow):
         layout.addWidget(action(ui_text("应用"), dlg.accept, True))
         if dlg.exec():
             try:
-                self.set_disabled({k for k, b in checks.items() if not b.isChecked()})
+                self.set_disabled({k for k, b in checks.items() if b.checkState(0) != C.Qt.Checked})
             except Exception as exc:
                 self.note(exc)
 
     def set_disabled(self, disabled):
         self.canvas.check_edit()
-        if any(link["driver"] in disabled for link in self.service_state["links"].values()):
+        if any(link["instrument"] in disabled for link in self.service_state["links"].values()):
             raise RuntimeError(ui_text("请先在连接管理断开仪器"))
         if self.job or (self.daq and self.daq.job):
             raise RuntimeError(ui_text("请等待任务结束"))
         if "dt5740" in disabled and self._session and self.session.state["connected"]:
             raise RuntimeError(ui_text("请先断开 WaveDAQ"))
-        if any(
-            self.canvas.adapter(n) in disabled and n.id in self.canvas.bindings
-            for n in self.canvas.graph.nodes
-        ):
+        if any(n.kind in disabled and n.id in self.canvas.bindings for n in self.canvas.graph.nodes):
             raise RuntimeError(ui_text("请先解除设备绑定"))
         if "dt5740" in disabled and self.daq:
             self.daq.hide()
         self.disabled = set(disabled)
         self.canvas.refresh()
         self.sync()
-        self.note(ui_text("已启用 · ") + "、".join(driver_name(k) for k in ACTIONS if k not in disabled))
+        self.note(
+            ui_text("已启用 · ")
+            + "、".join(k for k, m in self.canvas.models().items() if m.actions and k not in disabled)
+        )
 
     def note(self, text):
         self.canvas.note(text)
@@ -216,7 +210,7 @@ class Desktop(Projects, W.QMainWindow):
         g = self.canvas
         try:
             n = g.graph.node(uid)
-            if g.adapter(n) in self.disabled:
+            if n.kind in self.disabled:
                 raise PermissionError(ui_text("插件未启用"))
             from .instrument_panel import InstrumentPanel
 
@@ -442,6 +436,8 @@ class Desktop(Projects, W.QMainWindow):
                 if not self.supervised.isChecked():
                     raise PermissionError(ui_text("请启用监督模式"))
                 plan = api.connection_plan(msg["key"]) if msg["connect"] else None
+                if plan and plan["profile"]["instrument"] in self.disabled:
+                    raise PermissionError(ui_text("插件未启用"))
                 profile = plan["profile"] if plan else api.status()["links"].get(msg["key"], msg["key"])
                 self.canvas.approve(
                     ui_text("设备连接确认"),
@@ -566,7 +562,8 @@ class Desktop(Projects, W.QMainWindow):
         try:
             plan = api.connection_plan(key)
             if (
-                plan["model"]["adapter"] == "n1081b"
+                plan["profile"]["instrument"] in self.disabled
+                or plan["model"].get("interface") == "n1081b"
                 or token != digest(plan)
                 or token != trusted().get(key)
                 or plan["profile"]["connection"]["type"] not in ("visa_tcpip", "tcp_socket")

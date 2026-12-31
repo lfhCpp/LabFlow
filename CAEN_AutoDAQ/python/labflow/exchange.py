@@ -112,6 +112,9 @@ def handoff(snapshot, state):
             models[key] = dict(
                 definition_sha256=version(m.model_dump()),
                 adapter=m.adapter,
+                interface=m.role,
+                driver=m.driver,
+                actions=m.actions,
                 revision=m.revision,
                 ports=raw["ports"],
                 parameters=raw["parameters"],
@@ -179,6 +182,7 @@ def driver_contract(instrument=None, device=None):
             actions=ACTIONS,
             plugin=dict(
                 path="Drivers/<driver>.py",
+                interface="Optional shared panel, transport and standard actions. Omit for custom operations.",
                 hooks=[
                     "identity(dev,p)",
                     "settings(dev,p,info)",
@@ -194,7 +198,7 @@ def driver_contract(instrument=None, device=None):
         raise ValueError("需要型号 id 和来源 sources")
     if len(m.model_dump_json().encode()) > 128000:
         raise ValueError("型号文件过大")
-    if m.adapter not in (None, "scpi", "software", "mcp", *ACTIONS):
+    if m.role not in (None, "scpi", "software", "mcp", *ACTIONS):
         raise ValueError("未实现的适配器")
     if m.n14xx and m.n14xx.verification != m.verification:
         raise ValueError("Manual verification requires the reviewed factory definition")
@@ -208,7 +212,7 @@ def driver_contract(instrument=None, device=None):
             raise ValueError("此定义没有实物控制动作")
         if len(d.model_dump_json().encode()) > 16384:
             raise ValueError("实物配置文件过大")
-        d.validate_driver(m.adapter)
+        d.validate_driver(m.role)
         out["device_file"] = "Devices/" + d.id + ".device.json"
     return dict(
         out,

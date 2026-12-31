@@ -27,7 +27,7 @@ def main(argv):
         trust.add_argument("instrument")
         trust.add_argument("--sha256", required=True)
         preview = sub.add_parser("preview-upload")
-        preview.add_argument("instrument", choices=["generator", "dg1000z"])
+        preview.add_argument("instrument")
         preview.add_argument("--params", type=json.loads, required=True)
         plan = sub.add_parser("plan")
         plan.add_argument("address")
@@ -120,7 +120,7 @@ def main(argv):
             p = DeviceProfile.model_validate(read_json(a.file))
             from labflow.devices import catalog
 
-            p.validate_driver(catalog()[1][p.instrument].adapter)
+            p.validate_driver(catalog()[1][p.instrument].role)
             result = {"valid": True, "id": p.id}
             if v == "import":
                 result["path"] = store(p)
@@ -137,7 +137,7 @@ def main(argv):
                 raise ValueError("仅支持 threshold；其他受控动作请用 call")
             result = api.call(a.id, "configure", dict(group=a.group, threshold=a.value))
         else:
-            if v == "get" and api.describe(a.id)["driver"] == "plugin" and a.operation != "identify":
+            if v == "get" and a.operation in api.describe(a.id)["operations"]:
                 raise ValueError("Use call for plugin operations")
             if v == "get" and a.operation in (
                 *REQUESTS,

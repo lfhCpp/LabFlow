@@ -24,6 +24,47 @@ _PRISTINE_REV1 = {
 }
 
 
+_PRE_PLUGIN = {
+    "n1471": "f67c4e70b93591b128757625b3f7886f375c9fb13046e2e5a3b8646aaee4d578",
+    "dt2745": "f121e5526de4ecbb0b1d1564b3ce433026f8a14de41b893a375753457cf30e00",
+    "dt2730": "f4d9d05a9bcb28197bc871c255e4e8d3de10fa215bd9f4eb1a368edf7acbaecf",
+    "vx2730": "7ada9e0822c595ff1cfb718ac459604109f73ba8663daaafd2842e61bea3dc29",
+    "n1470": "a4fa7f3ca22df1dcc1f3bcd3854f572f22772f9021c6da5fe123cbe28c4c4dfa",
+    "dt2740": "3bc793768b148a7aa458803a0ea7962ab1fd245a085849b49794a2c2ced31473",
+    "n1410": "963b30fce730eb8c42c8180a8858f3a410fc74df6ed0744644eb48bc5b49ffaa",
+    "infiniivision3000t": "9d5e8f9a340e9b931da83717335db653b51254b05896b91f8e0e8534f4c75619",
+    "scope": "8580c98f82300d595f1e8d058d106f92bdfa673b83e50e667a2f31d10751a9c8",
+    "mhv4": "45b5e2136d56dd74d50b0af92859175e64b2c34dbc66be47cfad716b6309ed01",
+    "dt5740": "c5b6162e28a532f5aaf8cfcd78027f15c505e57b90ca34a8281e34fef90e7044",
+    "n1081b": "54a36c519aa9e2e51b4d9f837e5f93fef0ff27fbd6b9efc1fa973ceab3f9fec4",
+    "vx2745": "fdde542d527a2b5bcd7732fd8e5339e9ccd19e1c72d904555a61bf37234fc75d",
+    "generator": "4a55e490918dea550075e32de79d9a78f8e3477157b666e1ef08760054f73aaa",
+    "dg1000z": "8495657dd7a54c2db83d36ef22b2ded8154fa7a0935312fa430600a2b68911f8",
+    "ds1000z": "c2f3b6a76dceb3b4a6f23c519dd55c48aa915d525b2129e0b9a2207f3af986cc",
+    "n1419": "1b2a2a67fd62d17a4f5a35846929d8e535b131593d867284635faa8603660316",
+    "n1471h": "d4b8db0fe31670bc8af4c8c7c71476261055f49c82715307e9532a49b57f5339",
+    "vx2740": "0f7b70a916a2be667ca75b050e19c29fc8717a1ccdcec267ff2a78290ded647d",
+}
+
+
+def seed_drivers(path, previous):
+    folder = path / "Drivers"
+    if folder.is_symlink():
+        raise ValueError("Drivers must be a local directory")
+    known = dict(previous.get("seeded_drivers", {}))
+    # The shared manifest is untrusted. Never use a checksum from it to replace user code.
+    for src in sorted((SEEDS.parent / "Drivers").glob("*.py")):
+        if src.name.startswith("_") or src.name in known:
+            continue
+        data = src.read_bytes()
+        dst = folder / src.name
+        if not dst.exists() and not dst.is_symlink():
+            with dst.open("xb") as f:
+                f.write(data)
+        known[src.name] = hashlib.sha256(data).hexdigest()
+    return known
+
+
 def settings():
     return Path(os.environ.get("LABFLOW_SETTINGS", Path.home() / "LabFlow" / "Settings.json"))
 
@@ -104,21 +145,31 @@ class Workspace:
         legacy = {"amp", "csa", "detector", "dt5740", "generator", "scope", "splitter", "supply"}
         known = set(previous.get("seeded_ids", legacy if previous else ()))
         additions = LIBRARY.keys() - known
-        if additions:
+        drivers = seed_drivers(path, previous)
+        if additions or drivers != previous.get("seeded_drivers"):
             for key in sorted(additions):
                 src = SEEDS / (key + ".instrument.json")
                 dst = folder / src.name
                 if not dst.exists():
                     with dst.open("xb") as f:
                         f.write(src.read_bytes())
-            save(manifest, dict(previous, version=1, seeded=True, seeded_ids=sorted(known | additions)))
-        for key, checksum in _PRISTINE_REV1.items():
+            save(
+                manifest,
+                dict(
+                    previous,
+                    version=1,
+                    seeded_drivers=drivers,
+                    seeded=True,
+                    seeded_ids=sorted(known | additions),
+                ),
+            )
+        for key, checksum in [*_PRISTINE_REV1.items(), *_PRE_PLUGIN.items()]:
             dst = folder / (key + ".instrument.json")
             if (
                 not dst.is_symlink()
                 and dst.is_file()
                 and dst.stat().st_size < 128000
-                and hashlib.sha256(dst.read_bytes()).hexdigest() == checksum
+                and hashlib.sha256(dst.read_bytes().removesuffix(b"\n") + b"\n").hexdigest() == checksum
             ):
                 save(dst, read_json(SEEDS / dst.name))
         if persist:
@@ -137,7 +188,7 @@ class Workspace:
         folder = self.path / "Instruments"
         sig = sorted(
             (p.name, s.st_mtime_ns, s.st_size)
-            for p in folder.glob("*.instrument.json")
+            for p in [*folder.glob("*.instrument.json"), *(self.path / "Drivers").glob("*.py")]
             if (s := p.lstat())
         )
         if not force and self.signature == sig:

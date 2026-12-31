@@ -3,7 +3,7 @@
   "id": "n1081b",
   "name": "CAEN N1081B",
   "revision": 1,
-  "adapter": "n1081b",
+  "adapter": "plugin",
   "capabilities": [
     "identify",
     "monitor"
@@ -280,5 +280,7 @@
   "unknowns": [
     "Verify endpoint and serial locally / 现场核对 IP 与铭牌，序列号为人工登记",
     "Verify logic levels and impedance / 核对逻辑电平与阻抗"
-  ]
+  ],
+  "driver": "caen_n1081b",
+  "interface": "n1081b"
 }

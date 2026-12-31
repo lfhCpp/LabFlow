@@ -2,7 +2,7 @@
 
 通过 driver_contract 读取当前运行时结构。传入 instrument 和可选 device 可离线核对匹配关系和返回的文件名。发布文件还需满足下述来源、版本、端口等约定，保留型号与实物配置分离。检查不会安装文件或打开连接。
 
-适用 Linux / WSL Ubuntu、LabFlow 0.16。把本目录、仪器文件规范和具体型号的手册交给下一位开发者或 AI。简单查询只需 JSON，自定义协议参照 [Python 插件规范和可运行示例](PLUGINS.md)。脚本执行前须经本机信任。
+适用 Linux / WSL Ubuntu、LabFlow 0.16。把本目录、仪器文件规范和具体型号的手册交给下一位开发者或 AI。发行和导入型号共用 adapter=plugin。简单 SCPI 查询只需 JSON，自定义协议参照 [Python 插件规范和可运行示例](PLUGINS.md)。脚本执行前须经本机信任。
 
 ## 可直接复制给 AI 的任务
 
@@ -13,14 +13,14 @@
 | 情形 | 生成物 |
 |---|---|
 | 无通信的前放、探测器 | 仅有型号文件，adapter 为 null |
-| 已支持的 CAEN DT5740、Tek MDO、Tek AFG | 复用 dt5740、scope、generator。优先直接使用已安装型号，只新增实物配置 |
+| 已支持的 CAEN DT5740、Tek MDO、Tek AFG | 复用相应的 plugin 定义和 dt5740、scope、generator 界面。优先直接使用已安装型号，只新增实物配置 |
 | CAEN 四路 NIM、N1081B、mesytec MHV-4、MPR-16 | [专用只读适配器、接线和实机验收](NIM.md) |
 | 支持标准四段 *IDN? 的文本 SCPI 仪器 | scpi 型号及命名查询映射，再提供实物配置。仅查询 |
 | Modbus、定长二进制帧、校验和、自定义握手、厂商 SDK、其他写操作 | 使用 plugin 定义与 Drivers/ 下的 Python 脚本。通过专用连接钩子管理资源 |
 
 ### N14xx 专用适配器
 
-采用 adapter=n14xx，按具体型号命名文件。只允许 identify、monitor。n14xx 对象包含 channels、max_voltage_v、max_current_ua、vset_resolution_mv、verification。只有原版且经手册核对的型号允许声明 manual_verified。改过的定义使用 family_pending。不要在型号文件、实物配置或 AI 导入请求中声明 hardware_verified。按[现场流程](NIM.md)验收。
+采用 adapter=plugin、interface=n14xx、driver=caen_n14xx，按具体型号命名文件。只允许 identify、monitor。n14xx 对象包含 channels、max_voltage_v、max_current_ua、vset_resolution_mv、verification。只有原版且经手册核对的型号允许声明 manual_verified。改过的定义使用 family_pending。不要在型号文件、实物配置或 AI 导入请求中声明 hardware_verified。按[现场流程](NIM.md)验收。
 
 ## 二、型号文件
 

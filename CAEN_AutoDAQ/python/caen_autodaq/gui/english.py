@@ -1,6 +1,7 @@
 """English UI catalog. Keep placeholders in source order."""
 
 EN = {
+    "已信任": "Trusted",
     "需要的功能（默认只读）": "Requested features (read-only by default)",
     "此 Python 脚本可访问设备和本机文件。仅在审查代码后信任。": "This Python driver can access devices and local files. Trust only after reviewing the code.",
     "同步通道（逗号分隔）": "Channels (comma separated)",

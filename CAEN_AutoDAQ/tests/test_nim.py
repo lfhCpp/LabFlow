@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import pytest
-from caen_autodaq.devices.n14xx import caen_command
+from labflow.Drivers.caen_n14xx import caen_command
 from labflow.exchange import driver_contract
 from labflow.topology import LIBRARY, N14_MODELS
 from labflow.workspace import Workspace, save
@@ -28,7 +28,7 @@ def test_nim_contract(driver):
     result = driver_contract(m, p)
     if driver in N14_MODELS:
         caps = result["capabilities"]
-        assert caps["adapter"] == "n14xx"
+        assert caps["adapter"] == "plugin" and caps["interface"] == "n14xx"
         assert caps["verification"] == (
             "family_pending" if driver in ("n1410", "n1471h") else "manual_verified"
         )
@@ -92,6 +92,8 @@ def test_n14_directory_migration(tmp_path, monkeypatch):
     file = folder / "n1419.instrument.json"
     original = read_json(SEEDS / file.name)
     original.pop("n14xx")
+    original.pop("driver")
+    original.pop("interface")
     original.update(adapter="n1419", revision=1)
     import json
 

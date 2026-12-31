@@ -102,7 +102,7 @@ def describe_path(snapshot, node, port, direction="upstream"):
             )
             if field.required and field.key not in obj.values:
                 pending.append(dict(node=key, reason="missing_parameter", key=field.key))
-        if model.adapter and model.actions and not binding.get("device"):
+        if model.role and model.actions and not binding.get("device"):
             pending.append(dict(node=key, reason="check_binding"))
         modules.append(
             dict(
@@ -111,6 +111,8 @@ def describe_path(snapshot, node, port, direction="upstream"):
                 kind=obj.kind,
                 note=obj.note,
                 adapter=model.adapter,
+                interface=model.role,
+                driver=model.driver,
                 binding=binding,
                 parameters=parameters,
                 unknowns=model.unknowns,

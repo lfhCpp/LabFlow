@@ -9,8 +9,17 @@ from labflow import tek
 from labflow.instruments import match_visa
 from labflow.wave_records import prepare_waveform, waveform_meta
 
+# The loader binds INTERFACE from the verified instrument document.
+INTERFACE = globals().get("INTERFACE")
+
+
+def config(p):
+    return dict(visa=p.connection.address, serial=p.serial, firmware=p.firmware)
+
 
 def identity(dev, p):
+    if INTERFACE in ("scope", "generator"):
+        return tek.verified(dev, INTERFACE, config(p), bool(p.firmware))[1]
     reply = dev.query("*IDN?").strip()
     vendor, model, serial, fw = (s.strip() for s in reply.split(",", 3))
     if (
@@ -25,6 +34,17 @@ def identity(dev, p):
 
 
 def settings(dev, p, info):
+    if INTERFACE == "scope":
+        return tek._read(dev, ["ACQ:STATE", "ACQ:MODE", "TRIG:A:MODE", "HOR:RECO", "CH1:SCA", "CH1:COUP"])
+    if INTERFACE == "generator":
+        return tek._read(
+            dev,
+            [
+                v
+                for i in range(1, int(info["model"][-1]) + 1)
+                for v in (f"OUTP{i}:STAT", f"SOUR{i}:FREQ", f"SOUR{i}:VOLT", f"SOUR{i}:VOLT:OFFS")
+            ],
+        )
     if p.instrument == "dg1000z":
         return tek._read(
             dev,
@@ -131,7 +151,7 @@ def scale_bytes(pre, codes, rigol):
 
 def frame(dev, p, info, request, base, confirm, cancel):
     channels = request.channels
-    is_tek = p.instrument == "scope"
+    is_tek = INTERFACE == "scope"
     rigol = p.instrument == "ds1000z"
     ks = not is_tek and not rigol
     n = 4 if rigol or info["model"].startswith("MDO4") else int(info["model"][-2 if ks else -1])
@@ -275,8 +295,74 @@ def frame(dev, p, info, request, base, confirm, cancel):
 
 
 def run_reviewed(dev, p, info, action, spec, base, confirm, cancel, root):
+    if INTERFACE in ("scope", "generator"):
+        info = dict(info, family="Tektronix")
+        if action in ("capture", "burst"):
+            fn = tek.capture_scope if action == "capture" else tek.generator_step
+            with tek.managed(INTERFACE, dev, config(p)):
+                return fn(base=base, confirm=confirm, cancel=cancel, **spec)
     if action == "upload_waveform":
         return upload(dev, p, info, spec, base, confirm, cancel, root)
     if action == "capture_frame":
         return frame(dev, p, info, spec, base, confirm, cancel)
     raise ValueError(action)
+
+
+def screenshot(dev, key, msg, before, root, confirm, refresh):
+    from pathlib import Path
+    from uuid import uuid4
+
+    from caen_autodaq.storage import now
+    from labflow.workspace import save
+
+    directory = dev.query("FILESYSTEM:CWD?").strip()
+    fmt = dev.query("SAVE:IMAGE:FILEFORMAT?").strip().upper()
+    if fmt != "PNG":
+        raise ValueError("请在示波器面板将图像格式设为 PNG，关闭响应头")
+    name = "LF" + uuid4().hex[:12] + ".png"
+    folder = Path(msg["folder"]).resolve()
+    if not folder.is_relative_to(Path(root) / "Experiments"):
+        raise ValueError("无效归档目录")
+    plan = dict(
+        device=key,
+        serial=before["identity"]["serial"],
+        instrument_directory=directory,
+        file=name,
+        before=before,
+    )
+    if not confirm or not confirm(plan):
+        raise PermissionError("未批准截图")
+    if dev.query("FILESYSTEM:CWD?").strip() != directory:
+        raise ValueError("存储位置已变化")
+    if (
+        refresh()["identity"] != before["identity"]
+        or dev.query("SAVE:IMAGE:FILEFORMAT?").strip().upper() != fmt
+    ):
+        raise ValueError("设备身份或图像格式已变化")
+    folder.mkdir(exist_ok=True, parents=True)
+    path = folder / name
+    audit = path.with_suffix(".json")
+    save(audit, plan)
+    try:
+        dev.write(f'SAVE:IMAGE "{name}"')
+        if dev.query("*OPC?").strip() != "1":
+            raise RuntimeError("截图未完成")
+        dev.write(f'FILESYSTEM:READFILE "{name}"')
+        raw = dev.read_raw()
+        if len(raw) > 16000000 or not raw.startswith(b"\x89PNG\r\n\x1a\n") or b"IEND" not in raw[-16:]:
+            raise ValueError("返回内容不是完整 PNG")
+        with path.open("xb") as out:
+            out.write(raw)
+        return dict(file=str(path), serial=plan["serial"], at=now(), source="instrument")
+    except Exception as exc:
+        plan["error"] = str(exc)
+        raise
+    finally:
+        try:
+            plan["after"] = refresh()
+        except Exception as exc:
+            plan["readback_error"] = str(exc)
+
+            raise
+        finally:
+            save(audit, plan)

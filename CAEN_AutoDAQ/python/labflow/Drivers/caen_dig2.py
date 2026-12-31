@@ -17,6 +17,13 @@ def connect(stack, p):
     return stack.enter_context(device.connect("dig2://" + p.connection.address))
 
 
+def probe_address(cfg):
+    from caen_felib import device
+
+    with device.connect("dig2://" + cfg.address) as board:
+        return probe(board)
+
+
 def probe(dev):
     model = dev.get_value("/par/ModelName").strip().upper()
     serial = dev.get_value("/par/SerialNum").strip()

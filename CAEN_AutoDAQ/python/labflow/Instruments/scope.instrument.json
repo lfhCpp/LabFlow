@@ -30,7 +30,7 @@
   "version": 1,
   "id": "scope",
   "revision": 2,
-  "adapter": "scope",
+  "adapter": "plugin",
   "capabilities": [
     "identify",
     "capture",
@@ -42,5 +42,7 @@
   "unknowns": [
     "Bench verification pending / 待实机验收"
   ],
-  "parameters": []
+  "parameters": [],
+  "driver": "visa_bench",
+  "interface": "scope"
 }

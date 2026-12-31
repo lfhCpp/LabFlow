@@ -24,7 +24,7 @@
   "version": 1,
   "id": "generator",
   "revision": 2,
-  "adapter": "generator",
+  "adapter": "plugin",
   "capabilities": [
     "identify",
     "burst",
@@ -36,5 +36,7 @@
   "unknowns": [
     "Bench verification pending / 待实机验收"
   ],
-  "parameters": []
+  "parameters": [],
+  "driver": "visa_bench",
+  "interface": "generator"
 }

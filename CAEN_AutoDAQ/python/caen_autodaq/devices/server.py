@@ -17,17 +17,15 @@ from labflow.devices import DeviceProfile, catalog
 from labflow.instruments import REQUESTS
 from labflow.topology import MONITORS
 
-from ..experiments import Session
 from ..storage import asjson, now
 from . import n14xx, plugins
 from .client import endpoint
-from .monitors import readback
-from .transports import identity, transport
+from .transports import transport
 
 
 class Hub:
     def __init__(self):
-        self.board = Session()
+        self.board = plugins.Acquisition()
         self.links = {}
         self.handles = {}
         self.grant = None
@@ -46,7 +44,7 @@ class Hub:
     def snapshot(self):
         return dict(
             running=True,
-            protocol=15,
+            protocol=16,
             pid=os.getpid(),
             instance=self.boot,
             links=self.links.copy(),
@@ -72,46 +70,25 @@ class Hub:
                 raise RuntimeError("状态未知，请现场核对并断开重连")
             if self.handles[key][:3] != (p, m, folder):
                 raise ValueError("连接配置已变化，请先断开")
+            self.handles[key][3].check()
             return self.links[key]
         for other, entry in self.handles.items():
             old = entry[0]
             if old.connection.address == p.connection.address or (
-                entry[1].adapter == m.adapter
+                entry[1].role == m.role
                 and (
                     (old.instrument == p.instrument and int(old.serial) == int(p.serial))
-                    if m.adapter == "n14xx"
+                    if m.role == "n14xx"
                     else old.serial == p.serial
                 )
             ):
                 raise RuntimeError("该地址或仪器已连接为 " + other)
-        driver = m.adapter
+        driver = m.role
         with ExitStack() as stack:
+            dev = plugins.Session(stack, p, m, folder or plugins.installed(m.id)[0], self.board)
+            info = dev.identity(p)
             if driver == "dt5740":
-                usb = int(p.connection.address)
-                s = self.board.status()
-                existing = s["connected"]
-                if not existing:
-                    s = self.board.connect(usb)
-                    stack.callback(self.board.close)
-                if s["usb"] != usb or str(s["board"]["serial"]) != p.serial:
-                    raise ValueError("CAEN USB 或序列号不符")
-                info = s["board"]
-                if p.model and info.get("model") != p.model:
-                    raise ValueError("CAEN 型号不符")
-                if p.firmware and info.get("firmware") != p.firmware:
-                    raise ValueError("CAEN 固件不符")
-                dev = None
                 stack.pop_all()
-            else:
-                dev = (
-                    plugins.Session(stack, p, m, folder)
-                    if driver in ("plugin", "caen_dig2", "visa_scope", "visa_awg")
-                    else transport(stack, p, driver)
-                )
-                try:
-                    info = identity(dev, p, driver, m.idn)
-                except Exception as exc:
-                    raise ValueError("身份核对失败 · " + str(exc)) from exc
             self.handles[key] = (p, m, folder, dev, stack.pop_all())
             self.links[key] = dict(
                 lease=uuid4().hex,
@@ -120,6 +97,8 @@ class Hub:
                 fingerprint=assisted.digest(dict(profile=p.model_dump(), model=m.model_dump())),
                 serial=p.serial,
                 driver=driver,
+                driver_sha256=dev.sha,
+                driver_script=m.driver,
                 identity=info,
                 address=p.connection.address,
                 root=folder,
@@ -137,7 +116,7 @@ class Hub:
         if key not in self.handles:
             raise ValueError("未连接")
         p, m, folder, dev, stack = self.handles[key]
-        if m.adapter == "dt5740":
+        if m.role == "dt5740":
             self.board.close()
         else:
             stack.close()
@@ -147,47 +126,15 @@ class Hub:
         return {"id": key, "connected": False}
 
     def caen(self, action, kw, confirm=None):
-        b = self.board
-        if action == "connect":
-            usb = kw["usb"]
-            s = b.status()
-            if s["connected"] and s["usb"] == usb:
-                return s
-            result = b.connect(usb)
-        elif action == "disconnect":
+        if action == "disconnect":
             for k, link in self.links.copy().items():
                 if link["driver"] == "dt5740":
                     self.detach(k)
-            b.close()
-            result = b.status()
-        elif action == "redecode":
-            from ..experiments.replay import redecode
-
-            b.root = Path(kw["root"]).resolve()
-            return redecode(b, kw["path"])
-        elif action == "configuration":
-            return b.refresh()
-        elif action == "board":
-            return b.require().info()
-        elif action in ("threshold", "start"):
-            if kw.pop("expected", None) != b.status().get("configuration"):
-                raise RuntimeError("配置已变化，请重新确认")
-            if not confirm or not confirm(
-                dict(
-                    action=action,
-                    serial=b.state["board"]["serial"],
-                    configuration=b.state["configuration"],
-                )
-            ):
-                raise PermissionError("缺少确认或设备配置已变化")
-            b.root = Path(kw.pop("root")).resolve()
-            b.supervised = True
-            try:
-                result = (b.start if action == "start" else b.threshold)(**kw)
-            finally:
-                b.supervised = False
+            self.board.close()
+            result = self.board.status()
         else:
-            raise ValueError("未知操作")
+            board = self.board.checked()
+            result = self.board.module.command(board, action, kw, confirm)
         self.note("CAEN · " + action)
         return result
 
@@ -197,7 +144,7 @@ class Hub:
             raise ValueError("配置变化，需断开并重连")
         if action not in m.actions:
             raise PermissionError("未声明该动作")
-        if m.adapter == "dt5740":
+        if m.role == "dt5740":
             if action == "status":
                 return self.board.status()
             if action in ("configuration", "board"):
@@ -207,59 +154,43 @@ class Hub:
             raise RuntimeError("状态未知，请检查设备，断开后重连")
         self.links[key] = dict(self.links[key], state="busy", operation=action)
         try:
-            info = identity(dev, p, m.adapter, m.idn)
-            if m.adapter == "n14xx" and info != self.links[key]["identity"]:
+            info = dev.identity(p)
+            if m.role == "n14xx" and info != self.links[key]["identity"]:
                 raise OSError("N14xx identity changed, reconnect")
             if action == "identify":
                 result = info
-            elif m.adapter == "plugin" or (action in REQUESTS and m.adapter != "scpi"):
+            elif action in m.queries:
+                if params:
+                    raise ValueError("Unexpected query parameters")
+                result = dict(value=dev.module.query(dev.dev, m.queries[action]), measured_at=now())
+            elif action == "monitor":
+                if params:
+                    raise ValueError("Unexpected monitor parameters")
+                result = dev.observe(p, info, self.links[key])
+            else:
                 if (
                     info != self.links[key]["identity"]
                     or not p.firmware
                     or p.firmware != info["firmware"]
                 ):
                     raise PermissionError("Pin exact instrument firmware before active operations")
-                if m.adapter in ("scope", "generator") and not re.search(r"FV:\s*v?\d", p.firmware, re.I):
+                if m.role in ("scope", "generator") and not re.search(r"FV:\s*v?\d", p.firmware, re.I):
                     raise PermissionError("Pin Tek firmware")
-                if not folder or not Path(base).resolve().is_relative_to(Path(folder) / "Experiments"):
-                    raise PermissionError("Use a saved device and the current experiment directory")
-                spec = (
-                    m.operations[action].check(params)
-                    if m.adapter == "plugin"
-                    else REQUESTS[action].model_validate(params)
-                )
-                token = threading.Event()
-                self.task = (key, token)
-                checked = dict(info, family=info.get("family", "Tektronix"))
-                if isinstance(dev, plugins.Session):
-                    result = dev.run(p, checked, action, spec, base, confirm, token)
+                if action in m.operations or action in REQUESTS:
+                    if not folder or not Path(base).resolve().is_relative_to(
+                        Path(folder) / "Experiments"
+                    ):
+                        raise PermissionError("Use a saved device and the current experiment directory")
+                if action in m.operations:
+                    spec = m.operations[action].check(params)
+                elif action in REQUESTS:
+                    spec = REQUESTS[action].model_validate(params)
                 else:
-                    result = plugins.bundled(m.adapter).run_reviewed(
-                        dev, p, checked, action, spec, base, confirm, token, folder
-                    )
-            elif m.adapter in MONITORS and action == "monitor":
-                if params:
-                    raise ValueError("Unexpected monitor parameters")
-                result = readback(dev, p, m.adapter, info)
-            elif m.adapter == "scpi":
-                if params:
-                    raise ValueError("只支持无参数查询")
-                reply = dev.query(m.queries[action]).strip()
-                if not reply or len(reply) > 8192:
-                    raise ValueError("无效回复")
-                result = dict(value=reply, measured_at=now())
-            else:
-                if not re.search(r"FV:\s*v?\d", p.firmware, re.I):
-                    raise PermissionError("请先核对并固定固件")
-                if action not in ("burst", "capture"):
-                    raise ValueError("不支持")
+                    spec = params
                 token = threading.Event()
                 self.task = (key, token)
-                cfg = dict(serial=p.serial, firmware=p.firmware, visa=p.connection.address)
-                fn = tek.capture_scope if action == "capture" else tek.generator_step
-                with tek.managed(m.adapter, dev, cfg):
-                    result = fn(base=base, confirm=confirm, cancel=token, **params)
-            if m.adapter == "n14xx":
+                result = dev.run(p, info, action, spec, base, confirm, token)
+            if m.role == "n14xx":
                 result = dict(result, verification=self.links[key]["verification"])
             self.links[key] = dict(
                 self.links[key], state="ready", identity=info, verified_at=now(), last=result
@@ -350,6 +281,7 @@ class Hub:
                 if self.profile(key) != self.handles[key][:3]:
                     raise PermissionError("Profile changed")
                 link = self.links[key]
+                self.handles[key][3].check()
                 n14xx.accept(link, msg)
                 self.links[key] = dict(
                     link,
@@ -399,22 +331,18 @@ class Hub:
                     if root() and root().is_dir():
                         _, models, profiles, _ = catalog()
                         if any(
-                            models[p.instrument].adapter in MONITORS
-                            and p.connection.address == cfg.address
+                            models[p.instrument].role in MONITORS and p.connection.address == cfg.address
                             for p in profiles.values()
                         ):
                             raise ValueError("Use saved NIM profile, not SCPI")
                 self.note("只读识别 · " + cfg.address)
                 with ExitStack() as stack:
                     if cfg.type == "dig2":
-                        from caen_felib import device
-
-                        with device.connect("dig2://" + cfg.address) as board:
-                            return plugins.bundled("caen_dig2").probe(board)
+                        return plugins.discovery("caen_dig2").probe_address(cfg)
                     if cfg.type == "caen_usb":
                         if self.board.state["connected"]:
                             raise ValueError("请先断开已有采集卡")
-                        result = self.board.connect(int(cfg.address))
+                        result = self.caen("connect", dict(usb=int(cfg.address)))
                         stack.callback(self.board.close)
                         return result["board"]
                     dev = transport(stack, SimpleNamespace(connection=cfg), "scpi")
@@ -424,11 +352,9 @@ class Hub:
                     manufacturer, model, serial, firmware = [part.strip() for part in reply.split(",", 3)]
                     return dict(manufacturer=manufacturer, model=model, serial=serial, firmware=firmware)
             if op == "enumerate":
-                from ..experiments import enumerate_usb
-
                 if self.board.state["connected"]:
                     raise RuntimeError("已连接，请先断开再枚举")
-                return enumerate_usb(msg["indices"])
+                return plugins.resolve("dt5740").enumerate_usb(msg["indices"])
             if op == "caen":
                 return self.caen(msg.pop("action"), msg, confirm)
             key = msg["key"]
@@ -442,9 +368,9 @@ class Hub:
                     return self.caen("disconnect", {})
                 return self.detach(key)
             if op == "legacy":
-                from labflow.topology import LIBRARY
-
                 driver = msg["driver"]
+                if driver not in ("scope", "generator") or plugins.installed(driver)[1].role != driver:
+                    raise ValueError("Unexpected legacy interface")
                 cfg = tek._config(driver, msg.get("active", True))
                 if key != "legacy_" + driver or msg["serial"] != cfg["serial"]:
                     raise PermissionError("配置不匹配")
@@ -459,7 +385,7 @@ class Hub:
                         address=cfg["visa"],
                     ),
                 )
-                return self.register(p, LIBRARY[driver], "")
+                return self.register(p, plugins.installed(driver)[1], "")
             if op == "call":
                 if key not in self.links:
                     raise ValueError("请先连接")

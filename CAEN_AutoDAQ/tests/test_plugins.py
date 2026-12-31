@@ -11,7 +11,7 @@ from caen_autodaq.devices import plugins
 from caen_autodaq.devices.observe import capabilities
 from labflow.exchange import driver_contract
 from labflow.instruments import ADAPTERS, Upload
-from labflow.topology import LIBRARY, Instrument
+from labflow.topology import Instrument
 from labflow.wave_records import prepare_waveform
 
 DOC = Path(__file__).resolve().parents[1] / "docs/drivers-v1"
@@ -59,10 +59,68 @@ def test_plugin(tmp_path, monkeypatch):
         plugins.authorize(tmp_path, m, state["sha256"], lambda _: True)
 
 
-def test_bundled_drivers():
-    for k, adapter in ADAPTERS.items():
-        assert LIBRARY[k].adapter == adapter
-        assert callable(plugins.bundled(adapter).run_reviewed)
+def test_all_drivers(tmp_path, monkeypatch):
+    from labflow.workspace import Workspace
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("LABFLOW_SETTINGS", str(tmp_path / "Settings.json"))
+    w = Workspace()
+    w.select(tmp_path / "Lab")
+    assert not w.errors
+    for k, m in w.models.items():
+        if not m.actions:
+            continue
+        assert m.adapter == "plugin" and m.driver
+        mod, sha = plugins.load_reviewed(w.path, m)
+        assert Path(mod.__file__) == w.path / "Drivers" / (m.driver + ".py")
+        assert callable(mod.identity) and callable(mod.settings)
+        if k in ADAPTERS:
+            assert m.role == ADAPTERS[k] and callable(mod.run_reviewed)
+        assert plugins.describe(w.path, m)["sha256"] == sha
+    script = w.path / "Drivers/visa_bench.py"
+    script.write_text(script.read_text() + "\n# local edit\n")
+    w.select(w.path)
+    with pytest.raises(PermissionError):
+        plugins.load_reviewed(w.path, w.models["scope"])
+    assert script.read_text().endswith("# local edit\n")
+    script.unlink()
+    w.select(w.path)
+    assert not script.exists()
+    with pytest.raises(ValueError):
+        plugins.load_reviewed(w.path, w.models["scope"])
+
+
+def test_migrate_workspace(tmp_path, monkeypatch):
+    from labflow.topology import LIBRARY, SEEDS
+    from labflow.workspace import Workspace, save
+
+    monkeypatch.setenv("LABFLOW_SETTINGS", str(tmp_path / "Settings.json"))
+    old = tmp_path / "Instruments"
+    old.mkdir()
+    for key in ("scope", "generator", "dt5740", "dt2740", "n1419"):
+        path = old / (key + ".instrument.json")
+        obj = json.loads((SEEDS / path.name).read_text())
+        obj["adapter"] = obj.pop("interface")
+        obj.pop("driver")
+        if key == "generator":
+            obj["name"] = "Local name"
+        save(path, obj)
+    w = Workspace()
+    w.select(tmp_path)
+    assert not w.errors
+    for key in ("scope", "dt5740", "dt2740", "n1419"):
+        assert json.loads((old / (key + ".instrument.json")).read_text())["adapter"] == "plugin"
+        assert w.models[key] == LIBRARY[key]
+    assert json.loads((old / "generator.instrument.json").read_text())["adapter"] == "generator"
+    assert w.models["generator"].name == "Local name"
+    assert not plugins.describe(tmp_path, w.models["generator"])["trusted"]
+    assert plugins.discovery("caen_dig2").INTERFACE == "caen_dig2"
+    from caen_autodaq.devices.server import Hub
+
+    hub = Hub()
+    assert not hub.snapshot()["caen"]["connected"]
+    assert not hub.board.checked().status()["connected"]
+    hub.board.close()
 
 
 def test_real_upload_preview(tmp_path):

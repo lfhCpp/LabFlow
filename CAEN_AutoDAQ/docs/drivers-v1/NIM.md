@@ -28,7 +28,7 @@ N1081B 使用明文 ws，仅在可信隔离网络使用。密码只放在运行�
 | 系列兼容待实测 · family_pending | N1410、N1471H。产品页确认 USB VCP，暂按系列协议解释四路回包。数值、单位、联锁和告警须逐项复核。任何身份或格式不匹配都应停止核对并断开。 |
 | 实机已验证 · hardware_verified | 仅限操作者确认过的实物和固件。不会写入型号文件，也不会随其他同型号设备继承。 |
 
-在仪器面板点击「读取状态」，现场对照型号、序列号、固件、四路电压电流及单位、极性、状态、联锁和报警。全部一致后，在五分钟内点击「记录实机验收」并确认。重新读取、换连接或超时后须核对最新读数。该操作只保存本地记录，不向电源发送命令。验收依据保存在实验根目录 `Devices/<id>.n14xx-acceptance.json`，由设备服务对照配置、定义、身份和固件。更换配置或固件后需重新验收。不要把验收文件当作可移植的厂家证书。
+在仪器面板点击「读取状态」，现场对照型号、序列号、固件、四路电压电流及单位、极性、状态、联锁和报警。全部一致后，在五分钟内点击「记录实机验收」并确认。重新读取、换连接或超时后须核对最新读数。该操作只保存本地记录，不向电源发送命令。验收依据保存在实验根目录 `Devices/<id>.n14xx-acceptance.json`，由设备服务对照配置、定义、身份和固件。更换配置、脚本或固件后需重新验收。不要把验收文件当作可移植的厂家证书。
 
 重新打开实验根目录时仅自动升级内容与旧版内置定义完全相同的文件。已编辑或删除的文件保持原样。旧实验快照保留原定义，若出现「驱动或定义待核对」，请在新画布使用新版节点，核对接线后重新绑定。
 
@@ -47,7 +47,7 @@ No live acceptance yet. Compare each response with the front panel before use. T
 
 - `manual_verified` means the read commands were checked against model-specific manuals for N1419, N1470 and N1471.
 - `family_pending` means N1410 and N1471H use the family protocol provisionally. Check every field and unit before relying on a reading.
-- `hardware_verified` applies only to an accepted physical device. After **Read status**, compare the model, serial, firmware, four channels, units, polarity, status, interlock and alarms with the hardware. Use **Record hardware verification** within five minutes of that same read. The service stores the operator decision and readback under `Devices/<id>.n14xx-acceptance.json`. Changes to the profile, definition or firmware require another check. A connection alone never promotes a device.
+- `hardware_verified` applies only to an accepted physical device. After **Read status**, compare the model, serial, firmware, four channels, units, polarity, status, interlock and alarms with the hardware. Use **Record hardware verification** within five minutes of that same read. The service stores the operator decision and readback under `Devices/<id>.n14xx-acceptance.json`. Changes to the profile, definition, driver fingerprint or firmware require another check. A connection alone never promotes a device.
 
 Only pristine revision 1 definitions are upgraded. Previously saved diagrams retain their definitions. Rebind a new node after reviewing the wiring if an archived definition differs.
 

@@ -103,6 +103,15 @@ for kind,driver in {**ADAPTERS,"scope":"scope","generator":"generator"}.items():
     if driver=="caen_dig2":
         assert panel.controls["type"].currentData()=="dig2"
     widget.close()
+from PySide6 import QtCore
+def inspect_plugins():
+    dialog=app.activeModalWidget()
+    tree=dialog.findChild(W.QTreeWidget)
+    scripts={tree.topLevelItem(i).text(1) for i in range(tree.topLevelItemCount())}
+    assert {"rigol_read.py","caen_dt5740.py","visa_bench.py","caen_dig2.py"}<=scripts
+    dialog.reject()
+QtCore.QTimer.singleShot(0,inspect_plugins)
+w.plugins()
 w.canvas.add("ds1054z_read")
 widget=InstrumentPanel(w,w.canvas.graph.nodes[-1])
 assert widget.custom["read_transfer"]["field"].count()==4

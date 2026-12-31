@@ -452,12 +452,12 @@ class Canvas(W.QWidget):
     def adapter(self, node):
         model = self.graph.catalog[node.kind]
         installed = self.host.space.models.get(node.kind)
-        return model.adapter if installed == model and model.actions else None
+        return model.role if installed == model and model.actions else None
 
     def actions(self, node):
         return (
             self.graph.catalog[node.kind].actions
-            if self.adapter(node) not in (None, *self.host.disabled)
+            if self.adapter(node) and node.kind not in self.host.disabled
             else []
         )
 
@@ -510,7 +510,7 @@ class Canvas(W.QWidget):
     def status(self, n):
         if self.graph.catalog[n.kind].adapter in ("software", "mcp"):
             return "软件" if self.graph.catalog[n.kind].adapter == "software" else "MCP · 按需连接"
-        if self.adapter(n) in self.host.disabled:
+        if n.kind in self.host.disabled:
             return "插件已停用"
         if self.graph.catalog[n.kind].adapter and not self.adapter(n):
             return "驱动或定义待核对"
@@ -994,7 +994,7 @@ class Canvas(W.QWidget):
             return dict(id=key, revision=self.revision(), warnings=self.graph.warnings)
         node = self.graph.node(msg["node"])
         serial = self.bindings.get(node.id)
-        if self.adapter(node) in self.host.disabled:
+        if node.kind in self.host.disabled:
             raise PermissionError(ui_text("插件已停用"))
         if not serial or op not in self.actions(node):
             raise PermissionError(ui_text("请在画布绑定可用仪器并选择支持的操作"))

@@ -102,7 +102,39 @@ class Operation(Record):
         return params
 
 
+# Decode old canvas snapshots and the one-file SCPI shorthand.
+LEGACY_INTERFACES = {
+    "scope": "visa_bench",
+    "generator": "visa_bench",
+    "dt5740": "caen_dt5740",
+    "visa_scope": "visa_bench",
+    "visa_awg": "visa_bench",
+    "caen_dig2": "caen_dig2",
+    "n14xx": "caen_n14xx",
+    "mhv4": "mesytec_mhv4",
+    "n1081b": "caen_n1081b",
+    "scpi": "scpi",
+}
+
+
 class Instrument(Record):
+    interface: Key | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @model_validator(mode="before")
+    @classmethod
+    def legacy(cls, raw):
+        if isinstance(raw, dict):
+            interface = raw.get("adapter")
+            if isinstance(interface, str) and interface in LEGACY_INTERFACES and "driver" not in raw:
+                return dict(
+                    raw, adapter="plugin", interface=interface, driver=LEGACY_INTERFACES[interface]
+                )
+        return raw
+
+    @property
+    def role(self):
+        return self.interface or self.adapter
+
     driver: Key | None = Field(default=None, exclude_if=lambda v: v is None)
     operations: dict[Key, Operation] = Field(
         default_factory=dict, max_length=32, exclude_if=lambda v: not v
@@ -129,11 +161,11 @@ class Instrument(Record):
 
     @property
     def actions(self):
-        if self.adapter == "plugin":
+        if self.role == "plugin":
             return ["identify", *self.operations]
-        if self.adapter == "scpi":
+        if self.role == "scpi":
             return ["identify", *self.queries]
-        return [v for v in self.capabilities if v in ACTIONS.get(self.adapter, [])]
+        return [v for v in self.capabilities if v in ACTIONS.get(self.role, [])] + list(self.operations)
 
     name: Name
     ports: list[Port] = Field(max_length=128)
@@ -144,6 +176,10 @@ class Instrument(Record):
         import re
 
         if self.adapter == "plugin":
+            if self.interface is not None and self.interface not in LEGACY_INTERFACES:
+                raise ValueError("Unknown UI interface")
+            if self.interface in ("dt5740", "scpi", *MONITORS) and self.operations:
+                raise ValueError("Reserved acquisition or read-only interface")
             reserved = {
                 "connect",
                 "disconnect",
@@ -158,18 +194,18 @@ class Instrument(Record):
                 or set(self.capabilities) - set(self.actions)
             ):
                 raise ValueError("Missing plugin driver or reserved operation")
-        elif self.driver or self.operations:
+        elif self.driver or self.operations or self.interface:
             raise ValueError("Use adapter plugin for a script")
-        if self.adapter == "n14xx":
+        if self.role == "n14xx":
             if self.id not in N14_MODELS or not self.n14xx:
                 raise ValueError("N14xx needs a supported model and specifications")
         elif self.n14xx:
             raise ValueError("N14xx specifications require the family driver")
-        if self.idn and self.adapter != "scpi":
+        if self.idn and self.role != "scpi":
             raise ValueError("idn 仅适用于 SCPI")
         for key, cmd in self.queries.items():
             if (
-                self.adapter != "scpi"
+                self.role != "scpi"
                 or key in ("identify", "status", "connect", "disconnect")
                 or not re.fullmatch(r":?[A-Za-z][A-Za-z0-9]*(?::[A-Za-z][A-Za-z0-9]*)*\?", cmd)
             ):

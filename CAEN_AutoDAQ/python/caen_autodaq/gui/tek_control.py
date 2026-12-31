@@ -52,7 +52,7 @@ class TekControl(C.QObject):
             raise ValueError(ui_text("请先在连接管理中连接设备"))
         if not key and tek._config(driver, True)["serial"] != serial:
             raise PermissionError(ui_text("配置与绑定不符"))
-        if driver == "plugin" and op != "identify":
+        if op in self.canvas.graph.catalog[node.kind].operations:
             params = self.canvas.graph.catalog[node.kind].operations[op].check(params)
         elif op in REQUESTS:
             params = REQUESTS[op].model_validate(params).model_dump()

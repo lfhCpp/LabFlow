@@ -1,19 +1,9 @@
 """Summarize acquired data and read actual state without opening a second session."""
 
 import re
-from pathlib import Path
-from uuid import uuid4
 
 import numpy as np
-from labflow import tek
 from labflow.instruments import REQUESTS
-from labflow.topology import MONITORS
-from labflow.workspace import save
-
-from ..storage import now
-from . import plugins
-from .monitors import readback
-from .transports import identity
 
 
 def capabilities(m):
@@ -32,6 +22,7 @@ def capabilities(m):
     }
     return dict(
         adapter=m.adapter,
+        interface=m.role,
         driver_script=m.driver,
         verification=m.verification,
         specifications=m.n14xx.model_dump(exclude={"verification"}) if m.n14xx else None,
@@ -60,8 +51,8 @@ def capabilities(m):
             "n14xx": "VMON (V), IMON (µA), POL, STAT, BDILK, BDALARM",
             "mhv4": "USB serial only, raw RU, RI, RP per channel",
             "n1081b": "operator-declared serial, live version, functions and configuration A–D",
-        }.get(m.adapter),
-        screen=m.adapter == "scope",
+        }.get(m.role),
+        screen=m.role == "scope",
         settling_s=None,
     )
 
@@ -127,32 +118,10 @@ def observe(hub, msg):
         or hub.links[key]["state"] != "ready"
     ):
         raise PermissionError("需重新核对连接")
-    if m.adapter == "dt5740":
-        if hub.board.state["active"]:
-            raise RuntimeError("采集中请使用缓存，禁止并发访问 SDK")
-        return dict(
-            at=now(), board=hub.board.require().info(), configuration=hub.board.refresh()["configuration"]
-        )
-    info = identity(dev, p, m.adapter, m.idn)
-    if isinstance(dev, plugins.Session):
-        return dict(at=now(), identity=info, settings=dev.settings(p, info))
-    if m.adapter == "n14xx":
-        if info != hub.links[key]["identity"]:
-            raise OSError("N14xx identity changed, reconnect")
-        return dict(readback(dev, p, m.adapter, info), verification=hub.links[key]["verification"])
-    if m.adapter in MONITORS:
-        return readback(dev, p, m.adapter, info)
-    if m.adapter == "scope":
-        keys = ["ACQ:STATE", "ACQ:MODE", "TRIG:A:MODE", "HOR:RECO", "CH1:SCA", "CH1:COUP"]
-    elif m.adapter == "generator":
-        keys = [
-            v
-            for i in range(1, int(info["model"][-1]) + 1)
-            for v in (f"OUTP{i}:STAT", f"SOUR{i}:FREQ", f"SOUR{i}:VOLT", f"SOUR{i}:VOLT:OFFS")
-        ]
-    else:
-        keys = []
-    return dict(at=now(), identity=info, settings=tek._read(dev, keys))
+    info = dev.identity(p)
+    if info != hub.links[key]["identity"]:
+        raise OSError("Identity changed, reconnect")
+    return dev.observe(p, info, hub.links[key])
 
 
 def screenshot(hub, msg, confirm):
@@ -163,54 +132,6 @@ def screenshot(hub, msg, confirm):
     if not re.search(r"FV:\s*v?\d", hub.handles[key][0].firmware or "", re.I):
         raise ValueError("请先核实并固定固件")
     dev = hub.handles[key][3]
-    directory = dev.query("FILESYSTEM:CWD?").strip()
-    fmt = dev.query("SAVE:IMAGE:FILEFORMAT?").strip().upper()
-    if fmt != "PNG":
-        raise ValueError("请在示波器面板将图像格式设为 PNG，关闭响应头")
-    name = "LF" + uuid4().hex[:12] + ".png"
-    folder = Path(msg["folder"]).resolve()
-    if not folder.is_relative_to(Path(hub.links[key]["root"]) / "Experiments"):
-        raise ValueError("无效归档目录")
-    plan = dict(
-        device=key,
-        serial=hub.links[key]["serial"],
-        instrument_directory=directory,
-        file=name,
-        before=before,
+    return dev.module.screenshot(
+        dev.dev, key, msg, before, hub.links[key]["root"], confirm, lambda: observe(hub, msg)
     )
-    if not confirm or not confirm(plan):
-        raise PermissionError("未批准截图")
-    if dev.query("FILESYSTEM:CWD?").strip() != directory:
-        raise ValueError("存储位置已变化")
-    if (
-        observe(hub, msg)["identity"] != before["identity"]
-        or dev.query("SAVE:IMAGE:FILEFORMAT?").strip().upper() != fmt
-    ):
-        raise ValueError("设备身份或图像格式已变化")
-    folder.mkdir(exist_ok=True, parents=True)
-    path = folder / name
-    audit = path.with_suffix(".json")
-    save(audit, plan)
-    try:
-        dev.write(f'SAVE:IMAGE "{name}"')
-        if dev.query("*OPC?").strip() != "1":
-            raise RuntimeError("截图未完成")
-        dev.write(f'FILESYSTEM:READFILE "{name}"')
-        raw = dev.read_raw()
-        if len(raw) > 16000000 or not raw.startswith(b"\x89PNG\r\n\x1a\n") or b"IEND" not in raw[-16:]:
-            raise ValueError("返回内容不是完整 PNG")
-        with path.open("xb") as out:
-            out.write(raw)
-        return dict(file=str(path), serial=plan["serial"], at=now(), source="instrument")
-    except Exception as exc:
-        plan["error"] = str(exc)
-        raise
-    finally:
-        try:
-            plan["after"] = observe(hub, msg)
-        except Exception as exc:
-            plan["readback_error"] = str(exc)
-            hub.links[key]["state"] = "unknown"
-            raise
-        finally:
-            save(audit, plan)

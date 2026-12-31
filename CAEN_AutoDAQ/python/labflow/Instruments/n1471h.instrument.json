@@ -3,7 +3,7 @@
   "id": "n1471h",
   "name": "CAEN N1471H",
   "revision": 2,
-  "adapter": "n14xx",
+  "adapter": "plugin",
   "capabilities": [
     "identify",
     "monitor"
@@ -48,5 +48,7 @@
     "max_current_ua": 20,
     "vset_resolution_mv": 100,
     "verification": "family_pending"
-  }
+  },
+  "driver": "caen_n14xx",
+  "interface": "n14xx"
 }

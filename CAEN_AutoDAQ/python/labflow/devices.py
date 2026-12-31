@@ -109,6 +109,10 @@ class DeviceProfile(Record):
             ):
                 raise ValueError("CAEN: board address 0–31, CRLF, numeric serial, check baud rate")
             return
+        if driver in ("visa_scope", "visa_awg") and self.instrument not in ADAPTERS:
+            if not self.model or not self.connection.type.startswith("visa_"):
+                raise ValueError("VISA interface requires exact model and VISA endpoint")
+            return
         if driver in ADAPTERS.values() or self.connection.type == "dig2":
             if ADAPTERS.get(self.instrument) != driver or not driver:
                 raise ValueError("Wrong family adapter")
@@ -157,7 +161,7 @@ def catalog():
                 raise ValueError("文件名必须匹配 id")
             if p.instrument not in models:
                 raise ValueError("未安装型号 " + p.instrument)
-            p.validate_driver(models[p.instrument].adapter)
+            p.validate_driver(models[p.instrument].role)
             profiles[p.id] = p
         except Exception as e:
             errors.append(f.name + " · " + str(e)[:240])
@@ -166,7 +170,7 @@ def catalog():
 
 def store(profile, replace=False):
     path, models, _, _ = catalog()
-    profile.validate_driver(models[profile.instrument].adapter)
+    profile.validate_driver(models[profile.instrument].role)
     f = path / "Devices" / (profile.id + ".device.json")
     f.parent.mkdir(exist_ok=True)
     if f.exists() and not replace:

@@ -3,7 +3,7 @@
   "id": "mhv4",
   "name": "mesytec MHV-4",
   "revision": 1,
-  "adapter": "mhv4",
+  "adapter": "plugin",
   "capabilities": [
     "identify",
     "monitor"
@@ -77,5 +77,7 @@
   "unknowns": [
     "USB serial only / 仅核对 USB 序列号",
     "Verify echo and line ending / 核实回显与结束符"
-  ]
+  ],
+  "driver": "mesytec_mhv4",
+  "interface": "mhv4"
 }

@@ -90,7 +90,7 @@ class InstrumentPanel(W.QWidget):
                 self.go = action(ui_text("打开 WaveDAQ"), lambda: present(desktop.wave()), True)
                 actions.addRow(self.go)
             self.custom = {}
-            if self.adapter == "plugin":
+            if m.operations:
                 for key, spec in m.operations.items():
                     fields = self.custom[key] = {}
                     for arg in spec.parameters:

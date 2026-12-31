@@ -158,7 +158,7 @@ class DeviceManager(Found, W.QDialog):
 
     def suggest(self):
         m = self.host.space.models.get(self.controls["instrument"].currentData())
-        driver = m.adapter if m else None
+        driver = m.role if m else None
         self.probe.setVisible(
             driver != "plugin" and driver not in MONITORS and (not m or m.id != "mpr16")
         )
@@ -211,7 +211,7 @@ class DeviceManager(Found, W.QDialog):
                 else {
                     "dt5740": ui_text("请选择 CAEN USB，填写 USB 索引。"),
                     "scpi": ui_text("支持 VISA、TCP 和串口，按手册设置。"),
-                }.get(m.adapter, ui_text("此驱动支持 VXI-11 或 USB VISA。"))
+                }.get(m.role, ui_text("此驱动支持 VXI-11 或 USB VISA。"))
             )
         )
 
@@ -235,12 +235,12 @@ class DeviceManager(Found, W.QDialog):
             box.clear()
             box.addItem(ui_text("自动匹配 / 通用 SCPI"), "")
             for k, m in models.items():
-                if m.adapter in ("software", "mcp"):
+                if m.role in ("software", "mcp"):
                     continue
                 box.addItem(
                     model_text(m, m.name)
                     + " · "
-                    + (m.adapter if m.actions else ui_text("接线定义"))
+                    + (m.role if m.actions else ui_text("接线定义"))
                     + " · "
                     + k,
                     k,
@@ -471,13 +471,13 @@ class DeviceManager(Found, W.QDialog):
             cfg = assisted.endpoint(c["address"].text(), c["type"].currentData(), opts)
             model = c["instrument"].currentData()
             m = self.host.space.models.get(model)
-            if m and (m.adapter in (*MONITORS, "plugin") or m.id == "mpr16"):
+            if m and (m.role in (*MONITORS, "plugin") or m.id == "mpr16"):
                 raise ValueError(self.hint.text())
             if m and (
-                (m.adapter == "dt5740") != (cfg.type == "caen_usb")
-                or (m.adapter == "caen_dig2") != (cfg.type == "dig2")
+                (m.role == "dt5740") != (cfg.type == "caen_usb")
+                or (m.role == "caen_dig2") != (cfg.type == "dig2")
                 or (
-                    m.adapter in ("scope", "generator", "visa_scope", "visa_awg")
+                    m.role in ("scope", "generator", "visa_scope", "visa_awg")
                     and not cfg.type.startswith("visa_")
                 )
             ):
@@ -587,6 +587,8 @@ class DeviceManager(Found, W.QDialog):
         try:
             self.host.canvas.check_edit()
             plan = api.connection_plan(key) if connect else None
+            if connect and plan["profile"]["instrument"] in self.host.disabled:
+                raise PermissionError(ui_text("插件未启用"))
             if connect and plan["model"]["adapter"] == "plugin":
                 from ..devices import plugins
 

@@ -1,5 +1,25 @@
 # Python 驱动与波形接口 / Python drivers and waveforms
 
+## 统一加载 / One loader
+
+发行版和自行导入的可控仪器都使用 adapter=plugin。实验根目录选定后，LabFlow 将初始脚本放进 Drivers/。仪器定义中的 driver 指定唯一脚本基名。设备服务协议 16 使用同一加载器、连接租约、身份核验和状态同步。脚本可以共用，面板里按型号分别启停。未选择根目录时，独立程序使用安装目录中的同一套定义和脚本。
+
+| 仪器 | driver | 可复用的 interface |
+| --- | --- | --- |
+| CAEN DT5740 | caen_dt5740 | dt5740 |
+| CAEN DT/VX 2730、2740、2745 | caen_dig2 | caen_dig2 |
+| Tek MDO、AFG，RIGOL、Keysight | visa_bench | scope、generator、visa_scope、visa_awg |
+| CAEN 四路高压 | caen_n14xx | n14xx |
+| mesytec MHV-4 | mesytec_mhv4 | mhv4 |
+| CAEN N1081B | caen_n1081b | n1081b |
+| 只读文本 SCPI | scpi | scpi |
+
+**新增型号通常只写 driver 和 operations**，省略 interface 即自动生成参数表单。interface 是可选的标准面板和动作约定。脚本运行时可读取 INTERFACE。适配不同品牌的 VISA 示波器时可选择 visa_scope，在 capabilities 声明 identify 和 capture_frame，通过 execute 接收校验后的参数字典。仪器需要自行实现命令和回读逻辑。请勿套用其他型号的方言。读写限制和固件要求由对应接口保留。旧版 adapter 名称及单文件 SCPI 定义在读入时转换，用户修改过的文件保留原文。
+
+发行版自带的原版定义与匹配的脚本，以及只读 SCPI 引擎按安装版校验。更换脚本、使用其他定义绑定脚本时需要本机审核。脚本被删除时连接失败，已连接时若脚本发生变化会拒绝后续操作，停止采集和断开仍可使用原会话。首次升级会更新已知的原版型号文件，不覆盖本地脚本或恢复用户删除的文件。可从仓库 python/labflow/Drivers 取回缺失脚本。替换前先停止任务、断开并备份修改。现有 N14xx 实机验收需按新指纹重新核对。
+
+All controlled instruments use the same loader. The distribution seeds the visible Drivers/ directory. The service verifies each driver against its model and script digest. Original release pairs are recognized automatically. Custom code requires local review. Deleting a seeded driver disables its connection until restored. A modified driver cannot take over a live connection. The optional interface selects standard controls. Omit it to generate a panel from operations.
+
 ## 给开发者和 AI
 
 在连接管理选择“用 Codex 适配驱动”，填厂商、准确型号和要做的事。未指定时只读。先用 MCP 的 instrument_capabilities 检查已有能力。标准四段身份、无参数单条 SCPI 查询用 [JSON 示例](examples/meter.instrument.json)，无需代码。带参数动作或自定义协议参照 [DS1054Z 定义](examples/ds1054z_read.instrument.json) 和 [Python 协议](examples/rigol_read.py)。示例用于展示接入方式，尚未实机验收。
@@ -8,7 +28,7 @@
 2. list_devices 返回选定根目录。在其 Instruments/ 下放入 <id>.instrument.json，或用 propose_import 请求用户导入。选择 adapter 为 plugin，driver 填脚本基名，如 rigol_read。将独立 UTF-8 脚本写入 Drivers/rigol_read.py，限制 256000 字节，不用链接、路径或命令行字符串。定义和代码可分别审查，一个脚本可供多个型号使用。不要静默覆盖。
 3. operations 的键是动作名，值包含 label 和 parameters。每个参数声明 key、label、type，可加 unit、required、minimum、maximum 或 choices。支持 integer、number、choice、boolean 和 text。不能占用 identify、start 等系统动作名。仪器顶层 parameters 只记录实验条件。无需改主程序、面板、MCP 或重新编译。
 4. 每台实物单独保存 Devices/<id>.device.json。instrument 指向型号 id，model、serial 填实物准确值。可先留空 firmware 做只读识别，执行操作前须核实并保存准确版本。断开再改配置。禁止在脚本内写死地址、凭据或改设备固件。
-5. 运行 ./LabFlow devices drivers 可离线检查语法与授权指纹。扫描仪器库、显示表单和查询能力均不执行脚本。首次手动连接时可展开详情审查，也可在本地终端用 ./LabFlow devices trust 型号ID --sha256 显示的指纹。仅现场人员可确认，AI 不得代签。代码、型号定义或根路径变化需要重新审查。换电脑只迁移 Instruments、Drivers、Devices 和必要的实验文件，目标机另装依赖并复核授权。
+5. 运行 ./LabFlow devices drivers 可离线检查语法与授权指纹。扫描仪器库、显示表单和查询能力均不执行脚本。首次手动连接时可展开详情审查，也可在本地终端用 ./LabFlow devices trust 型号ID --sha256 显示的指纹。仅现场人员可确认，AI 不得代签。自定义脚本、型号定义或根路径变化需要重新审查。换电脑只迁移 Instruments、Drivers、Devices 和必要的实验文件，目标机另装依赖并复核授权。
 6. 将已连接实物绑定到画布，双击出现控制表单。AI 用 instrument_capabilities("ds1054z_read") 查看 read_transfer 参数，调用 device_call(实物ID, "read_transfer", {"field":"mode"})。第三方声明的所有操作均走监督模式，需桌面确认。CLI 等价调用如下，按实物替换 DEVICE_ID。
 
 ~~~bash
@@ -29,6 +49,8 @@ Place a model declaration in Instruments/, the reviewed Python module in Drivers
 | settings(dev, p, info) | Return stable nonempty JSON settings covering all affected state. Exclude changing counters. The service compares snapshots before and after approval, then records final state. |
 | execute(dev, p, action, params, folder, cancel) | Dispatch explicit operation names only. Check channel limits and conditions again. Poll cancel.is_set(), enforce deadlines, validate readback and raise on failure. Save bulk data in folder. Return a JSON object up to 32768 serialized characters. |
 | cleanup(dev, p, action) | Optional. Called even on failure inside the approved block. Implement bounded safe shutdown, verify it, raise on uncertainty. Never replay failed writes. |
+
+Advanced hooks are available to any reviewed module implementing the corresponding interface. Prefer execute for new drivers. For standardized capture and waveform transfer, run_reviewed(dev, p, info, action, spec, base, confirm, cancel, root) takes responsibility for building the operation-specific plan, obtaining operator approval, recording snapshots and verifying shutdown. See visa_bench.py and caen_dig2.py. DT5740 uses backend, attach and command for an exclusive session that may outlive the requesting agent. The service keeps its stop and close handles even when a file changes. Hardware libraries and shared storage or validation helpers remain separate dependencies.
 
 Test identity first, compare readings to the panel, then confirm one bounded action and verify final state, cancellation and recovery. Keep hardware verification separate from schema checks. Review audit.jsonl and experiment.json. A timeout does not establish that a device stopped.
 
@@ -51,4 +73,4 @@ python -m pip install './CAEN_AutoDAQ[dig2]'
 python -c 'import ctypes; from caen_felib import lib; print(lib.version, ctypes.CDLL("libCAEN_Dig2.so"))'
 ~~~
 
-Bundled drivers are maintained in python/labflow/Drivers. The existing DT5740 acquisition SDK remains independent. LabFlow does not ship vendor binaries. Physical tests are pending for all new acquisition and upload paths.
+The initial distribution files are maintained in python/labflow/Drivers. Scripts in the selected root are authoritative. The existing DT5740 acquisition SDK remains independent. LabFlow does not ship vendor binaries. Physical tests are pending for all new acquisition and upload paths.

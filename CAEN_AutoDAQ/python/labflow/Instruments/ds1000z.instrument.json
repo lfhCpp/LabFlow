@@ -3,7 +3,7 @@
   "id": "ds1000z",
   "name": "RIGOL DS1000Z",
   "revision": 1,
-  "adapter": "visa_scope",
+  "adapter": "plugin",
   "capabilities": [
     "identify",
     "capture_frame"
@@ -36,5 +36,7 @@
   "note": "VISA · USBTMC / VXI-11",
   "unknowns": [
     "Check physical channel count and firmware / 核对实物通道数及固件，待实机验收"
-  ]
+  ],
+  "driver": "visa_bench",
+  "interface": "visa_scope"
 }

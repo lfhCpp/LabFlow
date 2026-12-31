@@ -376,6 +376,19 @@
       },
       "title": "Operations",
       "type": "object"
+    },
+    "interface": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Interface"
     }
   },
   "required": [
@@ -393,12 +406,12 @@
     {
       "if": {
         "properties": {
-          "adapter": {
+          "interface": {
             "const": "n14xx"
           }
         },
         "required": [
-          "adapter"
+          "interface"
         ]
       },
       "then": {

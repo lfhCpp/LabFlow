@@ -69,7 +69,14 @@ def guidance():
     return dict(
         resources=candidates(),
         instruments={
-            k: dict(name=m.name, adapter=m.adapter, actions=m.actions, verification=m.verification)
+            k: dict(
+                name=m.name,
+                adapter=m.adapter,
+                interface=m.role,
+                driver=m.driver,
+                actions=m.actions,
+                verification=m.verification,
+            )
             for k, m in models.items()
         },
         errors=errors,
@@ -122,7 +129,7 @@ def proposal(cfg, info, selected=None):
                 (
                     k
                     for k, pattern in _MODELS.items()
-                    if re.fullmatch(pattern, model) and k in models and models[k].adapter == k
+                    if re.fullmatch(pattern, model) and k in models and models[k].role == k
                 ),
                 None,
             )
@@ -162,7 +169,7 @@ def proposal(cfg, info, selected=None):
         firmware=str(info.get("firmware") or ""),
         connection=cfg,
     )
-    p.validate_driver((new or models[key]).adapter)
+    p.validate_driver((new or models[key]).role)
     for prev in profiles.values():
         if prev.connection.address == cfg.address or (prev.serial == serial and prev.model == model):
             raise ValueError("已有记录 " + prev.id + "，请从左侧核对地址并连接")
@@ -187,7 +194,7 @@ def remember(key, plan=None):
     if plan is None:
         entries.pop(key, None)
     else:
-        if plan.get("model", {}).get("adapter") == "plugin":
+        if plan.get("model", {}).get("adapter") == "plugin" and not plan["model"].get("interface"):
             raise ValueError("Connect Python drivers manually after local review")
         if plan["profile"].get("instrument") == "n1081b":
             raise ValueError("Verify N1081B endpoint manually before login")
