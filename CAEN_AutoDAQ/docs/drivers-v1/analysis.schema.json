@@ -1,0 +1,246 @@
+{
+  "$defs": {
+    "ActionPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "effect": {
+          "enum": [
+            "read",
+            "capture",
+            "configure",
+            "output"
+          ],
+          "title": "Effect",
+          "type": "string"
+        },
+        "settling_s": {
+          "anyOf": [
+            {
+              "maximum": 300,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Settling S"
+        },
+        "readback": {
+          "enum": [
+            "snapshot",
+            "verify",
+            "unavailable"
+          ],
+          "title": "Readback",
+          "type": "string"
+        },
+        "recovery": {
+          "enum": [
+            "retain",
+            "restore",
+            "off",
+            "manual"
+          ],
+          "title": "Recovery",
+          "type": "string"
+        },
+        "retry": {
+          "const": "never",
+          "default": "never",
+          "title": "Retry",
+          "type": "string"
+        },
+        "conditions": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x1f<>]+$",
+              "type": "string"
+            },
+            {
+              "maxLength": 500,
+              "type": "string"
+            }
+          ],
+          "title": "Conditions"
+        }
+      },
+      "required": [
+        "effect",
+        "readback",
+        "recovery",
+        "conditions"
+      ],
+      "title": "ActionPolicy",
+      "type": "object"
+    },
+    "Operation": {
+      "additionalProperties": false,
+      "properties": {
+        "policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ActionPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f<>]+$",
+          "title": "Label",
+          "type": "string"
+        },
+        "parameters": {
+          "items": {
+            "$ref": "#/$defs/Parameter"
+          },
+          "maxItems": 32,
+          "title": "Parameters",
+          "type": "array"
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "title": "Operation",
+      "type": "object"
+    },
+    "Parameter": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f<>]+$",
+          "title": "Label",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "number",
+            "integer",
+            "choice",
+            "boolean",
+            "text"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "unit": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Unit",
+          "type": "string"
+        },
+        "choices": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f<>]+$",
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Choices",
+          "type": "array"
+        },
+        "minimum": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Minimum"
+        },
+        "maximum": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Maximum"
+        },
+        "required": {
+          "default": false,
+          "title": "Required",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "type"
+      ],
+      "title": "Parameter",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "id": {
+      "pattern": "^[A-Za-z0-9_-]{1,64}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "input": {
+      "const": "labflow.waveform.v1",
+      "title": "Input",
+      "type": "string"
+    },
+    "requires_clock": {
+      "title": "Requires Clock",
+      "type": "boolean"
+    },
+    "operation": {
+      "$ref": "#/$defs/Operation"
+    },
+    "outputs": {
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "pattern": "^[^\\x00-\\x1f<>]+$",
+        "type": "string"
+      },
+      "maxItems": 64,
+      "minItems": 1,
+      "title": "Outputs",
+      "type": "array"
+    }
+  },
+  "required": [
+    "version",
+    "id",
+    "input",
+    "requires_clock",
+    "operation",
+    "outputs"
+  ],
+  "title": "Definition",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

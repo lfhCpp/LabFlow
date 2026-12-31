@@ -35,7 +35,7 @@ Drag modules from the library, connect their ports and double-click a module to 
 | `./LabFlow connections` | Discover instruments and manage connections |
 | `./LabFlow wavedaq` | Open the acquisition window |
 | `./LabFlow studio` | Analyze archived waveforms and spectra |
-| `./LabFlow mcp --portable` | Start the stdio MCP server for an agent |
+| `./LabFlow mcp` | Start the stdio MCP server for an agent |
 | `./LabFlow agent agent_handoff` | Read the running desktop’s experiment context |
 | `./LabFlow --help` | List CLI commands |
 
@@ -52,7 +52,7 @@ Drag modules from the library, connect their ports and double-click a module to 
 
 ## Connect an agent
 
-Keep the desktop open. Set the executable path in the [MCP configuration example](CAEN_AutoDAQ/configs/mcp.example.json). The default permission is read-only. Start with `agent_handoff` to check the active run, bindings, outstanding checks and jobs before requesting any action. A supervised `create_run` records an operator-reviewed plan without starting hardware. Use `run_analysis` for desktop-managed analysis that can survive a client disconnect.
+Use [the ten MCP tools](CAEN_AutoDAQ/docs/CORE.md) with the [client configuration](CAEN_AutoDAQ/configs/mcp.example.json). Keep LabFlow open. Start with `get_context` and request operation schemas via `get_capabilities`. Review [run limits](CAEN_AutoDAQ/docs/drivers-v1/ACTIONS.md) and [waveform plugins](CAEN_AutoDAQ/docs/drivers-v1/ANALYSIS.md). Permissions default to read-only. Existing clients can use `--full` or `--portable`.
 
 The repository excludes vendor binaries, local device profiles and experimental data. Detailed guides are currently in Chinese.
 

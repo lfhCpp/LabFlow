@@ -1,6 +1,8 @@
 """English UI catalog. Keep placeholders in source order."""
 
 EN = {
+    "允许限定范围内的阈值写入和采集": "Approve bounded threshold writes and acquisition",
+    "整包停止，可能超额。结束后保留末次配置。": "Stops on packet boundaries. Limits can overshoot. Final settings persist.",
     "自动监测": "Monitoring",
     "不支持回读": "No readback",
     "连接后自动监测（仅只读）": "Monitor automatically on connection (read only)",

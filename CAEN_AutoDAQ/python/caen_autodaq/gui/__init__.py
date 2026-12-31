@@ -232,6 +232,58 @@ class Desktop(Projects, W.QMainWindow):
             run = self.space.run
             analysis = tasks.analysis
             record = run or self.space.last
+            if op == "core_context":
+                from labflow.briefing import brief
+                from labflow.exchange import version
+
+                self.poll_devices()
+                snapshot = self.canvas.snapshot()
+                state = self.dispatch({"action": "task_state"})
+                result = brief(snapshot, state)
+                result.update(
+                    desktop=True,
+                    root=snapshot["workspace"]["root"],
+                    active_run_id=run["id"] if run else None,
+                    version=version(run) if run else None,
+                    supervised=self.supervised.isChecked(),
+                    authorization=tasks.public_permit(),
+                    missing_parameters=snapshot["missing_parameters"],
+                    warnings=snapshot["warnings"],
+                    nodes=[
+                        dict(
+                            id=n.id,
+                            kind=n.kind,
+                            name=n.name,
+                            values=n.values,
+                            note=n.note,
+                            **snapshot["bindings"][n.id],
+                        )
+                        for n in self.canvas.graph.nodes
+                    ],
+                    cables=snapshot["layout"]["cables"],
+                    task=snapshot["tek_task"],
+                )
+                result.pop("devices", None)
+                result.pop("connections", None)
+                result["wiring_review"] = state["wiring_review"]
+                return result
+            if op == "run_permission":
+                if msg["revoke"]:
+                    tasks.revoke()
+                    return dict(authorization=None)
+                proposal = msg["proposal"]
+                if (
+                    not run
+                    or set(proposal) != {"run_id", "revision", "limits"}
+                    or proposal["run_id"] != run["id"]
+                    or proposal["revision"] != self.canvas.revision()
+                    or tasks.token
+                    or self.busy
+                    or self.service_error
+                ):
+                    raise PermissionError("Check run, revision and current authorization")
+                tasks.authorize(proposal["limits"])
+                return dict(authorization=tasks.public_permit())
             if op == "agent_handoff":
                 from labflow.exchange import handoff
 
@@ -312,7 +364,7 @@ class Desktop(Projects, W.QMainWindow):
                     experiment=self.space.journal.snapshot(True),
                     run=run,
                     planning=recorded(record),
-                    authorization=tasks.permit,
+                    authorization=tasks.public_permit(),
                     acceptance=evaluate(record),
                     wiring_review=review_status(tasks),
                     raw_inventory=self.space.raw_tracker.progress,

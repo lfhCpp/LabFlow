@@ -35,7 +35,7 @@ cd LabFlow
 | `./LabFlow connections` | 发现仪器、管理连接 |
 | `./LabFlow wavedaq` | 打开独立采集窗口 |
 | `./LabFlow studio` | 分析归档波形与能谱 |
-| `./LabFlow mcp --portable` | 为智能体启动 stdio MCP 服务 |
+| `./LabFlow mcp` | 为智能体启动 stdio MCP 服务 |
 | `./LabFlow agent agent_handoff` | 读取当前桌面工作台的实验交接信息 |
 | `./LabFlow --help` | 查看命令行选项 |
 
@@ -52,7 +52,7 @@ cd LabFlow
 
 ## 接入智能体
 
-保持桌面开启，按[MCP 配置示例](CAEN_AutoDAQ/configs/mcp.example.json)填写启动器的绝对路径。默认权限为只读。先调用 `agent_handoff` 核实当前运行、设备绑定、待办和已提交作业。监督模式下，`create_run` 经实验人员确认后只建立记录。需要跨会话接手的离线分析请使用 `run_analysis`，客户端断开后由桌面继续托管。
+保持桌面开启，按[MCP 配置示例](CAEN_AutoDAQ/configs/mcp.example.json)填写路径。默认只读。先调用 `get_context`，再按需用 `get_capabilities` 查询操作。参阅[十个核心入口](CAEN_AutoDAQ/docs/CORE.md)、[授权与收尾](CAEN_AutoDAQ/docs/drivers-v1/ACTIONS.md)和[波形分析插件](CAEN_AutoDAQ/docs/drivers-v1/ANALYSIS.md)。旧客户端可继续使用 `--full` 或 `--portable`。
 
 公开仓库不含厂商二进制文件、本机实物配置和实验数据。
 

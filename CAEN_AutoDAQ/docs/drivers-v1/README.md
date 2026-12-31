@@ -1,5 +1,7 @@
 # 04 · LabFlow 驱动生成规范 v1
 
+[精简 MCP](../CORE.md) · [动作与授权](ACTIONS.md) · [分析插件](ANALYSIS.md) · [数据源 Schema](source.schema.json)
+
 [自动监测、无回读设备和实验历史 / Background monitoring](MONITORING.md)
 
 [实物示意图协议与 MHV-4 示例](PANELS.md)

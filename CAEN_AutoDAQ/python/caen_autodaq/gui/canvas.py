@@ -1136,10 +1136,10 @@ class Canvas(W.QWidget):
                     raise ValueError(ui_text("需要 group 和 threshold"))
             elif params:
                 raise ValueError(ui_text("无需参数"))
-            if op == "start" and self.tasks.token:
+            if op in ("start", "configure") and self.tasks.token:
                 if self.tasks.permit["node"] != node.id:
                     raise PermissionError(ui_text("授权节点不匹配"))
-                return self.tasks.acquire(params)
+                return self.tasks.acquire(params, op)
             if op == "configure":
                 self.tasks.revoke()
             return self.host.dispatch(dict(action=op, **params))

@@ -304,9 +304,20 @@ class Session:
                 )
                 raise
 
-    def start(self, seconds, serial, *, target_events=None, idle_timeout_s=None, topology=None):
+    def start(
+        self,
+        seconds,
+        serial,
+        *,
+        target_events=None,
+        idle_timeout_s=None,
+        topology=None,
+        max_raw_bytes=None,
+    ):
         """Bounded raw capture. Stop on a complete SDK packet, including any overshoot."""
         _check_options(seconds, target_events, idle_timeout_s)
+        if max_raw_bytes is not None and (type(max_raw_bytes) is not int or max_raw_bytes < 1):
+            raise ValueError("Invalid raw byte limit")
         with self._mutex:
             d = self.authorize(serial)
             info = d.info()
@@ -324,6 +335,7 @@ class Session:
                 firmware_info={k: info[k] for k in ("roc", "amc", "firmware", "firmware_enum")},
                 acquisition_config=cfg,
                 duration_s=seconds,
+                max_raw_bytes=max_raw_bytes,
                 idle_timeout_s=idle_timeout_s,
                 target_events=target_events,
                 trace_identity="SDK probe indices retained",
@@ -351,6 +363,7 @@ class Session:
                 target_events=target_events,
                 idle_timeout_s=idle_timeout_s,
                 duration_s=seconds,
+                max_raw_bytes=max_raw_bytes,
                 stop_reason=None,
                 **counts.summary(),
             )
@@ -425,6 +438,9 @@ class Session:
                 elapsed = time.monotonic() - start
                 if target and counts.events >= target:
                     reason = "target_reached"
+                    break
+                if meta.get("max_raw_bytes") and bytes_read >= meta["max_raw_bytes"]:
+                    reason = "raw_byte_limit"
                     break
                 if self.cancel.is_set():
                     reason = "user_stop"

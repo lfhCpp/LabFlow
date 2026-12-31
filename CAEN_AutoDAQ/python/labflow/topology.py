@@ -83,7 +83,27 @@ class N14Spec(Record):
     verification: Literal["manual_verified", "family_pending"]
 
 
+class ActionPolicy(Record):
+    effect: Literal["read", "capture", "configure", "output"]
+    settling_s: float | None = Field(default=None, ge=0, le=300)
+    readback: Literal["snapshot", "verify", "unavailable"]
+    recovery: Literal["retain", "restore", "off", "manual"]
+    retry: Literal["never"] = "never"
+    conditions: Name | Note
+
+    @model_validator(mode="after")
+    def valid(self):
+        if not self.conditions or (self.effect in ("configure", "output") and self.readback != "verify"):
+            raise ValueError("Changing operations require explicit conditions and verification")
+        if self.recovery == "off" and self.readback != "verify":
+            raise ValueError("Off requires verified cleanup")
+        if self.effect == "output" and self.recovery != "off":
+            raise ValueError("Output requires verified off cleanup")
+        return self
+
+
 class Operation(Record):
+    policy: ActionPolicy | None = Field(default=None, exclude_if=lambda v: v is None)
     label: Name
     parameters: list[Parameter] = Field(default_factory=list, max_length=32)
 
@@ -91,6 +111,13 @@ class Operation(Record):
     def unique(self):
         if len({p.key for p in self.parameters}) != len(self.parameters):
             raise ValueError("Duplicate operation parameter")
+        if self.policy and self.policy.effect in ("configure", "output"):
+            for p in self.parameters:
+                if p.type == "text" or (
+                    p.type in ("number", "integer")
+                    and (not p.unit or p.minimum is None or p.maximum is None)
+                ):
+                    raise ValueError("Use bounded, unit-labelled parameters for changes")
         return self
 
     def check(self, params):

@@ -32,6 +32,9 @@ def main(argv):
             query.add_argument("--run-id", default="")
             if name == "wait":
                 query.add_argument("--seconds", type=int, default=20)
+        ta = sub.add_parser("trust-analysis")
+        ta.add_argument("instrument")
+        ta.add_argument("--sha256", required=True)
         trust = sub.add_parser("trust")
         trust.add_argument("instrument")
         trust.add_argument("--sha256", required=True)
@@ -77,13 +80,13 @@ def main(argv):
             result = rpc("shutdown") if status()["running"] else {"running": False}
         elif v == "status":
             result = status()
-        elif v in ("drivers", "trust"):
+        elif v in ("drivers", "trust", "trust-analysis"):
             from labflow.devices import catalog
 
             from . import plugins
 
             root, models, _profiles, _errors = catalog()
-            if v == "trust":
+            if v in ("trust", "trust-analysis"):
 
                 def approve(state):
                     return (
@@ -94,7 +97,12 @@ def main(argv):
                         == "TRUST"
                     )
 
-                result = plugins.authorize(root, models[a.instrument], a.sha256, approve)
+                if v == "trust-analysis":
+                    from labflow.analyzers import authorize
+
+                    result = authorize(a.instrument, a.sha256, approve)
+                else:
+                    result = plugins.authorize(root, models[a.instrument], a.sha256, approve)
             else:
                 result = {}
                 for k, m in models.items():

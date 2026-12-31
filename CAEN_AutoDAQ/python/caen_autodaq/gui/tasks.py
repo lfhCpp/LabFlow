@@ -506,7 +506,15 @@ class Tasks(W.QFrame):
             except Exception as exc:
                 self.host.note(ui_text("本地授权已清除，服务撤销未确认 · ") + str(exc))
 
-    def authorize(self):
+    def public_permit(self):
+        if not self.permit:
+            return None
+        return dict(
+            {k: v for k, v in self.permit.items() if k != "lease"},
+            remaining_seconds=max(0, int(self.deadline - time.monotonic())),
+        )
+
+    def authorize(self, proposal=None):
         if self.token:
             return self.revoke()
         r = self.space.run
@@ -522,29 +530,48 @@ class Tasks(W.QFrame):
             raise ValueError(ui_text("请先在画布绑定共享服务的 DT5740"))
         key, node = next(iter(candidates.items()))
         lease = self.host.service_state["links"][key]["lease"]
-        dlg = W.QDialog(self)
-        dlg.setWindowTitle(ui_text("批准固定配置重复采集 · ") + key)
-        f = W.QFormLayout(dlg)
-        fields = {}
-        for k, name, default, high in [
-            ("minutes", ui_text("授权有效期 (min)"), 10, 120),
-            ("seconds", ui_text("单次最长 (s)"), 30, 3600),
-            ("targets", ui_text("累计目标事件数"), 10000, 10000000),
-            ("starts", ui_text("最多启动次数"), 1, 100),
-        ]:
-            w = W.QSpinBox()
-            w.setRange(1, high)
-            w.setValue(default)
-            fields[k] = w
-            f.addRow(name, w)
-        f.addRow(W.QLabel(ui_text("按整块读出，末块可能超出目标。未授权任何参数写入。")))
-        f.addRow(button(None, ui_text("核对配置"), dlg.accept, ui_text("核对配置"), "accent"))
-        if not dlg.exec():
-            return
-        limits = Limits(**{k: w.value() for k, w in fields.items()})
+        if self.host.service_state.get("protocol", 0) < 19:
+            raise PermissionError("Restart idle device service for run limits")
+        revision = self.canvas.revision()
+        if proposal is not None:
+            limits = Limits.model_validate(proposal)
+        else:
+            dlg = W.QDialog(self)
+            dlg.setWindowTitle(ui_text("批准固定配置重复采集 · ") + key)
+            f = W.QFormLayout(dlg)
+            fields = {}
+            for k, name, default, high in [
+                ("minutes", ui_text("授权有效期 (min)"), 10, 120),
+                ("seconds", ui_text("单次最长 (s)"), 30, 3600),
+                ("targets", ui_text("累计目标事件数"), 10000, 10000000),
+                ("starts", ui_text("最多启动次数"), 1, 100),
+            ]:
+                w = W.QSpinBox()
+                w.setRange(1, high)
+                w.setValue(default)
+                fields[k] = w
+                f.addRow(name, w)
+            f.addRow(W.QLabel(ui_text("按整块读出，末块可能超出目标。未授权任何参数写入。")))
+            f.addRow(button(None, ui_text("核对配置"), dlg.accept, ui_text("核对配置"), "accent"))
+            if not dlg.exec():
+                return
+            limits = Limits(**{k: w.value() for k, w in fields.items()})
 
         def approve(detail):
-            self.canvas.approve(ui_text("授权重复采集"), asjson(detail))
+            if detail["limits"] != limits.model_dump():
+                return False
+            title = (
+                ui_text("允许限定范围内的阈值写入和采集") if limits.threshold else ui_text("授权重复采集")
+            )
+            self.canvas.approve(
+                title, ui_text("整包停止，可能超额。结束后保留末次配置。") + "\n" + asjson(detail)
+            )
+            if (
+                revision != self.canvas.revision()
+                or self.host.service_error
+                or not self.host.supervised.isChecked()
+            ):
+                return False
             return self.space.run is r and detail["lease"] == lease and detail["key"] == key
 
         grant = rpc(
@@ -562,9 +589,9 @@ class Tasks(W.QFrame):
         self.permit = dict(
             **grant["limits"], node=node.id, key=key, lease=lease, revision=self.canvas.revision()
         )
-        self.host.note(ui_text("固定配置采集授权 · ") + asjson(self.permit))
+        self.host.note(ui_text("授权重复采集") + " · " + asjson(self.public_permit()))
 
-    def acquire(self, params):
+    def acquire(self, params, operation="start"):
         r = self.space.run
         if (
             not self.token
@@ -577,11 +604,21 @@ class Tasks(W.QFrame):
             self.revoke()
             raise PermissionError(ui_text("授权失效"))
         try:
-            result = rpc("budget_start", token=self.token, run_id=r["id"], params=params, timeout=45)
-            self.permit["starts"] -= 1
-            self.permit["targets"] -= params["target_events"]
+            config = operation == "configure"
+            result = rpc(
+                "budget_configure" if config else "budget_start",
+                token=self.token,
+                run_id=r["id"],
+                params=params,
+                timeout=45,
+            )
+            if config:
+                self.permit["threshold"]["writes"] -= 1
+            else:
+                self.permit["starts"] -= 1
+                self.permit["targets"] -= params["target_events"]
             self.host.session.status()
-            self.host.note(ui_text("已按授权启动 · ") + asjson(params))
+            self.host.note(operation + " · " + asjson(params))
             return result
         except Exception:
             self.revoke()
@@ -664,7 +701,13 @@ class Tasks(W.QFrame):
             self.submit_chat(lambda: chat.locate(j.meta["id"]), self.bound)
         r = self.space.run
         if self.token and (
-            not r or time.monotonic() > self.deadline or not self.host.supervised.isChecked()
+            not r
+            or r["state"] != "running"
+            or time.monotonic() > self.deadline
+            or not self.host.supervised.isChecked()
+            or self.permit["revision"] != self.canvas.revision()
+            or self.host.service_state["links"].get(self.permit["key"], {}).get("lease")
+            != self.permit["lease"]
         ):
             self.revoke()
         if r and r["state"] == "stopping":

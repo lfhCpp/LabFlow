@@ -108,6 +108,16 @@ def load_reviewed(root, m):
         hooks.append("telemetry")
     if m.operations:
         hooks.append("execute")
+        for op in m.operations.values():
+            policy = op.policy
+            if not policy:
+                continue
+            if policy.readback == "verify":
+                hooks.append("verify")
+            if policy.recovery in ("restore", "off"):
+                hooks.append("cleanup")
+            if policy.recovery == "off":
+                hooks.append("verify_off")
     if m.role == "dt5740":
         hooks.extend(["attach", "backend", "command", "enumerate_usb"])
     if m.role == "scpi":
@@ -200,11 +210,28 @@ class Session:
             if hasattr(self.module, "cleanup"):
                 self.module.cleanup(self.dev, p, action)
 
-        with reviewed(base, info, action, spec, snapshot, confirm, cancel, cleanup) as folder:
+        op = self.model.operations.get(action)
+        policy = op.policy if op else None
+        with reviewed(
+            base,
+            info,
+            action,
+            spec,
+            snapshot,
+            confirm,
+            cancel,
+            cleanup,
+            policy=policy,
+            module=self.module,
+        ) as folder:
             result = self.module.execute(self.dev, p, action, dict(spec), folder, cancel)
             if not isinstance(result, dict) or len(json.dumps(result, allow_nan=False)) > 32768:
                 raise ValueError("Return a small JSON object, store data on disk")
-            return dict(directory=str(folder), result=result)
+            return dict(
+                directory=str(folder),
+                result=result,
+                verification=policy.readback if policy else "snapshot",
+            )
 
 
 class Acquisition:

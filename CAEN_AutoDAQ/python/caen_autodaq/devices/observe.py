@@ -6,12 +6,43 @@ import numpy as np
 from labflow.instruments import REQUESTS
 
 
+def contract(m, action):
+    if action in m.operations:
+        policy = m.operations[action].policy
+        if policy:
+            return policy.model_dump()
+        effect, readback, recovery = "unknown", "snapshot", "driver_defined"
+    else:
+        effect, readback, recovery = (
+            {
+                "configure": ("configure", "verify", "retain"),
+                "burst": ("output", "verify", "off"),
+                "upload_waveform": ("configure", "driver_defined", "off"),
+                "start": ("capture", "status", "stop"),
+                "stop": ("stop", "status", "driver_defined"),
+                "capture": ("capture", "snapshot", "stop"),
+                "capture_frame": ("capture", "snapshot", "driver_defined"),
+                "capture_events": ("capture", "snapshot", "restore"),
+            }.get(action, ("read", "response", "unchanged"))
+            if action not in m.queries
+            else ("read", "response", "unchanged")
+        )
+    return dict(effect=effect, readback=readback, recovery=recovery, settling_s=None, retry="never")
+
+
 def capabilities(m):
     from labflow.campaign import Burst, Scope
 
     bounds = {
         **{k: s.model_json_schema() for k, s in REQUESTS.items()},
-        "configure": {"group": [0, 3], "threshold_adc": [0, 4095], "firmware": "non-DPP", "step": 1},
+        "configure": {
+            "group": [0, 3],
+            "threshold_adc": [0, 4095],
+            "parameter": "threshold",
+            "unit": "ADC code",
+            "firmware": "non-DPP",
+            "step": 1,
+        },
         "start": {
             "seconds": [1, 86400],
             "target_events": "positive integer, raw trigger or QDC hit",
@@ -33,6 +64,7 @@ def capabilities(m):
         queries=m.queries,
         actions={
             a: dict(
+                contract=contract(m, a),
                 approval="operator"
                 if a in m.operations or a in (*REQUESTS, "capture", "burst", "configure", "start", "stop")
                 else "read",

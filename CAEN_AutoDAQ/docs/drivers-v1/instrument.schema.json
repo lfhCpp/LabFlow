@@ -197,6 +197,17 @@
     "Operation": {
       "additionalProperties": false,
       "properties": {
+        "policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ActionPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "label": {
           "maxLength": 64,
           "minLength": 1,
@@ -354,6 +365,83 @@
         "source"
       ],
       "title": "Monitor",
+      "type": "object"
+    },
+    "ActionPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "effect": {
+          "enum": [
+            "read",
+            "capture",
+            "configure",
+            "output"
+          ],
+          "title": "Effect",
+          "type": "string"
+        },
+        "settling_s": {
+          "anyOf": [
+            {
+              "maximum": 300,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Settling S"
+        },
+        "readback": {
+          "enum": [
+            "snapshot",
+            "verify",
+            "unavailable"
+          ],
+          "title": "Readback",
+          "type": "string"
+        },
+        "recovery": {
+          "enum": [
+            "retain",
+            "restore",
+            "off",
+            "manual"
+          ],
+          "title": "Recovery",
+          "type": "string"
+        },
+        "retry": {
+          "const": "never",
+          "default": "never",
+          "title": "Retry",
+          "type": "string"
+        },
+        "conditions": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x1f<>]+$",
+              "type": "string"
+            },
+            {
+              "maxLength": 500,
+              "type": "string"
+            }
+          ],
+          "title": "Conditions"
+        }
+      },
+      "required": [
+        "effect",
+        "readback",
+        "recovery",
+        "conditions"
+      ],
+      "title": "ActionPolicy",
       "type": "object"
     }
   },

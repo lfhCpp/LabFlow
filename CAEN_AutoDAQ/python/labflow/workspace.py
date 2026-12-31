@@ -168,14 +168,17 @@ class Workspace:
         legacy = {"amp", "csa", "detector", "dt5740", "generator", "scope", "splitter", "supply"}
         known = set(previous.get("seeded_ids", legacy if previous else ()))
         additions = LIBRARY.keys() - known
+        from .analyzers import seed
         from .panels import seed_panels
 
+        analyzers = seed(path, previous.get("seeded_analyzers", []))
         panels = seed_panels(path, previous)
         drivers = seed_drivers(path, previous)
         if (
             additions
             or drivers != previous.get("seeded_drivers")
             or panels != previous.get("seeded_panels")
+            or analyzers != previous.get("seeded_analyzers")
         ):
             for key in sorted(additions):
                 src = SEEDS / (key + ".instrument.json")
@@ -190,6 +193,7 @@ class Workspace:
                     version=1,
                     seeded_drivers=drivers,
                     seeded_panels=panels,
+                    seeded_analyzers=analyzers,
                     seeded=True,
                     seeded_ids=sorted(known | additions),
                 ),

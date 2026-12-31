@@ -37,7 +37,12 @@ def main():
     for command in ("service", "devices", "device"):
         sub.add_parser(command)
     sub.add_parser("versions")
-    sub.add_parser("mcp").add_argument(
+    mcp_modes = sub.add_parser("mcp").add_mutually_exclusive_group()
+    mcp_modes.add_argument(
+        "--compact", action="store_true", help="Ten tools with on-demand capability discovery"
+    )
+    mcp_modes.add_argument("--full", action="store_true", help="Legacy complete tool list")
+    mcp_modes.add_argument(
         "--portable",
         action="store_true",
         help="Expose desktop-managed jobs only for cross-client handoff",
@@ -205,7 +210,9 @@ def main():
             os.environ["LABFLOW_DESKTOP_OUTPUT"] = "mcp"
             from ..mcp import server
 
-            if args.portable:
+            if args.compact:
+                from ..mcp.core import server
+            elif args.portable:
                 for name in (
                     "start_study",
                     "study_status",

@@ -49,7 +49,14 @@
           ],
           "required": true
         }
-      ]
+      ],
+      "policy": {
+        "effect": "read",
+        "readback": "snapshot",
+        "recovery": "retain",
+        "conditions": "Verified identity and idle transfer",
+        "retry": "never"
+      }
     }
   }
 }

@@ -99,7 +99,7 @@ class Hub:
             }
         return dict(
             running=True,
-            protocol=18,
+            protocol=19,
             history_error=self.monitor.error,
             pid=os.getpid(),
             instance=self.boot,
@@ -346,12 +346,13 @@ class Hub:
                 slot = candidate
             if self.quitting:
                 raise RuntimeError("服务正在退出")
-            if op in ("grant", "budget_start"):
+            if op in ("grant", "budget_start", "budget_configure"):
                 from . import permit
 
                 if op == "grant":
                     return permit.issue(self, msg, confirm)
                 try:
+                    msg["operation"] = "configure" if op == "budget_configure" else "start"
                     return permit.perform(self, msg)
                 except Exception:
                     self.grant = None

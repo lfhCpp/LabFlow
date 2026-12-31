@@ -24,7 +24,9 @@ fi
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then
     printf '%s\n' 'LabFlow [--lang zh|en] [command]' '  --lang zh|en    Desktop language for this launch / 本次启动的界面语言' '  --install       Install Python dependencies / 安装 Python 依赖' ''
 fi
-if (( $# == 0 )); then
+if [[ ${1:-} == mcp && $# == 1 ]]; then
+    set -- mcp --compact
+elif (( $# == 0 )); then
     set -- gui
 elif [[ $1 == *.json || $1 == *.h5 || $1 == *.hdf5 ]]; then
     set -- gui "$@"

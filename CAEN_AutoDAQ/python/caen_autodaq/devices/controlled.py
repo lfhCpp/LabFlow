@@ -11,12 +11,16 @@ from ..storage import unique
 
 
 @contextmanager
-def reviewed(base, identity, action, params, snapshot, confirm, cancel, cleanup):
+def reviewed(
+    base, identity, action, params, snapshot, confirm, cancel, cleanup, *, policy=None, module=None
+):
     serial = identity["serial"]
     family = identity["family"]
     require_clear(family, serial)
     before = snapshot()
     plan = dict(action=action, serial=serial, identity=identity, before=before, proposed=params)
+    if policy:
+        plan["policy"] = policy.model_dump()
     _check_cancel(cancel)
     if not callable(confirm) or confirm(deepcopy(plan)) is not True:
         raise PermissionError("Operator approval required")
@@ -31,12 +35,26 @@ def reviewed(base, identity, action, params, snapshot, confirm, cancel, cleanup)
             try:
                 _check_cancel(cancel)
                 yield folder
+                if policy and policy.readback == "verify":
+                    if policy.settling_s and cancel.wait(policy.settling_s):
+                        raise InterruptedError("Cancelled during settling")
+                    observed = snapshot()
+                    _log(log, "readback", settings=observed)
+                    if module.verify(action, deepcopy(params), deepcopy(before), observed) is not True:
+                        raise RuntimeError("Action readback mismatch")
             finally:
                 try:
                     cleanup()
                 finally:
                     after = snapshot()
                     _log(log, "after", settings=after)
+                if policy and policy.recovery == "restore" and after != before:
+                    raise RuntimeError("Original settings not restored")
+                if policy and policy.recovery == "off" and module.verify_off(action, after) is not True:
+                    raise RuntimeError("Output shutdown unverified")
+                if policy is None:
+                    confirmed()
+            if policy is not None:
                 confirmed()
         except BaseException as exc:
             _log(log, "failed", error=str(exc))
