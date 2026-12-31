@@ -8,7 +8,7 @@ from pathlib import Path
 from labflow import tek
 from labflow.topology import MONITORS
 
-from . import monitors
+from . import monitors, plugins
 
 
 def transport(stack, profile, driver):
@@ -92,6 +92,8 @@ def transport(stack, profile, driver):
 
 
 def identity(dev, p, driver, match=None):
+    if isinstance(dev, plugins.Session):
+        return dev.identity(p)
     if driver in ("generator", "scope"):
         cfg = dict(visa=p.connection.address, serial=p.serial, firmware=p.firmware)
         info = tek.verified(dev, driver, cfg, bool(p.firmware))[1]

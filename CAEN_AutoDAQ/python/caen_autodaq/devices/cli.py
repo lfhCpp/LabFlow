@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from labflow.devices import DeviceProfile, store
+from labflow.instruments import REQUESTS
 from labflow.topology import read_json
 from labflow.workspace import Workspace
 
@@ -21,6 +22,13 @@ def main(argv):
     elif argv[0] == "devices":
         for name in ("list", "status", "discover", "models"):
             sub.add_parser(name)
+        sub.add_parser("drivers")
+        trust = sub.add_parser("trust")
+        trust.add_argument("instrument")
+        trust.add_argument("--sha256", required=True)
+        preview = sub.add_parser("preview-upload")
+        preview.add_argument("instrument", choices=["generator", "dg1000z"])
+        preview.add_argument("--params", type=json.loads, required=True)
         plan = sub.add_parser("plan")
         plan.add_argument("address")
         plan.add_argument("--protocol", default="auto")
@@ -52,6 +60,34 @@ def main(argv):
             result = rpc("shutdown") if status()["running"] else {"running": False}
         elif v == "status":
             result = status()
+        elif v in ("drivers", "trust"):
+            from labflow.devices import catalog
+
+            from . import plugins
+
+            root, models, _profiles, _errors = catalog()
+            if v == "trust":
+
+                def approve(state):
+                    return (
+                        sys.stdin.isatty()
+                        and input(
+                            f"{state}\nUnsandboxed Python with device access. Type TRUST after review: "
+                        )
+                        == "TRUST"
+                    )
+
+                result = plugins.authorize(root, models[a.instrument], a.sha256, approve)
+            else:
+                result = {}
+                for k, m in models.items():
+                    if m.driver:
+                        try:
+                            result[k] = plugins.describe(root, m)
+                        except Exception as exc:
+                            result[k] = dict(error=str(exc))
+        elif v == "preview-upload":
+            result = api.preview_upload(a.instrument, a.params)
         elif v == "models":
             result = api.models()
         elif v == "list":
@@ -101,7 +137,16 @@ def main(argv):
                 raise ValueError("仅支持 threshold；其他受控动作请用 call")
             result = api.call(a.id, "configure", dict(group=a.group, threshold=a.value))
         else:
-            if v == "get" and a.operation in ("start", "stop", "burst", "configure", "capture"):
+            if v == "get" and api.describe(a.id)["driver"] == "plugin" and a.operation != "identify":
+                raise ValueError("Use call for plugin operations")
+            if v == "get" and a.operation in (
+                *REQUESTS,
+                "start",
+                "stop",
+                "burst",
+                "configure",
+                "capture",
+            ):
                 raise ValueError("get 仅允许读取")
             result = api.call(a.id, a.operation, getattr(a, "params", {}))
         print(asjson(result))

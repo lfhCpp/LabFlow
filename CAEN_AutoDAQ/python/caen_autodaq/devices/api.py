@@ -4,9 +4,21 @@ import os
 
 from labflow.assisted import digest
 from labflow.devices import catalog
+from labflow.instruments import REQUESTS
 
 from ..mcp.bridge import request
 from .client import ensure, rpc, status
+
+
+def preview_upload(instrument, params):
+    from labflow.instruments import Upload
+    from labflow.wave_records import prepare_waveform
+
+    path, library, _, _ = catalog()
+    if instrument not in ("generator", "dg1000z") or "upload_waveform" not in library[instrument].actions:
+        raise ValueError("Unknown AWG")
+    _, plan = prepare_waveform(Upload.model_validate(params), instrument, path)
+    return dict(plan, hardware_access=False)
 
 
 def models():
@@ -65,11 +77,13 @@ def connection_plan(key):
 def link(key, connect, plan=None):
     if connect:
         plan = plan or connection_plan(key)
-        from labflow.topology import MONITORS
 
         state = ensure()
-        if plan["model"]["adapter"] in MONITORS and state.get("protocol", 0) < 14:
-            raise RuntimeError("Restart idle device service for NIM support")
+        if state.get("protocol", 0) < 15 and (
+            plan["model"]["adapter"] == "plugin"
+            or any(a in REQUESTS for a in plan["model"]["capabilities"])
+        ):
+            raise RuntimeError("Restart idle device service for waveform support")
         return rpc("connect", key=key, timeout=45, **plan)
     return rpc("disconnect", key=key, timeout=45)
 
@@ -81,7 +95,19 @@ def call(key, action, params=None):
     if action not in data["actions"]:
         raise ValueError("动作未声明")
     params = {} if params is None else params
-    if data["driver"] != "scpi" and action in ("start", "stop", "configure", "burst", "capture"):
+    if (
+        (data["driver"] == "plugin" and action != "identify")
+        or data["driver"] != "scpi"
+        and action
+        in (
+            *REQUESTS,
+            "start",
+            "stop",
+            "burst",
+            "configure",
+            "capture",
+        )
+    ):
         if os.environ.get("AUTODAQ_PERMISSION") != "supervised":
             raise PermissionError("需要监督模式")
         return request("device_command", key=key, operation=action, params=params)

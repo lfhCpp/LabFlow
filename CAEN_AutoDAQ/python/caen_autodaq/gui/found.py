@@ -128,18 +128,17 @@ class Found:
         if info.get("address") == self.controls["address"].text().strip():
             row = info
         dlg = W.QDialog(self)
-        dlg.setWindowTitle(ui_text("Codex · 从官方手册生成只读驱动"))
+        dlg.setWindowTitle(ui_text("Codex · 从官方手册生成驱动"))
         f = W.QFormLayout(dlg)
         vendor = W.QLineEdit(row.get("manufacturer", ""))
         model = W.QLineEdit(row.get("model", ""))
         f.addRow(ui_text("厂商"), vendor)
         f.addRow(ui_text("准确型号"), model)
+        goal = W.QLineEdit()
+        goal.setMaxLength(300)
+        f.addRow(ui_text("需要的功能（默认只读）"), goal)
         f.addRow(
-            label(
-                ui_text(
-                    "请核实两项信息。将在实验的 Codex 会话中准备手册检索请求。仅生成声明式 SCPI 驱动，无法确认时停止。"
-                )
-            )
+            label(ui_text("请核对型号。简单查询生成 SCPI 定义，复杂协议另写 Python 脚本，交由你审查。"))
         )
         f.addRow(action(ui_text("交给 Codex"), dlg.accept, True))
         if not dlg.exec():
@@ -147,7 +146,7 @@ class Found:
         v, m = vendor.text().strip(), model.text().strip()
         if not v or not m or max(len(v), len(m)) > 64:
             return self.output.setPlainText(ui_text("请填写准确厂商与型号"))
-        task = draft(v, m)
+        task = draft(v, m, goal.text().strip())
         try:
             self.host.canvas.tasks.chat(task)
             self.output.setPlainText(ui_text("请在实验的 Codex 对话中确认请求。"))

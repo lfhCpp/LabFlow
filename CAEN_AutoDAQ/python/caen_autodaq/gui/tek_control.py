@@ -1,4 +1,4 @@
-"""Shared Tektronix job lifecycle for manual controls and MCP."""
+"""Shared instrument job lifecycle for manual controls and MCP."""
 
 import threading
 
@@ -22,7 +22,7 @@ class TekControl(C.QObject):
         plan, done, token = packet
         try:
             if not token.is_set():
-                self.canvas.approve(ui_text("确认泰克操作"), asjson(plan))
+                self.canvas.approve(ui_text("确认仪器操作"), asjson(plan))
                 packet.append(True)
                 self.host.note(
                     self.actor + ui_text(" · 已批准 ") + plan["action"] + " · " + plan["serial"]
@@ -36,6 +36,7 @@ class TekControl(C.QObject):
 
         from labflow import tek
         from labflow.campaign import Burst, Scope
+        from labflow.instruments import REQUESTS
 
         if self.host.space.run and self.host.space.run["state"] != "running":
             raise PermissionError(ui_text("实验已暂停"))
@@ -47,9 +48,15 @@ class TekControl(C.QObject):
         driver = self.canvas.adapter(node)
         key = self.canvas.link_id(node)
         lease = self.host.service_state["links"].get(key, {}).get("lease")
+        if not key and (op in REQUESTS or driver not in ("scope", "generator")):
+            raise ValueError(ui_text("请先在连接管理中连接设备"))
         if not key and tek._config(driver, True)["serial"] != serial:
             raise PermissionError(ui_text("配置与绑定不符"))
-        if op == "capture":
+        if driver == "plugin" and op != "identify":
+            params = self.canvas.graph.catalog[node.kind].operations[op].check(params)
+        elif op in REQUESTS:
+            params = REQUESTS[op].model_validate(params).model_dump()
+        elif op == "capture":
             spec = Scope.model_validate(dict(**params, kind="scope"))
             params = spec.model_dump(exclude={"kind"})
         elif op == "burst":
@@ -122,5 +129,5 @@ class TekControl(C.QObject):
     def cancel_tek(self):
         if self.canvas.task:
             self.canvas.task.set()
-            self.host.note(ui_text("请求取消泰克任务，请确认现场关断状态"))
+            self.host.note(ui_text("已请求取消，请核对仪器状态"))
         return self.canvas.tek_status

@@ -83,7 +83,31 @@ class N14Spec(Record):
     verification: Literal["manual_verified", "family_pending"]
 
 
+class Operation(Record):
+    label: Name
+    parameters: list[Parameter] = Field(default_factory=list, max_length=32)
+
+    @model_validator(mode="after")
+    def unique(self):
+        if len({p.key for p in self.parameters}) != len(self.parameters):
+            raise ValueError("Duplicate operation parameter")
+        return self
+
+    def check(self, params):
+        if not isinstance(params, dict) or params.keys() - {p.key for p in self.parameters}:
+            raise ValueError("Unexpected operation parameters")
+        for p in self.parameters:
+            if p.required or p.key in params:
+                p.check(params.get(p.key))
+        return params
+
+
 class Instrument(Record):
+    driver: Key | None = Field(default=None, exclude_if=lambda v: v is None)
+    operations: dict[Key, Operation] = Field(
+        default_factory=dict, max_length=32, exclude_if=lambda v: not v
+    )
+
     n14xx: N14Spec | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @property
@@ -105,6 +129,8 @@ class Instrument(Record):
 
     @property
     def actions(self):
+        if self.adapter == "plugin":
+            return ["identify", *self.operations]
         if self.adapter == "scpi":
             return ["identify", *self.queries]
         return [v for v in self.capabilities if v in ACTIONS.get(self.adapter, [])]
@@ -117,6 +143,23 @@ class Instrument(Record):
     def unique(self):
         import re
 
+        if self.adapter == "plugin":
+            reserved = {
+                "connect",
+                "disconnect",
+                "identify",
+                "status",
+                "monitor",
+                *(k for ops in ACTIONS.values() for k in ops),
+            }
+            if (
+                not self.driver
+                or self.operations.keys() & reserved
+                or set(self.capabilities) - set(self.actions)
+            ):
+                raise ValueError("Missing plugin driver or reserved operation")
+        elif self.driver or self.operations:
+            raise ValueError("Use adapter plugin for a script")
         if self.adapter == "n14xx":
             if self.id not in N14_MODELS or not self.n14xx:
                 raise ValueError("N14xx needs a supported model and specifications")
@@ -142,10 +185,14 @@ class Instrument(Record):
 
 MONITORS = ("n14xx", "mhv4", "n1081b")
 ACTIONS = {
+    "plugin": ["identify"],
     **{k: ["identify", "monitor"] for k in MONITORS},
     "dt5740": ["status", "board", "configuration", "start", "stop", "configure"],
-    "scope": ["identify", "capture"],
-    "generator": ["identify", "burst"],
+    "scope": ["identify", "capture", "capture_frame"],
+    "visa_scope": ["identify", "capture_frame"],
+    "visa_awg": ["identify", "upload_waveform"],
+    "caen_dig2": ["identify", "capture_events"],
+    "generator": ["identify", "burst", "upload_waveform"],
 }
 
 

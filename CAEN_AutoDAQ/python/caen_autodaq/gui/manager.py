@@ -5,6 +5,7 @@ from pathlib import Path
 from labflow import assisted
 from labflow.devices import Connection, DeviceProfile, catalog, store
 from labflow.topology import MONITORS, N14_MODELS, Instrument, read_json
+from PySide6 import QtCore as C
 from PySide6 import QtWidgets as W
 
 from ..devices import api
@@ -16,6 +17,7 @@ from .workspace_ui import DIALOG_STYLE
 
 PROTOCOLS = {
     "auto": (ui_text("自动 · 网口 / USB / 串口"), ui_text("输入 IP、IP:端口、VISA 或串口路径")),
+    "dig2": ("CAEN Dig2 · FELib", ui_text("板卡 IP 或 USB 网络主机名")),
     "caen_usb": ("CAEN USB", ui_text("USB 索引，例如 0")),
     "visa_usb": ("USB · VISA", ui_text("USB0::厂商号::产品号::序列号::INSTR")),
     "visa_tcpip": ("LAN · VXI-11", ui_text("IP 或 VXI-11 资源名")),
@@ -157,8 +159,25 @@ class DeviceManager(Found, W.QDialog):
     def suggest(self):
         m = self.host.space.models.get(self.controls["instrument"].currentData())
         driver = m.adapter if m else None
-        self.probe.setVisible(driver not in MONITORS and (not m or m.id != "mpr16"))
+        self.probe.setVisible(
+            driver != "plugin" and driver not in MONITORS and (not m or m.id != "mpr16")
+        )
         self.form.setRowVisible(self.controls["board_address"], driver == "n14xx")
+        if driver == "caen_dig2":
+            if not self.editing:
+                self.controls["type"].setCurrentIndex(self.controls["type"].findData("dig2"))
+                self.controls["model"].setText(m.id.upper())
+            self.hint.setText(ui_text("Dig2 · 填写板卡 IP 或 USB 网络主机名，核对 CUP 与固件类型。"))
+            return
+        if not self.editing and self.controls["type"].currentData() == "dig2":
+            self.controls["type"].setCurrentIndex(self.controls["type"].findData("auto"))
+            self.controls["model"].clear()
+        if driver == "plugin":
+            self.advanced.setChecked(True)
+            self.hint.setText(
+                "Drivers/" + m.driver + ".py · " + ui_text("支持 VISA、TCP 和串口，按手册设置。")
+            )
+            return
         if driver in MONITORS:
             self.advanced.setChecked(True)
             if not self.editing:
@@ -452,17 +471,21 @@ class DeviceManager(Found, W.QDialog):
             cfg = assisted.endpoint(c["address"].text(), c["type"].currentData(), opts)
             model = c["instrument"].currentData()
             m = self.host.space.models.get(model)
-            if m and (m.adapter in MONITORS or m.id == "mpr16"):
+            if m and (m.adapter in (*MONITORS, "plugin") or m.id == "mpr16"):
                 raise ValueError(self.hint.text())
             if m and (
                 (m.adapter == "dt5740") != (cfg.type == "caen_usb")
-                or (m.adapter in ("scope", "generator") and not cfg.type.startswith("visa_"))
+                or (m.adapter == "caen_dig2") != (cfg.type == "dig2")
+                or (
+                    m.adapter in ("scope", "generator", "visa_scope", "visa_awg")
+                    and not cfg.type.startswith("visa_")
+                )
             ):
                 raise ValueError(self.hint.text())
             detail = (
                 (
                     ui_text("读取 CAEN 板卡信息和配置")
-                    if cfg.type == "caen_usb"
+                    if cfg.type in ("caen_usb", "dig2")
                     else ui_text("请确认目标支持 SCPI，将发送 *IDN?。串口打开可能切换控制线。")
                 )
                 + "\n"
@@ -564,6 +587,32 @@ class DeviceManager(Found, W.QDialog):
         try:
             self.host.canvas.check_edit()
             plan = api.connection_plan(key) if connect else None
+            if connect and plan["model"]["adapter"] == "plugin":
+                from ..devices import plugins
+
+                model = Instrument.model_validate(plan["model"])
+                root = self.host.space.path
+                state = plugins.describe(root, model)
+                if not state["trusted"]:
+
+                    def approve(current):
+                        box = W.QMessageBox(self)
+                        box.setTextFormat(C.Qt.PlainText)
+                        box.setText(
+                            ui_text("此 Python 脚本可访问设备和本机文件。仅在审查代码后信任。")
+                            + "\n"
+                            + current["path"]
+                            + "\nSHA256 "
+                            + current["sha256"]
+                        )
+                        box.setDetailedText(
+                            model.model_dump_json(indent=2) + "\n" + Path(current["path"]).read_text()
+                        )
+                        box.setStandardButtons(W.QMessageBox.Yes | W.QMessageBox.No)
+                        box.setDefaultButton(W.QMessageBox.No)
+                        return box.exec() == W.QMessageBox.Yes
+
+                    plugins.authorize(root, model, state["sha256"], approve)
             if connect and plan["profile"] != self.profiles[key].model_dump():
                 raise ValueError(ui_text("配置已更改，请刷新"))
         except Exception as exc:

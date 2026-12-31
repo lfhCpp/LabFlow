@@ -89,6 +89,22 @@ class InstrumentPanel(W.QWidget):
 
                 self.go = action(ui_text("打开 WaveDAQ"), lambda: present(desktop.wave()), True)
                 actions.addRow(self.go)
+            self.custom = {}
+            if self.adapter == "plugin":
+                for key, spec in m.operations.items():
+                    fields = self.custom[key] = {}
+                    for arg in spec.parameters:
+                        if arg.type in ("boolean", "choice"):
+                            w = W.QComboBox()
+                            w.addItems(
+                                [""] + (["true", "false"] if arg.type == "boolean" else arg.choices)
+                            )
+                        else:
+                            w = W.QLineEdit()
+                            w.setPlaceholderText(arg.type)
+                        fields[arg.key] = w
+                        actions.addRow(arg.label + (" *" if arg.required else "") + " " + arg.unit, w)
+                    self.button(actions, key, spec.label)
             if self.adapter == "scpi":
                 for key in self.model.queries:
                     self.button(actions, key, key + "   ·   " + self.model.queries[key])
@@ -115,8 +131,23 @@ class InstrumentPanel(W.QWidget):
                     self.add(actions, "vpp", ui_text("幅度 Vpp"), 0.02, 1.0, 0.1)
                     self.add(actions, "seconds", ui_text("时长 s"), 0.05, 10.0, 1.0)
                     self.go = self.button(actions, "burst", ui_text("限时输出"))
+            if "capture_frame" in self.ops:
+                self.inputs = W.QLineEdit("1")
+                actions.addRow(ui_text("同步通道（逗号分隔）"), self.inputs)
+                self.fresh = W.QCheckBox(ui_text("重新触发一帧"))
+                self.fresh.setChecked(True)
+                actions.addRow(self.fresh)
+                self.button(actions, "capture_frame", ui_text("读取多通道波形"))
+            if "upload_waveform" in self.ops:
+                self.button(actions, "upload_waveform", ui_text("上传任意波形…"))
+            if "capture_events" in self.ops:
+                self.add(actions, "events", ui_text("目标触发数"), 1, 1000000, 100)
+                self.add(actions, "timeout_s", ui_text("采集时限（秒）"), 1, 3600, 30)
+                self.sw = W.QCheckBox(ui_text("逐事件软件触发"))
+                actions.addRow(self.sw)
+                self.button(actions, "capture_events", ui_text("采集 Scope 波形"))
             self.abort = action(ui_text("请求取消"), g.tek.cancel_tek)
-            if self.adapter in ("scope", "generator"):
+            if self.adapter in ("plugin", "scope", "generator", "visa_scope", "visa_awg", "caen_dig2"):
                 actions.addRow(self.abort)
             else:
                 self.abort.hide()
@@ -175,6 +206,28 @@ class InstrumentPanel(W.QWidget):
                 if op == "identify"
                 else {k: w.currentText() if k == "shape" else w.value() for k, w in self.commands.items()}
             )
+            if op in self.model.operations:
+                args = {}
+                for arg in self.model.operations[op].parameters:
+                    field = self.custom[op][arg.key]
+                    val = field.currentText() if isinstance(field, W.QComboBox) else field.text().strip()
+                    if val:
+                        args[arg.key] = {
+                            "boolean": lambda v: v == "true",
+                            "number": float,
+                            "integer": int,
+                        }.get(arg.type, str)(val)
+                self.model.operations[op].check(args)
+            elif op == "capture_frame":
+                args = dict(
+                    channels=[int(s) for s in self.inputs.text().split(",")], fresh=self.fresh.isChecked()
+                )
+            elif op == "capture_events":
+                args["software_trigger"] = self.sw.isChecked()
+            elif op == "upload_waveform":
+                args = self.upload_options()
+                if args is None:
+                    return
             if self.adapter in ("scpi", *MONITORS):
                 from ..devices.api import call
 
@@ -191,6 +244,58 @@ class InstrumentPanel(W.QWidget):
             g.tek.tek_request(g.graph.node(self.uid), op, args, g.bindings[self.uid], ui_text("手动"))
         except Exception as exc:
             self.desktop.note(exc)
+
+    def upload_options(self):
+        path, _ = W.QFileDialog.getOpenFileName(
+            self, ui_text("选择波形"), str(self.desktop.space.path), "CSV / HDF5 (*.csv *.h5 *.hdf5)"
+        )
+        if not path:
+            return None
+        dialog = W.QDialog(self)
+        dialog.setWindowTitle(ui_text("上传任意波形…"))
+        form = W.QFormLayout(dialog)
+        trace = W.QLineEdit("volts")
+        form.addRow(ui_text("列名或波形名"), trace)
+        fields = {}
+        for key, title, lo, hi in (
+            ("channel", ui_text("通道"), 1, 2),
+            ("row", ui_text("记录行（从 0 开始）"), 0, 2147483647),
+            ("start", ui_text("起点"), 0, 2147483647),
+            ("points", ui_text("采样点数"), 0, 1000000),
+        ):
+            w = W.QSpinBox()
+            w.setRange(lo, hi)
+            if key == "points":
+                w.setSpecialValueText(ui_text("至末尾"))
+            form.addRow(title, w)
+            fields[key] = w
+        rate = W.QLineEdit()
+        rate.setPlaceholderText(ui_text("已有时基可留空"))
+        form.addRow(ui_text("采样率 Hz"), rate)
+        scaling = W.QComboBox()
+        for key, title in (
+            ("normalized", ui_text("已归一化 ±1")),
+            ("peak", ui_text("按绝对峰值缩放")),
+            ("span", ui_text("最小到最大映射至 ±1")),
+        ):
+            scaling.addItem(title, key)
+        form.addRow(ui_text("幅度处理"), scaling)
+        form.addRow(label(ui_text("会覆盖编辑内存。请关闭所有输出。本操作不启动输出。")))
+        buttons = W.QDialogButtonBox(W.QDialogButtonBox.Ok | W.QDialogButtonBox.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        form.addRow(buttons)
+        if not dialog.exec():
+            return None
+        params = {k: w.value() for k, w in fields.items()}
+        return dict(
+            params,
+            path=path,
+            points=params["points"] or None,
+            trace=trace.text().strip(),
+            scaling=scaling.currentData(),
+            sample_rate_hz=float(rate.text()) if rate.text().strip() else None,
+        )
 
     def accept_readback(self):
         from ..devices.client import rpc

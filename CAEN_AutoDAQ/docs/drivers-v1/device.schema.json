@@ -5,6 +5,7 @@
       "properties": {
         "type": {
           "enum": [
+            "dig2",
             "caen_usb",
             "visa_usb",
             "visa_tcpip",

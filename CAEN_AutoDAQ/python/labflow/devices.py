@@ -6,12 +6,13 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
+from .instruments import ADAPTERS, DIG2, VISA
 from .topology import MONITORS, N14_MODELS, Key, Name, Record, read_json, scan
 from .workspace import root, save
 
 
 class Connection(Record):
-    type: Literal["caen_usb", "visa_usb", "visa_tcpip", "tcp_socket", "serial"]
+    type: Literal["dig2", "caen_usb", "visa_usb", "visa_tcpip", "tcp_socket", "serial"]
     address: str = Field(min_length=1, max_length=240)
     timeout_ms: int = Field(default=3000, ge=100, le=15000)
     termination: Literal["LF", "CRLF", "CR"] = "LF"
@@ -23,7 +24,14 @@ class Connection(Record):
     @model_validator(mode="after")
     def endpoint(self):
         a = self.address
-        if self.type == "caen_usb":
+        if self.type == "dig2":
+            if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.-]*", a) or ".." in a:
+                raise ValueError("Use a Dig2 hostname or IPv4 address, without URI parameters")
+            if re.fullmatch(r"[0-9.]+", a):
+                from ipaddress import IPv4Address
+
+                IPv4Address(a)
+        elif self.type == "caen_usb":
             if not re.fullmatch(r"0|[1-9][0-9]{0,2}", a) or int(a) > 255:
                 raise ValueError("CAEN USB 索引为 0–255")
         elif self.type == "serial":
@@ -60,6 +68,10 @@ class DeviceProfile(Record):
     def validate_driver(self, driver):
         if driver != "n14xx" and self.board_address is not None:
             raise ValueError("Board address only applies to CAEN NIM HV")
+        if driver == "plugin":
+            if self.connection.type in ("caen_usb", "dig2") or not self.model.strip():
+                raise ValueError("Specify exact model and VISA, TCP socket or serial transport")
+            return
         if driver in MONITORS:
             c = self.connection
             model_id = self.instrument if driver == "n14xx" else driver
@@ -96,6 +108,22 @@ class DeviceProfile(Record):
                 or not self.serial.isdecimal()
             ):
                 raise ValueError("CAEN: board address 0–31, CRLF, numeric serial, check baud rate")
+            return
+        if driver in ADAPTERS.values() or self.connection.type == "dig2":
+            if ADAPTERS.get(self.instrument) != driver or not driver:
+                raise ValueError("Wrong family adapter")
+            if driver == "caen_dig2":
+                if (
+                    self.connection.type != "dig2"
+                    or self.instrument not in DIG2
+                    or self.model != self.instrument.upper()
+                    or not re.fullmatch("[0-9]+", self.serial)
+                ):
+                    raise ValueError("Dig2 requires exact model, numeric serial and dig2 endpoint")
+            elif not self.connection.type.startswith("visa_") or not re.fullmatch(
+                VISA[self.instrument][1], self.model
+            ):
+                raise ValueError("Expected supported model on USBTMC or VXI-11")
             return
         if driver is None:
             return

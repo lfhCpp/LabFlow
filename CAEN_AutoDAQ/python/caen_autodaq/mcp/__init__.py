@@ -342,7 +342,7 @@ def edit_experiment(revision: str, operation: str, params: dict) -> dict:
 
 @server.tool()
 def operate_instrument(node: str, revision: str, operation: str, params: dict | None = None) -> dict:
-    """Use a locally bound node. CAEN status, board, configuration, start {seconds,target_events?,idle_timeout_s?}, configure {group,threshold}, stop. NIM identify, monitor (no parameters). Tek identify, capture {channel,points,shots}, burst {channel,shape,hz,vpp,seconds}. Tek returns a background task. Hardware writes require desktop approval."""
+    """Use a locally bound node. CAEN status, board, configuration, start {seconds,target_events?,idle_timeout_s?}, configure {group,threshold}, stop. NIM identify, monitor (no parameters). Tek identify, capture {channel,points,shots}, burst {channel,shape,hz,vpp,seconds}. capture_frame {channels:[1,2],fresh:true}, upload_waveform {channel,path,trace,row,scaling}, capture_events {events,timeout_s,software_trigger}. These return a background task. Hardware writes require desktop approval."""
     route = request if operation in ("status", "board", "configuration") else change
     return route("instrument", node=node, revision=revision, operation=operation, params=params or {})
 
@@ -435,7 +435,7 @@ def prepare_connection(
     options: dict | None = None,
     identify: bool = False,
 ) -> dict:
-    """Fill a desktop draft. Bare IP uses VXI-11, host:port uses TCP. Only request identify after confirming the endpoint with the user. Requires local approval for *IDN? or CAEN info."""
+    """Fill a desktop draft. Bare IP uses VXI-11, host:port uses TCP. Select protocol dig2 for CAEN FELib. Only request identify after confirming the endpoint with the user. Requires local approval for *IDN? or CAEN info."""
     from labflow.assisted import endpoint
 
     cfg = endpoint(address, protocol, options)
@@ -481,8 +481,16 @@ def device_connection(device: str, connect: bool) -> dict:
 
 
 @server.tool()
+def preview_waveform_upload(instrument: str, params: dict) -> dict:
+    """Offline preview for generator or dg1000z. Use upload_waveform parameters. Never opens hardware."""
+    from ..devices.api import preview_upload
+
+    return preview_upload(instrument, params)
+
+
+@server.tool()
 def device_call(device: str, operation: str, params: dict | None = None) -> dict:
-    """Call a declared operation on an already connected instrument. Writes require a bound canvas and confirmation."""
+    """Call a declared operation on an already connected instrument. Inspect instrument_capabilities for plugin parameters and waveform actions. Writes require a bound canvas and confirmation."""
     from ..devices.api import call
 
     return call(device, operation, params)

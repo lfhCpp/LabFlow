@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "dg1000z",
+  "name": "RIGOL DG1000Z",
+  "revision": 1,
+  "adapter": "visa_awg",
+  "capabilities": [
+    "identify",
+    "upload_waveform"
+  ],
+  "ports": [
+    {
+      "name": "CH1",
+      "direction": "out",
+      "signal": "analog"
+    },
+    {
+      "name": "CH2",
+      "direction": "out",
+      "signal": "analog"
+    }
+  ],
+  "sources": [
+    "https://www.rigol.com/dam/global/downloads/brochures/en/program-guide/waveform-generators/DG1000Z_ProgrammingGuide_EN.pdf#page=187"
+  ],
+  "note": "VISA · USBTMC / VXI-11",
+  "unknowns": [
+    "Check physical channel count and firmware / 核对实物通道数及固件，待实机验收"
+  ]
+}

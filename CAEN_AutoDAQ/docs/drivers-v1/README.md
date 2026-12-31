@@ -2,7 +2,7 @@
 
 通过 driver_contract 读取当前运行时结构。传入 instrument 和可选 device 可离线核对匹配关系和返回的文件名。发布文件还需满足下述来源、版本、端口等约定，保留型号与实物配置分离。检查不会安装文件或打开连接。
 
-适用 Linux / WSL Ubuntu、LabFlow 0.16。把本目录、仪器文件规范和具体型号的手册交给下一位开发者或 AI。当前没有自动执行外部 Python 插件的入口。
+适用 Linux / WSL Ubuntu、LabFlow 0.16。把本目录、仪器文件规范和具体型号的手册交给下一位开发者或 AI。简单查询只需 JSON，自定义协议参照 [Python 插件规范和可运行示例](PLUGINS.md)。脚本执行前须经本机信任。
 
 ## 可直接复制给 AI 的任务
 
@@ -16,7 +16,7 @@
 | 已支持的 CAEN DT5740、Tek MDO、Tek AFG | 复用 dt5740、scope、generator。优先直接使用已安装型号，只新增实物配置 |
 | CAEN 四路 NIM、N1081B、mesytec MHV-4、MPR-16 | [专用只读适配器、接线和实机验收](NIM.md) |
 | 支持标准四段 *IDN? 的文本 SCPI 仪器 | scpi 型号及命名查询映射，再提供实物配置。仅查询 |
-| Modbus、定长二进制帧、校验和、自定义握手、厂商 SDK、其他写操作 | 编写并审查专用适配器。先交付设计与未启用的型号描述，禁止伪装成已有驱动 |
+| Modbus、定长二进制帧、校验和、自定义握手、厂商 SDK、其他写操作 | 使用 plugin 定义与 Drivers/ 下的 Python 脚本。通过专用连接钩子管理资源 |
 
 ### N14xx 专用适配器
 
@@ -37,6 +37,7 @@ scpi 驱动自动提供 identify。额外读取项写入 queries，键为语义�
 | caen_usb | 以字符串表示的 0–255 索引 | dt5740，使用 SDK 核查数字序列号 |
 | visa_usb | USB0::VID::PID::串号::INSTR | USBTMC，Tek 或通用 SCPI |
 | visa_tcpip | TCPIP0::主机::inst0::INSTR | VXI-11，Tek 或通用 SCPI |
+| dig2 | IP 或主机名 | CAEN FELib 与 Dig2，Scope 固件 |
 | tcp_socket | 主机:端口 | 文本 SCPI 或 N1081B 专用 WebSocket |
 | serial | /dev/serial/by-id/...、/dev/ttyUSB0 等 | 文本 SCPI、CAEN NIM HV 或 MHV-4，须核实电平、接线和帧参数 |
 
@@ -44,7 +45,7 @@ timeout_ms 为 100–15000 毫秒。termination 取 LF、CRLF 或 CR，VISA 指�
 
 ## 四、专用适配器开发约定
 
-1. 将型号能力注册在 python/labflow/topology.py，实物校验在 python/labflow/devices.py。协议及 SDK 资源只由 python/caen_autodaq/devices 下的服务创建和释放。复用现有连接，失败时回收已打开的资源。不要在 GUI、MCP 或 CLI 中重新打开设备。
+1. 新增仪器在型号定义的 operations 中声明能力，协议与 SDK 资源由设备服务加载独立驱动并管理。复用现有连接，失败时回收已打开的资源。不要在 GUI、MCP 或 CLI 中重新打开设备。
 2. 操作按固定名称分发，独立校验参数类型、单位、范围、通道和时限。不得让外部调用者直接传入任意驱动函数名、寄存器、SCPI 写串或脚本。大型数据落盘，只回传摘要和路径。
 3. 逐项说明连接时会发生什么，如何核对身份、固件和原配置。写操作先显示变化及风险，取得现场人员明确同意，临执行前复核设备和配置。记录前后快照，回读失败保留未知状态。提供可中断路径及手动停止方式。取消、丢包、超时均不证明设备已停止，禁止盲目重放写操作。
 4. 每条命令交付一行能力表，包含操作名、参数、单位、协议依据、读取或写入、响应解析、边界、审批、超时、异常与回读策略。提交驱动源码、依赖版本、支持型号、设备配置模板、离线验证记录和实机验收清单。厂商 SDK 不随包复制。
@@ -52,7 +53,7 @@ timeout_ms 为 100–15000 毫秒。termination 取 LF、CRLF 或 CR，VISA 指�
 
 ## 五、迁移
 
-复制 Instruments 和 Devices 两个目录及需要的 Experiments。目标电脑安装同版 LabFlow、依赖及必要的官方 SDK。重新选择根目录，核对串口路径、USB 索引、IP 和驱动权限。不要复制进程锁、套接字、运行中任务或审批状态。换 AI 时重新配置 MCP 启动路径，或使用统一 CLI 的 JSON 输出。只读清单不会验证实际连接。
+复制 Instruments、Drivers 和 Devices 三个目录及需要的 Experiments。目标电脑安装同版 LabFlow、依赖及必要的官方 SDK。重新选择根目录，核对串口路径、USB 索引、IP 和驱动权限。不要复制进程锁、套接字、运行中任务或审批状态。换 AI 时重新配置 MCP 启动路径，或使用统一 CLI 的 JSON 输出。只读清单不会验证实际连接。
 
 
 ## 新仪器和 AI 协作

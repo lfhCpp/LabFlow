@@ -35,6 +35,9 @@ def test_desktop_language(tmp_path, lang):
         QT_QPA_PLATFORM="offscreen",
         XDG_RUNTIME_DIR=str(tmp_path),
         LABFLOW_LANG=lang,
+        EXAMPLE=str(
+            Path(__file__).resolve().parents[1] / "docs/drivers-v1/examples/ds1054z_read.instrument.json"
+        ),
     )
     code = """
 from caen_autodaq.gui import W,Window
@@ -46,6 +49,10 @@ app=W.QApplication([])
 install_qt(app)
 w=Window()
 root=Path(os.environ['XDG_RUNTIME_DIR'])/'实验目录'
+import shutil
+root.mkdir()
+(root/"Instruments").mkdir()
+shutil.copy(Path(os.environ["EXAMPLE"]),root/"Instruments")
 w.select_root(root)
 w.show()
 app.processEvents()
@@ -86,6 +93,21 @@ for kind in (*MONITORS,"mpr16"):
     assert panel.probe.isHidden()
     if kind in MONITORS:
         assert panel.controls["model"].text()==("MHV-4" if kind=="mhv4" else kind.upper())
+from labflow.instruments import ADAPTERS
+for kind,driver in {**ADAPTERS,"scope":"scope","generator":"generator"}.items():
+    w.canvas.add(kind)
+    widget=InstrumentPanel(w,w.canvas.graph.nodes[-1])
+    op="capture_events" if driver=="caen_dig2" else "upload_waveform" if driver in ("generator","visa_awg") else "capture_frame"
+    assert op in widget.buttons and not widget.buttons[op].isEnabled()
+    box.setCurrentIndex(box.findData(kind))
+    if driver=="caen_dig2":
+        assert panel.controls["type"].currentData()=="dig2"
+    widget.close()
+w.canvas.add("ds1054z_read")
+widget=InstrumentPanel(w,w.canvas.graph.nodes[-1])
+assert widget.custom["read_transfer"]["field"].count()==4
+assert not widget.buttons["read_transfer"].isEnabled()
+widget.close()
 panel.close()
 studio=Workbench(studio=True,offline=True)
 assert studio.shaping.pz.specialValueText()==("Off" if en else "禁用")

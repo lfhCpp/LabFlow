@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "infiniivision3000t",
+  "name": "Keysight InfiniiVision 3000T",
+  "revision": 1,
+  "adapter": "visa_scope",
+  "capabilities": [
+    "identify",
+    "capture_frame"
+  ],
+  "ports": [
+    {
+      "name": "CH1",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH2",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH3",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH4",
+      "direction": "in",
+      "signal": "analog"
+    }
+  ],
+  "sources": [
+    "https://www.keysight.com/us/en/assets/9023-40024/miscellaneous/3kT_X-Series_prog_guide.pdf#page=1132"
+  ],
+  "note": "VISA · USBTMC / VXI-11",
+  "unknowns": [
+    "Check physical channel count and firmware / 核对实物通道数及固件，待实机验收"
+  ]
+}

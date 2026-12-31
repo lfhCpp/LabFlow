@@ -1,0 +1,191 @@
+{
+  "version": 1,
+  "id": "dt2730",
+  "name": "CAEN DT2730",
+  "revision": 1,
+  "adapter": "caen_dig2",
+  "capabilities": [
+    "identify",
+    "capture_events"
+  ],
+  "ports": [
+    {
+      "name": "CH0",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH1",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH2",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH3",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH4",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH5",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH6",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH7",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH8",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH9",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH10",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH11",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH12",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH13",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH14",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH15",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH16",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH17",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH18",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH19",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH20",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH21",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH22",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH23",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH24",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH25",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH26",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH27",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH28",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH29",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH30",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH31",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "TRG IN",
+      "direction": "in",
+      "signal": "trigger"
+    },
+    {
+      "name": "CLK IN",
+      "direction": "in",
+      "signal": "clock"
+    }
+  ],
+  "sources": [
+    "https://caen.it/products/dt2730/",
+    "https://github.com/caenspa/py-caen-felib/blob/master/examples/dig2_demo_scope.py"
+  ],
+  "note": "Scope FW · 14 bit · 500 MS/s · FELib",
+  "unknowns": [
+    "Check physical channel count and firmware / 核对实物通道数及固件，待实机验收"
+  ]
+}

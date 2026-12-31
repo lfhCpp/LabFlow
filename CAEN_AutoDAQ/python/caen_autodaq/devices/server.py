@@ -14,11 +14,12 @@ from uuid import uuid4
 
 from labflow import assisted, tek
 from labflow.devices import DeviceProfile, catalog
+from labflow.instruments import REQUESTS
 from labflow.topology import MONITORS
 
 from ..experiments import Session
 from ..storage import asjson, now
-from . import n14xx
+from . import n14xx, plugins
 from .client import endpoint
 from .monitors import readback
 from .transports import identity, transport
@@ -45,7 +46,7 @@ class Hub:
     def snapshot(self):
         return dict(
             running=True,
-            protocol=14,
+            protocol=15,
             pid=os.getpid(),
             instance=self.boot,
             links=self.links.copy(),
@@ -102,7 +103,11 @@ class Hub:
                 dev = None
                 stack.pop_all()
             else:
-                dev = transport(stack, p, driver)
+                dev = (
+                    plugins.Session(stack, p, m, folder)
+                    if driver in ("plugin", "caen_dig2", "visa_scope", "visa_awg")
+                    else transport(stack, p, driver)
+                )
                 try:
                     info = identity(dev, p, driver, m.idn)
                 except Exception as exc:
@@ -207,6 +212,31 @@ class Hub:
                 raise OSError("N14xx identity changed, reconnect")
             if action == "identify":
                 result = info
+            elif m.adapter == "plugin" or (action in REQUESTS and m.adapter != "scpi"):
+                if (
+                    info != self.links[key]["identity"]
+                    or not p.firmware
+                    or p.firmware != info["firmware"]
+                ):
+                    raise PermissionError("Pin exact instrument firmware before active operations")
+                if m.adapter in ("scope", "generator") and not re.search(r"FV:\s*v?\d", p.firmware, re.I):
+                    raise PermissionError("Pin Tek firmware")
+                if not folder or not Path(base).resolve().is_relative_to(Path(folder) / "Experiments"):
+                    raise PermissionError("Use a saved device and the current experiment directory")
+                spec = (
+                    m.operations[action].check(params)
+                    if m.adapter == "plugin"
+                    else REQUESTS[action].model_validate(params)
+                )
+                token = threading.Event()
+                self.task = (key, token)
+                checked = dict(info, family=info.get("family", "Tektronix"))
+                if isinstance(dev, plugins.Session):
+                    result = dev.run(p, checked, action, spec, base, confirm, token)
+                else:
+                    result = plugins.bundled(m.adapter).run_reviewed(
+                        dev, p, checked, action, spec, base, confirm, token, folder
+                    )
             elif m.adapter in MONITORS and action == "monitor":
                 if params:
                     raise ValueError("Unexpected monitor parameters")
@@ -376,6 +406,11 @@ class Hub:
                             raise ValueError("Use saved NIM profile, not SCPI")
                 self.note("只读识别 · " + cfg.address)
                 with ExitStack() as stack:
+                    if cfg.type == "dig2":
+                        from caen_felib import device
+
+                        with device.connect("dig2://" + cfg.address) as board:
+                            return plugins.bundled("caen_dig2").probe(board)
                     if cfg.type == "caen_usb":
                         if self.board.state["connected"]:
                             raise ValueError("请先断开已有采集卡")

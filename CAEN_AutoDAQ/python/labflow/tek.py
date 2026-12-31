@@ -227,6 +227,10 @@ def _scope_shot(d, expected, points, timeout_s, cancel):
         time.sleep(0.05)
     _require(_read(d, ["*OPC", "ACQ:NUMACQ"]), {"*OPC": 1, "ACQ:NUMACQ": 1})
     _require(_read(d, expected), expected)
+    return read_curve(d, points)
+
+
+def read_curve(d, points):
     fmt = {"PT_FMT": "Y", "XUNIT": ('"S"', "S"), "YUNIT": ('"V"', "V"), "BN_FMT": "RI", "BYT_NR": 1}
     scale = ("XINCR", "XZERO", "PT_OFF", "YMULT", "YZERO", "YOFF")
     pre = {k: d.query("WFMOUTPRE:" + k + "?").strip().upper() for k in (*fmt, *scale)}
@@ -312,6 +316,8 @@ def capture_scope(
                         **identity,
                         **cal,
                         **limits,
+                        waveform_schema="labflow.waveform.v1",
+                        sample_rate_hz=1 / cal["dt_s"],
                         format="Tektronix MDO",
                         unit="V",
                         trace="volts",

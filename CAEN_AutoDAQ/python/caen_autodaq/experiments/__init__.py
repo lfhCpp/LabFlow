@@ -316,6 +316,10 @@ class Session:
                 raise RuntimeError("configuration changed, refresh and confirm again")
             dest = unique(self.root, "run") / "experiment.h5"
             meta = dict(
+                waveform_schema="labflow.waveform.v1",
+                model=info.get("model"),
+                serial=info.get("serial"),
+                trace_units={"raw_adc": "code"} if info["firmware"] == "non-DPP" else {},
                 board_info=info,
                 firmware_info={k: info[k] for k in ("roc", "amc", "firmware", "firmware_enum")},
                 acquisition_config=cfg,

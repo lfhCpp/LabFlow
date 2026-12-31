@@ -29,6 +29,12 @@ def present(view):
 
 
 def driver_name(kind):
+    if kind == "plugin":
+        return "Python · Drivers/"
+    if kind in ("visa_scope", "visa_awg", "caen_dig2"):
+        return {"visa_scope": "VISA Scope", "visa_awg": "VISA AWG", "caen_dig2": "CAEN Digitizer 2.0"}[
+            kind
+        ]
     if kind == "n14xx":
         return "CAEN N14xx"
     return LIBRARY[kind].name if kind in LIBRARY else "SCPI"

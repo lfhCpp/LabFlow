@@ -84,6 +84,7 @@ def digest(data):
 
 
 def proposal(cfg, info, selected=None):
+    from .instruments import match_visa
     from .tek import _MODELS
 
     _, models, profiles, _ = catalog()
@@ -97,6 +98,10 @@ def proposal(cfg, info, selected=None):
         raise ValueError("缺少可靠型号或序列号，请人工核对")
     vendor = info.get("manufacturer", "CAEN" if cfg.type == "caen_usb" else "")
     key = selected
+    if cfg.type == "dig2":
+        if vendor != "CAEN" or (key and key != model.lower()):
+            raise ValueError("Dig2 model mismatch")
+        key = model.lower()
     if not key:
         matches = [
             k
@@ -110,6 +115,8 @@ def proposal(cfg, info, selected=None):
             raise ValueError("有多个匹配定义，请手动选择 " + " / ".join(matches))
         elif matches:
             key = matches[0]
+        elif cfg.type.startswith("visa_") and match_visa(vendor, model):
+            key = match_visa(vendor, model)
         elif cfg.type.startswith("visa_") and vendor.upper().lstrip(":") == "TEKTRONIX":
             key = next(
                 (
@@ -129,7 +136,7 @@ def proposal(cfg, info, selected=None):
         raise ValueError("厂商或型号与定义不匹配")
     new = None
     if not key or not models[key].actions:
-        if cfg.type == "caen_usb":
+        if cfg.type in ("caen_usb", "dig2"):
             raise ValueError("请选择 DT5740 定义")
         base = models.get(key)
         key = "scpi_" + digest([vendor, model, key])[:16]
@@ -180,6 +187,8 @@ def remember(key, plan=None):
     if plan is None:
         entries.pop(key, None)
     else:
+        if plan.get("model", {}).get("adapter") == "plugin":
+            raise ValueError("Connect Python drivers manually after local review")
         if plan["profile"].get("instrument") == "n1081b":
             raise ValueError("Verify N1081B endpoint manually before login")
         if plan["profile"]["connection"]["type"] not in ("visa_tcpip", "tcp_socket"):

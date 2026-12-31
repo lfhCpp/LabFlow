@@ -81,6 +81,9 @@ def read_trace(
                 if info.get("sim") or info.get("simulation"):
                     raise ValueError("only measured data supported")
                 meta.update(
+                    waveform_schema=info.get("waveform_schema"),
+                    model=info.get("model"),
+                    serial=info.get("serial"),
                     format=info.get("format", "archive"),
                     trace_identity=info.get("trace_identity", "unverified"),
                 )
@@ -235,6 +238,10 @@ def waveform_window(path, row, trace, offset=0, count=1024):
         dt = recorded_period(info)
         return dict(
             schema="labflow.waveform.v1",
+            x_origin_s=info.get("x_origin_s"),
+            sample_rate_hz=rate_hz(dt) if dt else None,
+            model=info.get("model"),
+            serial=info.get("serial"),
             path=str(Path(path).resolve()),
             row=row,
             event=event,

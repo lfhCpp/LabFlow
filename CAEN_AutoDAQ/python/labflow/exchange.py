@@ -177,6 +177,16 @@ def driver_contract(instrument=None, device=None):
             instrument=Instrument.model_json_schema(),
             device=DeviceProfile.model_json_schema(),
             actions=ACTIONS,
+            plugin=dict(
+                path="Drivers/<driver>.py",
+                hooks=[
+                    "identity(dev,p)",
+                    "settings(dev,p,info)",
+                    "execute(dev,p,action,params,folder,cancel)",
+                ],
+                approval="local trust then supervised operations",
+                guide="docs/drivers-v1/PLUGINS.md",
+            ),
             query_adapter="scpi",
         )
     m = Instrument.model_validate(instrument)

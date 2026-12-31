@@ -11,7 +11,11 @@ from uuid import uuid4
 from .topology import LIBRARY, SEEDS, read_json, scan
 
 # Exact bundled revision 1 files. Never replace a local edit or restore a deletion.
-_N14_REV1 = {
+_PRISTINE_REV1 = {
+    **{
+        "scope": "c2897fd88c088a6973ffd144f12a5739f70621c8339a9092c240b1c407862ef0",
+        "generator": "30dac10c4139513d50e06c7c76fe5f156e0e0825042a9afba533c1a050bab545",
+    },
     "n1410": "c9568478d35193aac4422ef1e24876239893966126b7ff32c6557ddddb83579d",
     "n1419": "3e0a92791d8dd66a66b31fc213c15e4be0a90dad6982c34a3bb3765f16d4b2b7",
     "n1470": "6b035667ba27eda06603095ade536b48233e1085d6a9e8c7c63349d30b78bf0c",
@@ -93,6 +97,7 @@ class Workspace:
         (path / "Devices").mkdir(parents=True, exist_ok=True)
         folder.mkdir(parents=True, exist_ok=True)
         (path / "Experiments").mkdir(exist_ok=True)
+        (path / "Drivers").mkdir(exist_ok=True)
         manifest = folder / "Library.json"
         previous = read_json(manifest) if manifest.exists() else {}
         # Original libraries did not track individual seeds. Respect past deletions.
@@ -107,7 +112,7 @@ class Workspace:
                     with dst.open("xb") as f:
                         f.write(src.read_bytes())
             save(manifest, dict(previous, version=1, seeded=True, seeded_ids=sorted(known | additions)))
-        for key, checksum in _N14_REV1.items():
+        for key, checksum in _PRISTINE_REV1.items():
             dst = folder / (key + ".instrument.json")
             if (
                 not dst.is_symlink()

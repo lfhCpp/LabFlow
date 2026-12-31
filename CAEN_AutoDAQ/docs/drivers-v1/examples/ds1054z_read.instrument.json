@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "ds1054z_read",
+  "name": "DS1054Z · read only",
+  "revision": 1,
+  "adapter": "plugin",
+  "ports": [
+    {
+      "name": "CH1",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH2",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH3",
+      "direction": "in",
+      "signal": "analog"
+    },
+    {
+      "name": "CH4",
+      "direction": "in",
+      "signal": "analog"
+    }
+  ],
+  "sources": [
+    "https://www.rigol.com/dam/global/downloads/brochures/en/program-guide/oscilloscopes/DS1000Z_ProgrammingGuide_EN.pdf#page=242"
+  ],
+  "note": "VISA · USBTMC / VXI-11",
+  "unknowns": [
+    "Check physical channel count and firmware / 核对实物通道数及固件，待实机验收"
+  ],
+  "driver": "rigol_read",
+  "operations": {
+    "read_transfer": {
+      "label": "传输设置 / Read transfer",
+      "parameters": [
+        {
+          "key": "field",
+          "label": "参数 / Field",
+          "type": "choice",
+          "choices": [
+            "source",
+            "mode",
+            "format"
+          ],
+          "required": true
+        }
+      ]
+    }
+  }
+}

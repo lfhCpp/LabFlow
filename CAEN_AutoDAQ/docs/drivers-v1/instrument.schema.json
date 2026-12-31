@@ -193,6 +193,31 @@
       ],
       "title": "Port",
       "type": "object"
+    },
+    "Operation": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f<>]+$",
+          "title": "Label",
+          "type": "string"
+        },
+        "parameters": {
+          "items": {
+            "$ref": "#/$defs/Parameter"
+          },
+          "maxItems": 32,
+          "title": "Parameters",
+          "type": "array"
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "title": "Operation",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -328,6 +353,29 @@
       "maxLength": 500,
       "title": "Note",
       "type": "string"
+    },
+    "driver": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Driver"
+    },
+    "operations": {
+      "maxProperties": 32,
+      "patternProperties": {
+        "^[A-Za-z0-9_-]{1,64}$": {
+          "$ref": "#/$defs/Operation"
+        }
+      },
+      "title": "Operations",
+      "type": "object"
     }
   },
   "required": [
@@ -377,6 +425,44 @@
           "n14xx": {
             "type": "null"
           }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "adapter"
+        ],
+        "properties": {
+          "adapter": {
+            "const": "plugin"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "driver"
+        ],
+        "properties": {
+          "driver": {
+            "type": "string"
+          }
+        }
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "operations"
+              ]
+            },
+            {
+              "required": [
+                "driver"
+              ]
+            }
+          ]
         }
       }
     }

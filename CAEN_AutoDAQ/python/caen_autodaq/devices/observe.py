@@ -6,10 +6,12 @@ from uuid import uuid4
 
 import numpy as np
 from labflow import tek
+from labflow.instruments import REQUESTS
 from labflow.topology import MONITORS
 from labflow.workspace import save
 
 from ..storage import now
+from . import plugins
 from .monitors import readback
 from .transports import identity
 
@@ -18,6 +20,7 @@ def capabilities(m):
     from labflow.campaign import Burst, Scope
 
     bounds = {
+        **{k: s.model_json_schema() for k, s in REQUESTS.items()},
         "configure": {"group": [0, 3], "threshold_adc": [0, 4095], "firmware": "non-DPP", "step": 1},
         "start": {
             "seconds": [1, 86400],
@@ -29,6 +32,7 @@ def capabilities(m):
     }
     return dict(
         adapter=m.adapter,
+        driver_script=m.driver,
         verification=m.verification,
         specifications=m.n14xx.model_dump(exclude={"verification"}) if m.n14xx else None,
         sources=m.sources,
@@ -38,13 +42,17 @@ def capabilities(m):
         actions={
             a: dict(
                 approval="operator"
-                if a in ("capture", "burst", "configure", "start", "stop")
+                if a in m.operations or a in (*REQUESTS, "capture", "burst", "configure", "start", "stop")
                 else "read",
-                limits=bounds.get(a, {}),
+                limits=m.operations[a].model_dump() if a in m.operations else bounds.get(a, {}),
             )
             for a in m.actions
         },
         readback={
+            "plugin": "Driver settings via identity and settings hooks",
+            "caen_dig2": "CUP, firmware type, ADC rate, Scope trigger configuration, enabled channels",
+            "visa_scope": "scope transfer settings and acquisition state",
+            "visa_awg": "outputs, shape, voltage, offset",
             "scope": "identity, CH scales, acquisition status, trigger mode",
             "generator": "identity, output state, frequency, voltage, offset",
             "dt5740": "board, configuration when idle",
@@ -126,6 +134,8 @@ def observe(hub, msg):
             at=now(), board=hub.board.require().info(), configuration=hub.board.refresh()["configuration"]
         )
     info = identity(dev, p, m.adapter, m.idn)
+    if isinstance(dev, plugins.Session):
+        return dict(at=now(), identity=info, settings=dev.settings(p, info))
     if m.adapter == "n14xx":
         if info != hub.links[key]["identity"]:
             raise OSError("N14xx identity changed, reconnect")
