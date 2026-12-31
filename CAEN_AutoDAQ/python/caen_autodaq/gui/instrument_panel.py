@@ -113,6 +113,9 @@ class InstrumentPanel(W.QWidget):
                 actions.addRow(self.level)
             if "identify" in self.ops:
                 self.button(actions, "identify", ui_text("查询身份"))
+            if "monitor" not in self.ops and "identify" in self.ops and self.adapter != "scpi":
+                self.refresh_status = action(ui_text("读取状态"), self.read_status)
+                actions.addRow(self.refresh_status)
             if "monitor" in self.ops:
                 self.button(actions, "monitor", ui_text("读取状态"))
             if "capture" in self.ops or "burst" in self.ops:
@@ -244,6 +247,20 @@ class InstrumentPanel(W.QWidget):
             g.tek.tek_request(g.graph.node(self.uid), op, args, g.bindings[self.uid], ui_text("手动"))
         except Exception as exc:
             self.desktop.note(exc)
+
+    def read_status(self):
+        from ..devices.client import rpc
+
+        g = self.desktop.canvas
+        key = g.link_id(g.graph.node(self.uid))
+        link = self.desktop.service_state["links"].get(key)
+        if not link or link["state"] != "ready":
+            return
+        self.desktop.submit(
+            lambda: rpc("readback", key=key, lease=link["lease"], timeout=50),
+            lambda _: self.desktop.note(key + " · " + ui_text("已读取状态")),
+            self.desktop.note,
+        )
 
     def upload_options(self):
         path, _ = W.QFileDialog.getOpenFileName(
@@ -421,6 +438,13 @@ class InstrumentPanel(W.QWidget):
                 if self.adapter == "dt5740"
                 else (asjson(g.tek_status) if mine else ui_text("在画布绑定仪器后操作。"))
             )
+            if hasattr(self, "refresh_status"):
+                link = self.desktop.service_state["links"].get(g.link_id(n))
+                self.refresh_status.setEnabled(
+                    bool(link and link["state"] == "ready" and self.buttons["identify"].isEnabled())
+                )
+                if link and link.get("last", {}).get("settings") is not None and not g.task:
+                    text = asjson(link["last"])
             if self.adapter in MONITORS:
                 link = self.desktop.service_state["links"].get(g.link_id(n))
                 ready = link and link["state"] == "ready"

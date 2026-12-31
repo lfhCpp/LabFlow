@@ -1,5 +1,7 @@
 # 04 · LabFlow 驱动生成规范 v1
 
+[实物示意图协议与 MHV-4 示例](PANELS.md)
+
 通过 driver_contract 读取当前运行时结构。传入 instrument 和可选 device 可离线核对匹配关系和返回的文件名。发布文件还需满足下述来源、版本、端口等约定，保留型号与实物配置分离。检查不会安装文件或打开连接。
 
 适用 Linux / WSL Ubuntu、LabFlow 0.16。把本目录、仪器文件规范和具体型号的手册交给下一位开发者或 AI。发行和导入型号共用 adapter=plugin。简单 SCPI 查询只需 JSON，自定义协议参照 [Python 插件规范和可运行示例](PLUGINS.md)。脚本执行前须经本机信任。

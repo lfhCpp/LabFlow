@@ -145,8 +145,15 @@ class Workspace:
         legacy = {"amp", "csa", "detector", "dt5740", "generator", "scope", "splitter", "supply"}
         known = set(previous.get("seeded_ids", legacy if previous else ()))
         additions = LIBRARY.keys() - known
+        from .panels import seed_panels
+
+        panels = seed_panels(path, previous)
         drivers = seed_drivers(path, previous)
-        if additions or drivers != previous.get("seeded_drivers"):
+        if (
+            additions
+            or drivers != previous.get("seeded_drivers")
+            or panels != previous.get("seeded_panels")
+        ):
             for key in sorted(additions):
                 src = SEEDS / (key + ".instrument.json")
                 dst = folder / src.name
@@ -159,6 +166,7 @@ class Workspace:
                     previous,
                     version=1,
                     seeded_drivers=drivers,
+                    seeded_panels=panels,
                     seeded=True,
                     seeded_ids=sorted(known | additions),
                 ),
@@ -187,8 +195,12 @@ class Workspace:
             return False
         folder = self.path / "Instruments"
         sig = sorted(
-            (p.name, s.st_mtime_ns, s.st_size)
-            for p in [*folder.glob("*.instrument.json"), *(self.path / "Drivers").glob("*.py")]
+            (p.relative_to(self.path).as_posix(), s.st_mtime_ns, s.st_size)
+            for p in [
+                *folder.glob("*.instrument.json"),
+                *(self.path / "Drivers").glob("*.py"),
+                *(self.path / "Panels").glob("*/*"),
+            ]
             if (s := p.lstat())
         )
         if not force and self.signature == sig:

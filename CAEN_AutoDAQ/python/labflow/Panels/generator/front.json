@@ -1,0 +1,93 @@
+{
+  "format": "labflow.panel.v1",
+  "instrument": "generator",
+  "side": "front",
+  "file": "front.png",
+  "points": {
+    "CH1": [
+      0.715,
+      0.8523077
+    ],
+    "CH2": [
+      0.888,
+      0.8523077
+    ],
+    "TRIG OUT": [
+      0.463,
+      0.8538462
+    ]
+  },
+  "displays": [
+    {
+      "source": "settings",
+      "field": "SOUR1:VOLT",
+      "rect": [
+        0.288,
+        0.2692308,
+        0.141,
+        0.1
+      ],
+      "mode": "text"
+    },
+    {
+      "source": "settings",
+      "field": "SOUR1:FREQ",
+      "rect": [
+        0.093,
+        0.2692308,
+        0.187,
+        0.1
+      ],
+      "unit": "Hz"
+    },
+    {
+      "source": "settings",
+      "field": "OUTP1:STAT",
+      "rect": [
+        0.437,
+        0.2692308,
+        0.132,
+        0.1
+      ],
+      "mode": "flag"
+    },
+    {
+      "source": "settings",
+      "field": "SOUR2:VOLT",
+      "rect": [
+        0.288,
+        0.5046154,
+        0.141,
+        0.1
+      ],
+      "mode": "text"
+    },
+    {
+      "source": "settings",
+      "field": "SOUR2:FREQ",
+      "rect": [
+        0.093,
+        0.5046154,
+        0.187,
+        0.1
+      ],
+      "unit": "Hz"
+    },
+    {
+      "source": "settings",
+      "field": "OUTP2:STAT",
+      "rect": [
+        0.437,
+        0.5046154,
+        0.132,
+        0.1
+      ],
+      "mode": "flag"
+    }
+  ],
+  "max_age_s": 30,
+  "sources": [
+    "https://download.tek.com/manual/077148801_AFG31000_Series_Programmer_Manual.pdf#page=178",
+    "https://www.tek.com/en/products/signal-generators/arbitrary-function-generator/afg31000"
+  ]
+}

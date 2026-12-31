@@ -1,0 +1,89 @@
+{
+  "format": "labflow.panel.v1",
+  "instrument": "dg1000z",
+  "side": "front",
+  "file": "front.png",
+  "points": {
+    "CH1": [
+      0.715,
+      0.8523077
+    ],
+    "CH2": [
+      0.888,
+      0.8523077
+    ]
+  },
+  "displays": [
+    {
+      "source": "settings",
+      "field": ":SOUR1:VOLT",
+      "rect": [
+        0.288,
+        0.2692308,
+        0.141,
+        0.1
+      ],
+      "mode": "text"
+    },
+    {
+      "source": "settings",
+      "field": ":SOUR1:FUNC",
+      "rect": [
+        0.093,
+        0.2692308,
+        0.187,
+        0.1
+      ],
+      "mode": "text"
+    },
+    {
+      "source": "settings",
+      "field": ":OUTP1",
+      "rect": [
+        0.437,
+        0.2692308,
+        0.132,
+        0.1
+      ],
+      "mode": "flag"
+    },
+    {
+      "source": "settings",
+      "field": ":SOUR2:VOLT",
+      "rect": [
+        0.288,
+        0.5046154,
+        0.141,
+        0.1
+      ],
+      "mode": "text"
+    },
+    {
+      "source": "settings",
+      "field": ":SOUR2:FUNC",
+      "rect": [
+        0.093,
+        0.5046154,
+        0.187,
+        0.1
+      ],
+      "mode": "text"
+    },
+    {
+      "source": "settings",
+      "field": ":OUTP2",
+      "rect": [
+        0.437,
+        0.5046154,
+        0.132,
+        0.1
+      ],
+      "mode": "flag"
+    }
+  ],
+  "max_age_s": 30,
+  "sources": [
+    "https://www.rigol.com/dam/global/downloads/brochures/en/program-guide/waveform-generators/DG1000Z_ProgrammingGuide_EN.pdf#page=187",
+    "https://www.rigol.com/dam/global/downloads/brochures/en/quick-guide/waveform-generators/DG1000Z_QuickGuide_CN-EN.pdf"
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "format": "labflow.panel.v1",
+  "instrument": "mhv4",
+  "side": "front",
+  "file": "front.png",
+  "points": {
+    "HV0": [
+      0.5047619,
+      0.1407407
+    ],
+    "HV1": [
+      0.5047619,
+      0.2111111
+    ],
+    "HV2": [
+      0.5047619,
+      0.2814815
+    ],
+    "HV3": [
+      0.5047619,
+      0.3518519
+    ],
+    "NTC0": [
+      0.825,
+      0.1450617
+    ],
+    "NTC1": [
+      0.825,
+      0.1876543
+    ],
+    "NTC2": [
+      0.825,
+      0.2302469
+    ],
+    "NTC3": [
+      0.825,
+      0.2728395
+    ]
+  },
+  "displays": [
+    {
+      "channel": 0,
+      "field": "voltage_raw",
+      "unit": "V",
+      "polarity": "polarity_raw",
+      "rect": [
+        0.0738095,
+        0.1648148,
+        0.2285714,
+        0.0419753
+      ]
+    },
+    {
+      "channel": 1,
+      "field": "voltage_raw",
+      "unit": "V",
+      "polarity": "polarity_raw",
+      "rect": [
+        0.0738095,
+        0.2950617,
+        0.2285714,
+        0.0419753
+      ]
+    },
+    {
+      "channel": 2,
+      "field": "voltage_raw",
+      "unit": "V",
+      "polarity": "polarity_raw",
+      "rect": [
+        0.0738095,
+        0.4253086,
+        0.2285714,
+        0.0419753
+      ]
+    },
+    {
+      "channel": 3,
+      "field": "voltage_raw",
+      "unit": "V",
+      "polarity": "polarity_raw",
+      "rect": [
+        0.0738095,
+        0.5555556,
+        0.2285714,
+        0.0419753
+      ]
+    }
+  ],
+  "max_age_s": 30,
+  "sources": [
+    "https://www.mesytec.com/products/nuclear-physics/MHV-4.html",
+    "https://www.mesytec.com/products/datasheets/MHV-4.pdf#page=2"
+  ]
+}

@@ -169,6 +169,7 @@ def driver_contract(instrument=None, device=None):
     from caen_autodaq.devices.observe import capabilities
 
     from .devices import DeviceProfile
+    from .panels import Panel
     from .topology import ACTIONS
 
     out = dict(schema="labflow.driver.v1", installed=False, connected=False)
@@ -180,6 +181,8 @@ def driver_contract(instrument=None, device=None):
             instrument=Instrument.model_json_schema(),
             device=DeviceProfile.model_json_schema(),
             actions=ACTIONS,
+            panel=Panel.model_json_schema(),
+            panel_guide="docs/drivers-v1/PANELS.md",
             plugin=dict(
                 path="Drivers/<driver>.py",
                 interface="Optional shared panel, transport and standard actions. Omit for custom operations.",

@@ -1,0 +1,61 @@
+{
+  "format": "labflow.panel.v1",
+  "instrument": "ds1000z",
+  "side": "front",
+  "file": "front.png",
+  "points": {
+    "CH1": [
+      0.305,
+      0.8584615
+    ],
+    "CH2": [
+      0.438,
+      0.8584615
+    ],
+    "CH3": [
+      0.571,
+      0.8584615
+    ],
+    "CH4": [
+      0.704,
+      0.8584615
+    ]
+  },
+  "displays": [
+    {
+      "source": "settings",
+      "field": ":TRIG:STAT",
+      "rect": [
+        0.08,
+        0.5461538,
+        0.244,
+        0.1061538
+      ],
+      "mode": "text"
+    },
+    {
+      "source": "settings",
+      "field": ":WAV:SOUR",
+      "rect": [
+        0.332,
+        0.5461538,
+        0.244,
+        0.1061538
+      ],
+      "mode": "text"
+    }
+  ],
+  "max_age_s": 30,
+  "sources": [
+    "https://www.rigol.com/dam/global/downloads/brochures/en/program-guide/oscilloscopes/DS1000Z_ProgrammingGuide_EN.pdf#page=242",
+    "https://www.rigol.com/dam/global/downloads/brochures/en/user-manual/oscillosopes/DS1000Z_UserGuide_EN.pdf"
+  ],
+  "waveform": {
+    "rect": [
+      0.088,
+      0.2153846,
+      0.488,
+      0.2615385
+    ]
+  }
+}

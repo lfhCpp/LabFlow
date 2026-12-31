@@ -643,6 +643,7 @@ class Desktop(Projects, W.QMainWindow):
 
     def tick(self):
         self.poll_devices()
+        self.canvas.sync_readings()
         self.poll_raw()
         try:
             message = self.canvas.tasks.analysis.collect(self.space)

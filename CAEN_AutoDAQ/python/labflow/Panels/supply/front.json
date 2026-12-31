@@ -1,0 +1,17 @@
+{
+  "format": "labflow.panel.v1",
+  "instrument": "supply",
+  "side": "front",
+  "file": "front.png",
+  "points": {
+    "HV": [
+      0.5,
+      0.5265589
+    ]
+  },
+  "displays": [],
+  "max_age_s": 30,
+  "sources": [
+    "LabFlow 0.5 内置端口声明，须核对实物"
+  ]
+}

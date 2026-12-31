@@ -1,0 +1,156 @@
+{
+  "format": "labflow.panel.v1",
+  "instrument": "n1471",
+  "side": "front",
+  "file": "front.png",
+  "points": {
+    "HV0": [
+      0.5402778,
+      0.1880342
+    ],
+    "HV1": [
+      0.5402778,
+      0.3282051
+    ],
+    "HV2": [
+      0.5402778,
+      0.4683761
+    ],
+    "HV3": [
+      0.5402778,
+      0.608547
+    ],
+    "INTERLOCK": [
+      0.1861111,
+      0.7632479
+    ]
+  },
+  "displays": [
+    {
+      "source": "channel",
+      "field": "IMON_uA",
+      "rect": [
+        0.7486111,
+        0.191453,
+        0.2194444,
+        0.0444444
+      ],
+      "channel": 0,
+      "unit": "µA"
+    },
+    {
+      "source": "channel",
+      "field": "VMON_V",
+      "rect": [
+        0.7486111,
+        0.142735,
+        0.2194444,
+        0.0461538
+      ],
+      "channel": 0,
+      "unit": "V",
+      "polarity": "polarity"
+    },
+    {
+      "source": "channel",
+      "field": "IMON_uA",
+      "rect": [
+        0.7486111,
+        0.3316239,
+        0.2194444,
+        0.0444444
+      ],
+      "channel": 1,
+      "unit": "µA"
+    },
+    {
+      "source": "channel",
+      "field": "VMON_V",
+      "rect": [
+        0.7486111,
+        0.282906,
+        0.2194444,
+        0.0461538
+      ],
+      "channel": 1,
+      "unit": "V",
+      "polarity": "polarity"
+    },
+    {
+      "source": "channel",
+      "field": "IMON_uA",
+      "rect": [
+        0.7486111,
+        0.4717949,
+        0.2194444,
+        0.0444444
+      ],
+      "channel": 2,
+      "unit": "µA"
+    },
+    {
+      "source": "channel",
+      "field": "VMON_V",
+      "rect": [
+        0.7486111,
+        0.4230769,
+        0.2194444,
+        0.0461538
+      ],
+      "channel": 2,
+      "unit": "V",
+      "polarity": "polarity"
+    },
+    {
+      "source": "channel",
+      "field": "IMON_uA",
+      "rect": [
+        0.7486111,
+        0.6119658,
+        0.2194444,
+        0.0444444
+      ],
+      "channel": 3,
+      "unit": "µA"
+    },
+    {
+      "source": "channel",
+      "field": "VMON_V",
+      "rect": [
+        0.7486111,
+        0.5632479,
+        0.2194444,
+        0.0461538
+      ],
+      "channel": 3,
+      "unit": "V",
+      "polarity": "polarity"
+    },
+    {
+      "source": "settings",
+      "field": "interlock",
+      "rect": [
+        0.7541667,
+        0.7769231,
+        0.2013889,
+        0.0538462
+      ],
+      "mode": "text"
+    },
+    {
+      "source": "settings",
+      "field": "alarm",
+      "rect": [
+        0.7541667,
+        0.882906,
+        0.2013889,
+        0.0538462
+      ]
+    }
+  ],
+  "max_age_s": 30,
+  "sources": [
+    "https://caen.it/products/n1471/",
+    "https://www.cns.s.u-tokyo.ac.jp/gitlab/mitimasa/sharaq13/uploads/e94dfbb5ec71d6ba188d92adab0bf96c/N1471_rev25.pdf#page=33"
+  ]
+}

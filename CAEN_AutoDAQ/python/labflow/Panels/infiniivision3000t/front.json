@@ -1,0 +1,61 @@
+{
+  "format": "labflow.panel.v1",
+  "instrument": "infiniivision3000t",
+  "side": "front",
+  "file": "front.png",
+  "points": {
+    "CH1": [
+      0.305,
+      0.8584615
+    ],
+    "CH2": [
+      0.438,
+      0.8584615
+    ],
+    "CH3": [
+      0.571,
+      0.8584615
+    ],
+    "CH4": [
+      0.704,
+      0.8584615
+    ]
+  },
+  "displays": [
+    {
+      "source": "settings",
+      "field": ":WAV:FORM",
+      "rect": [
+        0.08,
+        0.5461538,
+        0.244,
+        0.1061538
+      ],
+      "mode": "text"
+    },
+    {
+      "source": "settings",
+      "field": ":WAV:SOUR",
+      "rect": [
+        0.332,
+        0.5461538,
+        0.244,
+        0.1061538
+      ],
+      "mode": "text"
+    }
+  ],
+  "max_age_s": 30,
+  "sources": [
+    "https://www.keysight.com/us/en/assets/9023-40024/miscellaneous/3kT_X-Series_prog_guide.pdf#page=1132",
+    "https://www.keysight.com/eg/en/assets/9018-04184/service-manuals/9018-04184.pdf"
+  ],
+  "waveform": {
+    "rect": [
+      0.088,
+      0.2153846,
+      0.488,
+      0.2615385
+    ]
+  }
+}

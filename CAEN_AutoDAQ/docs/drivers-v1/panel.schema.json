@@ -1,0 +1,213 @@
+{
+  "$defs": {
+    "Display": {
+      "additionalProperties": false,
+      "properties": {
+        "rect": {
+          "items": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "title": "Rect",
+          "type": "array"
+        },
+        "source": {
+          "default": "channel",
+          "enum": [
+            "channel",
+            "settings",
+            "acquisition",
+            "capture"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "channel": {
+          "anyOf": [
+            {
+              "maximum": 4095,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Channel"
+        },
+        "field": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f<>]+$",
+          "title": "Field",
+          "type": "string"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x1f<>]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "polarity": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Polarity"
+        },
+        "mode": {
+          "default": "number",
+          "enum": [
+            "number",
+            "text",
+            "count",
+            "flag"
+          ],
+          "title": "Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rect",
+        "field"
+      ],
+      "title": "Display",
+      "type": "object"
+    },
+    "Region": {
+      "additionalProperties": false,
+      "properties": {
+        "rect": {
+          "items": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "title": "Rect",
+          "type": "array"
+        }
+      },
+      "required": [
+        "rect"
+      ],
+      "title": "Region",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "waveform": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Region"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "format": {
+      "const": "labflow.panel.v1",
+      "title": "Format",
+      "type": "string"
+    },
+    "instrument": {
+      "pattern": "^[A-Za-z0-9_-]{1,64}$",
+      "title": "Instrument",
+      "type": "string"
+    },
+    "side": {
+      "enum": [
+        "front",
+        "back"
+      ],
+      "title": "Side",
+      "type": "string"
+    },
+    "file": {
+      "pattern": "^[a-zA-Z0-9_-]{1,80}\\.(png|webp|jpeg|jpg)$",
+      "title": "File",
+      "type": "string"
+    },
+    "points": {
+      "maxProperties": 128,
+      "patternProperties": {
+        "^[^\\x00-\\x1f<>]+$": {
+          "items": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "propertyNames": {
+        "maxLength": 64,
+        "minLength": 1
+      },
+      "title": "Points",
+      "type": "object"
+    },
+    "displays": {
+      "items": {
+        "$ref": "#/$defs/Display"
+      },
+      "maxItems": 128,
+      "title": "Displays",
+      "type": "array"
+    },
+    "max_age_s": {
+      "default": 30,
+      "maximum": 300,
+      "minimum": 1,
+      "title": "Max Age S",
+      "type": "integer"
+    },
+    "sources": {
+      "items": {
+        "maxLength": 1024,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 16,
+      "minItems": 1,
+      "title": "Sources",
+      "type": "array"
+    }
+  },
+  "required": [
+    "format",
+    "instrument",
+    "side",
+    "file",
+    "points",
+    "sources"
+  ],
+  "title": "Panel",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

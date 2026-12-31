@@ -1,5 +1,7 @@
 # Python 驱动与波形接口 / Python drivers and waveforms
 
+[实物示意图协议与读数绑定 / Instrument illustrations](PANELS.md)
+
 ## 统一加载 / One loader
 
 发行版和自行导入的可控仪器都使用 adapter=plugin。实验根目录选定后，LabFlow 将初始脚本放进 Drivers/。仪器定义中的 driver 指定唯一脚本基名。设备服务协议 16 使用同一加载器、连接租约、身份核验和状态同步。脚本可以共用，面板里按型号分别启停。未选择根目录时，独立程序使用安装目录中的同一套定义和脚本。

@@ -89,6 +89,7 @@ class Card(W.QGraphicsPathItem):
         self.setPen(G.QPen(G.QColor("#afc6d4"), 1.4))
         self.setToolTip(n.name + " · " + n.id + "\n" + model.note + "\n" + n.note)
         self.photo = False
+        self.meters = []
         pins = {}
         side = view.panel.sides.get(n.id, "front")
         if side and view.transform().m11() >= 1.25:
@@ -96,22 +97,45 @@ class Card(W.QGraphicsPathItem):
 
             try:
                 root = view.panel.host.space.path
-                self.photo = face(root, n.kind, side)
+                self.photo = face(root, n.kind, side, [p.name for p in model.ports], details=True)
                 if not self.photo and n.id not in view.panel.sides:
-                    self.photo = face(root, n.kind, "back")
+                    self.photo = face(root, n.kind, "back", [p.name for p in model.ports], details=True)
             except Exception as exc:
-                self.setToolTip(ui_text("照片不可用 · ") + str(exc))
+                self.setToolTip(ui_text("示意图不可用 · ") + str(exc))
         start = 79
         if self.photo:
-            _, pix, pins = self.photo
+            _, pix, pins, self.art = self.photo
             photo = W.QGraphicsPixmapItem(pix, self)
             photo.setAcceptedMouseButtons(Qt.NoButton)
             photo.setTransformationMode(Qt.SmoothTransformation)
-            ratio = min(212 / pix.width(), 200 / pix.height())
+            ratio = min(212 / pix.width(), 395 / pix.height())
             photo.setScale(ratio)
             pw, ph = pix.width() * ratio, pix.height() * ratio
             photo.setPos((226 - pw) / 2, 67)
             start += ph
+            self.trace_item = None
+            if self.art.waveform:
+                x, y, w, h = self.art.waveform.rect
+                self.trace_item = W.QGraphicsPathItem(self)
+                self.trace_item.setPos(photo.x() + pw * x, 67 + ph * y)
+                self.trace_item.setAcceptedMouseButtons(Qt.NoButton)
+                self.trace_item.setPen(G.QPen(G.QColor("#ffda54"), 0.9))
+                self.trace_size = pw * w, ph * h
+                self.trace_stamp = None
+            for field in self.art.displays:
+                x, y, w, h = field.rect
+                meter = W.QGraphicsSimpleTextItem(self)
+                font = G.QFont("DejaVu Sans Mono")
+                font.setPixelSize(32)
+                meter.setFont(font)
+                meter.setBrush(G.QColor("#ff8274"))
+                meter.setAcceptedMouseButtons(Qt.NoButton)
+                self.meters.append(
+                    (meter, photo.x() + pw * (x + w / 2), 67 + ph * (y + h / 2), pw * w, ph * h)
+                )
+            if self.meters or self.trace_item:
+                self.freshness = text(self, "", 12, start - 9, 204, "#6d7e88", 10)
+                start += 16
         count = [0, 0]
         width = 226
         used = {w.output for w in view.panel.graph.cables if w.source == n.id}
@@ -122,7 +146,9 @@ class Card(W.QGraphicsPathItem):
             if p.name in pins:
                 x, y = pins[p.name]
                 socket = PortItem(self, p, photo.x() + pw * x, 67 + ph * y)
-                socket.setRect(-4.5, -4.5, 9, 9)
+                socket.setRect(-6, -6, 12, 12)
+                socket.setBrush(G.QColor(255, 255, 255, 14))
+                socket.setPen(G.QPen(G.QColor(COLORS[p.signal]), 1.6))
                 socket.setFlag(socket.GraphicsItemFlag.ItemIgnoresTransformations, False)
                 view.ports[socket.key] = socket
                 continue
@@ -137,7 +163,7 @@ class Card(W.QGraphicsPathItem):
                 t.setX(width - 14 - t.boundingRect().width())
         box = G.QPainterPath()
         height = start - 5 + max(count) * 25
-        if len(model.ports) > 8:
+        if len(model.ports) > 8 and len(pins) < len(model.ports):
             text(
                 self,
                 ui_text("可展开 · 共 {} 个端口").format(len(model.ports))
@@ -163,6 +189,52 @@ class Card(W.QGraphicsPathItem):
         rule.setPen(G.QPen(G.QColor("#dde6ec")))
         rule.setAcceptedMouseButtons(Qt.NoButton)
         self.ready = True
+
+    def readings(self, link):
+        from labflow.panels import readings, sample
+
+        data = {}
+        if self.trace_item is not None:
+            _, data = sample(link, self.art)
+            stamp = data.get("at")
+            if stamp != self.trace_stamp:
+                self.trace_stamp = stamp
+                path = G.QPainterPath()
+                bins = data.get("envelope", [])
+                if len(bins) > 1:
+                    w, h = self.trace_size
+                    lo = min(a for a, b in bins)
+                    hi = max(b for a, b in bins)
+                    for idx, (a, b) in enumerate(bins):
+                        x = w * idx / (len(bins) - 1)
+                        for v in (a, b):
+                            y = h * (hi - v) / (hi - lo) if hi > lo else h / 2
+                            if idx == 0 and v == a:
+                                path.moveTo(x, y)
+                            else:
+                                path.lineTo(x, y)
+                self.trace_item.setPath(path)
+
+        state, values = readings(link, self.art)
+        caption = {
+            "": ui_text("暂无读数"),
+            "stale": ui_text("读数已过期"),
+            "invalid": ui_text("读数待核对"),
+            "busy": ui_text("任务执行中"),
+            "partial": ui_text("部分读数待核对"),
+        }.get(state, ui_text("回读时间 · ") + state)
+        if data.get("envelope"):
+            capture = data["capture"]
+            caption = f"CH{capture['channel']} · {capture['points']} pts · {state}"
+        self.freshness.setText(caption)
+        for (meter, x, y, w, h), v in zip(self.meters, values, strict=True):
+            if meter.text() == v:
+                continue
+            meter.setText(v)
+            rect = meter.boundingRect()
+            scale = min(w / rect.width(), h / rect.height()) * 0.92
+            meter.setScale(scale)
+            meter.setPos(x - rect.width() * scale / 2, y - rect.height() * scale / 2)
 
     def paint(self, painter, option, widget=None):
         painter.setBrush(self.brush())
@@ -492,6 +564,29 @@ class Canvas(W.QWidget):
             status = self.status(n)
             card.state.setText(status_text(status))
             card.state.setBrush(G.QColor("#167456" if n.id in self.bindings else "#687589"))
+
+        self.sync_readings()
+
+    def sync_readings(self):
+        for node in self.graph.nodes:
+            card = self.view.cards.get(node.id)
+            if card and card.photo and (card.meters or card.trace_item):
+                link = (
+                    None
+                    if self.host.service_error
+                    else self.host.service_state["links"].get(self.link_id(node))
+                )
+                if not self.host.service_error and any(
+                    b.source == "acquisition" for b in card.art.displays
+                ):
+                    serial = self.bindings.get(node.id)
+                    if serial and self.adapter(node) and node.kind not in self.host.disabled:
+                        link = (
+                            self.host.service_state.get("acquisitions", {})
+                            .get(node.kind, {})
+                            .get(serial, link)
+                        )
+                card.readings(link)
 
     def link_id(self, n):
         serial = self.bindings.get(n.id)

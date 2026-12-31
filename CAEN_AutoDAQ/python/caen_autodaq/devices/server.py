@@ -23,6 +23,34 @@ from .client import endpoint
 from .transports import transport
 
 
+def capture_preview(action, result, identity):
+    """Publish compact metadata and the first window of an already verified archive."""
+    values = {
+        k: result[k] for k in ("points", "events", "rows", "channels", "channel", "dt_s") if k in result
+    }
+    snapshot = dict(at=now(), identity=identity, capture=values)
+    if action in ("capture", "capture_frame") and result.get("trace") == "volts":
+        try:
+            import numpy as np
+            from labflow.inputs import waveform_window
+
+            row = max(0, result.get("rows", 1) - 1) if action == "capture" else 0
+            window = waveform_window(result["path"], row, "volts", count=8192)
+            if window["unit"] != "V" or window["serial"] != identity["serial"]:
+                return snapshot
+            samples = np.asarray(window["values"])
+            if len(samples) > 1 and np.isfinite(samples).all():
+                values["channel"] = window["event"]["channel_id"]
+                values["points"] = window["total_points"]
+                snapshot["envelope"] = [
+                    [float(chunk.min()), float(chunk.max())]
+                    for chunk in np.array_split(samples, min(160, len(samples)))
+                ]
+        except Exception as exc:
+            snapshot["preview_error"] = str(exc)[:160]
+    return snapshot
+
+
 class Hub:
     def __init__(self):
         self.board = plugins.Acquisition()
@@ -42,13 +70,37 @@ class Hub:
         self.events = (self.events + [dict(time=now(), message=text)])[-20:]
 
     def snapshot(self):
+        board = self.board.status()
+        acquisitions = {}
+        identity = board.get("board") or {}
+        if (
+            board.get("connected")
+            and identity.get("serial") is not None
+            and not board.get("needs_reconnect")
+        ):
+            data = {
+                k: board[k] for k in ("stage", "events", "rows", "event_unit", "seconds") if k in board
+            }
+            if data.get("seconds", 0) > 0 and "events" in data:
+                data["mean_rate"] = data["events"] / data["seconds"]
+            kind = self.board.model.id
+            data.setdefault("stage", "idle")
+            acquisitions[kind] = {
+                str(identity["serial"]): dict(
+                    instrument=kind,
+                    state="ready",
+                    identity=identity,
+                    last=dict(identity=identity, at=now(), acquisition=data),
+                )
+            }
         return dict(
             running=True,
-            protocol=16,
+            protocol=17,
             pid=os.getpid(),
             instance=self.boot,
             links=self.links.copy(),
-            caen=self.board.status(),
+            caen=board,
+            acquisitions=acquisitions,
             busy=self.gate.locked(),
             task=self.task[0] if self.task else None,
             events=self.events,
@@ -193,7 +245,14 @@ class Hub:
             if m.role == "n14xx":
                 result = dict(result, verification=self.links[key]["verification"])
             self.links[key] = dict(
-                self.links[key], state="ready", identity=info, verified_at=now(), last=result
+                self.links[key],
+                state="ready",
+                identity=info,
+                verified_at=now(),
+                last=result,
+                panel_capture=capture_preview(action, result, info)
+                if action in ("capture", "capture_frame", "capture_events") and action not in m.queries
+                else None,
             )
             self.note(key + " · " + action + " 完成")
             return result
@@ -300,7 +359,9 @@ class Hub:
                         if op == "readback"
                         else observe.screenshot(self, msg, confirm)
                     )
-                    self.links[key] = dict(self.links[key], last=result, verified_at=now())
+                    self.links[key] = dict(
+                        self.links[key], last=result, verified_at=now(), panel_capture=None
+                    )
                     self.note(key + " · " + op)
                     return result
                 except Exception as exc:

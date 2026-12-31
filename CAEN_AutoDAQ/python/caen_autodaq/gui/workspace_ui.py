@@ -395,7 +395,7 @@ def layout(p, library):
     )
     p.bind = button("plug", ui_text("绑定或解除设备"), p.binding, ui_text("绑定设备"), "secondary")
     p.photo_button = button(
-        "photo", ui_text("配置正面或背面照片与接线热点"), lambda: configure(p), ui_text("照片与接口")
+        "photo", ui_text("配置正面或背面示意图与接线热点"), lambda: configure(p), ui_text("示意图与接口")
     )
     p.expand = button(None, ui_text("显示或隐藏未使用的接口"), p.toggle_ports, ui_text("展开接口"))
     ops.addWidget(p.open_panel)

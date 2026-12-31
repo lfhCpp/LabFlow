@@ -1,10 +1,8 @@
 """Local face layouts. Normalized coordinates address ports by name, never by index."""
 
 import hashlib
-import re
 from pathlib import Path
 
-from labflow.topology import read_json
 from labflow.workspace import save
 from PySide6 import QtCore as C
 from PySide6 import QtGui as G
@@ -15,7 +13,7 @@ from .i18n import ui_text
 
 
 def load_image(path):
-    if path.is_symlink() or path.stat().st_size > 32_000_000:
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 32_000_000:
         raise ValueError(ui_text("请使用 32 MB 内的普通 PNG、JPG 或 WebP"))
     reader = G.QImageReader(str(path))
     reader.setAutoTransform(True)
@@ -31,26 +29,23 @@ def load_image(path):
     )
     pix = G.QPixmap.fromImage(reader.read())
     if pix.isNull():
-        raise ValueError(ui_text("无法加载照片"))
+        raise ValueError(ui_text("无法加载示意图"))
     return pix
 
 
-def face(root, kind, side):
+def face(root, kind, side, ports=None, *, details=False):
+    from labflow.panels import read_panel
+
     if not root:
         return None
     folder = root / "Panels" / kind
     f = folder / (side + ".json")
     if not f.is_file():
         return None
-    data = read_json(f)
-    if not re.fullmatch(r"[a-f0-9]{64}\.(?:jpg|jpeg|png|webp)", data["file"]):
-        raise ValueError(ui_text("照片路径无效"))
-    points = data["points"]
-    for x, y in points.values():
-        if not (0 <= x <= 1 and 0 <= y <= 1):
-            raise ValueError(ui_text("坐标越界"))
-    path = folder / data["file"]
-    return path, load_image(path), points
+    spec = read_panel(f, kind, side, ports)
+    path = folder / spec.file
+    result = (path, load_image(path), spec.points)
+    return (*result, spec) if details else result
 
 
 class MapView(W.QGraphicsView):
@@ -88,13 +83,15 @@ class Editor(W.QDialog):
         self.side = side
         self.path = self.image = None
         self.points = {}
-        old = face(panel.host.space.path, kind, side)
+        self.kind = kind
+        self.spec = None
+        old = face(panel.host.space.path, kind, side, details=True)
         if old:
-            self.path, self.image, self.points = old
+            self.path, self.image, self.points, self.spec = old
         box = W.QVBoxLayout(self)
         bar = W.QHBoxLayout()
         box.addLayout(bar)
-        bar.addWidget(action(ui_text("选择照片"), self.pick))
+        bar.addWidget(action(ui_text("选择示意图"), self.pick))
         self.ports = W.QComboBox()
         self.ports.addItems([p.name for p in panel.graph.catalog[kind].ports])
         bar.addWidget(self.ports, 1)
@@ -114,14 +111,15 @@ class Editor(W.QDialog):
     def pick(self):
         path, _ = W.QFileDialog.getOpenFileName(
             self,
-            ui_text("选择面板照片"),
+            ui_text("选择面板示意图"),
             "",
-            ui_text("照片 (*.jpg *.jpeg *.png *.webp *.JPG *.JPEG *.PNG)"),
+            ui_text("示意图 (*.jpg *.jpeg *.png *.webp *.JPG *.JPEG *.PNG)"),
         )
         if path:
             try:
                 self.image = load_image(Path(path))
                 self.path = Path(path)
+                self.spec = None
                 self.points = {}
                 self.redraw()
             except Exception as exc:
@@ -132,7 +130,7 @@ class Editor(W.QDialog):
         scene.clear()
         self.hint.setText(
             ui_text(
-                "选择端口后点击照片定位，再点可移动。已定位 {} 个。保存后应用于本目录同型号节点。"
+                "选择端口后点击示意图定位，再点可移动。已定位 {} 个。保存后应用于本目录同型号节点。"
             ).format(len(self.points))
         )
         if not self.image:
@@ -155,14 +153,28 @@ class Editor(W.QDialog):
     def commit(self):
         try:
             if not self.path:
-                raise ValueError(ui_text("请先选择照片"))
+                raise ValueError(ui_text("请先选择示意图"))
+            if self.folder.is_symlink() or self.folder.parent.is_symlink():
+                raise ValueError(ui_text("示意图路径无效"))
             self.folder.mkdir(parents=True, exist_ok=True)
             data = self.path.read_bytes()
             target = self.folder / (hashlib.sha256(data).hexdigest() + self.path.suffix.lower())
+            if target.is_symlink():
+                raise ValueError(ui_text("示意图路径无效"))
             if not target.exists():
                 with target.open("xb") as f:
                     f.write(data)
-            save(self.folder / (self.side + ".json"), dict(file=target.name, points=self.points))
+            from labflow.panels import Panel
+
+            obj = (
+                self.spec.model_dump()
+                if self.spec
+                else dict(
+                    format="labflow.panel.v1", instrument=self.kind, side=self.side, sources=["Local"]
+                )
+            )
+            obj.update(file=target.name, points=self.points)
+            save(self.folder / (self.side + ".json"), Panel.model_validate(obj).model_dump())
             self.accept()
         except Exception as exc:
             self.hint.setText(str(exc))
@@ -178,27 +190,29 @@ def configure(panel):
         choice, ok = W.QInputDialog.getItem(
             panel,
             ui_text("面板视图"),
-            ui_text("放大到 125% 自动显示照片"),
+            ui_text("放大到 125% 自动显示示意图"),
             [
+                ui_text("实物示意图"),
+                ui_text("普通卡片"),
+                ui_text("背面示意图"),
                 ui_text("编辑正面"),
                 ui_text("编辑背面"),
-                ui_text("显示正面"),
-                ui_text("显示背面"),
-                ui_text("仅卡片"),
             ],
             0,
             False,
         )
         if not ok:
             return
-        side = "back" if choice in (ui_text("编辑背面"), ui_text("显示背面")) else "front"
+        side = "back" if choice in (ui_text("编辑背面"), ui_text("背面示意图")) else "front"
         if choice in (ui_text("编辑正面"), ui_text("编辑背面")) and not Editor(panel, kind, side).exec():
             return
-        if choice != ui_text("仅卡片") and not face(panel.host.space.path, kind, side):
+        if choice != ui_text("普通卡片") and not face(
+            panel.host.space.path, kind, side, [p.name for p in panel.graph.catalog[kind].ports]
+        ):
             raise ValueError(ui_text("请先编辑对应面板"))
-        panel.sides[uid] = side if choice != ui_text("仅卡片") else None
+        panel.sides[uid] = side if choice != ui_text("普通卡片") else None
         view = panel.view
-        if view.transform().m11() < 1.25 and choice != ui_text("仅卡片"):
+        if view.transform().m11() < 1.25 and choice != ui_text("普通卡片"):
             view.resetTransform()
             view.scale(1.5, 1.5)
         view.render_graph()
