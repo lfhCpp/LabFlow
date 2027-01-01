@@ -14,7 +14,7 @@ LabFlow is an Ubuntu desktop workbench for detector experiments. Draw the signal
 |---|---|
 | LabFlow | Topology, logical channels, experiment relationships, approvals and records. A sync label records intent only |
 | Device service and plugins | Shared GUI, CLI and MCP connections, per-device locking, supported readbacks and alerts |
-| Independent DAQ and analysis | WaveDAQ captures data and Analysis Studio reads archives. Multi-board synchronization and verification require a capable DAQ backend |
+| Independent DAQ and analysis | The device service captures data. WaveDAQ and Analysis Studio are optional. Multi-board synchronization and verification require a capable DAQ backend |
 | Codex or another agent | Plans experiments, reviews evidence and selects the next step. Local monitoring needs no model calls |
 
 ## Run on Ubuntu
@@ -56,6 +56,8 @@ Press **A** on the canvas to place a model, **Ctrl+D** to duplicate a node or **
 | `./LabFlow agent agent_handoff` | Read the running desktop’s experiment context |
 | `./LabFlow --help` | List CLI commands |
 
+On a machine dedicated to acquisition and analysis, use `./LabFlow --install-headless` to omit Qt. The regular `./LabFlow --install` includes desktop support.
+
 ## Instruments and analysis
 
 - The canvas and offline analysis do not need the CAEN SDK. Physical CAEN DT5740 acquisition requires the official Linux SDK and the C++ extension. Check firmware compatibility before capture.
@@ -68,6 +70,10 @@ Press **A** on the canvas to place a model, **Ctrl+D** to duplicate a node or **
 - [CAEN and mesytec setup](CAEN_AutoDAQ/docs/drivers-v1/NIM.md) covers the shared N14xx driver (N1410, N1419, N1470, N1471, N1471H), verification levels, NIM monitoring and [supervised controls](CAEN_AutoDAQ/docs/drivers-v1/CONTROLS.md), MPR-16 wiring and hardware acceptance.
 - LabFlow includes definitions for Tektronix MDO3000/4000 oscilloscopes and AFG31000 generators. Store model definitions in `Instruments/` and individual connection profiles in `Devices/` under the experiment root.
 - Import CoMPASS ROOT data or open a closed LabFlow HDF5 archive. Inspect noise, shape pulses, fit spectra and review coincidences. Verify the sampling interval before specifying shaping times in microseconds.
+
+Double-click a digitizer to open its control panel. Connect and bind the DT5740, set the duration, event target and idle timeout, then confirm the capture. Open WaveDAQ for live plots. Existing projects retain their software nodes and wiring. Third-party software and MCP imports remain available.
+
+[Analysis plugins](CAEN_AutoDAQ/docs/drivers-v1/ANALYSIS.md) live under `AnalysisPlugins/` in the experiment root. Discover baseline, CR-RC and trapezoidal shaping with `get_capabilities(topic="plugins")`. Use `analyze(operation="plugin", params=...)` on archived traces without opening Analysis Studio. CR-RC defaults to 0.5 µs and requires a verified timebase. Trapezoid rise and flat lengths use samples.
 
 ## Connect an agent
 

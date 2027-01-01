@@ -283,9 +283,7 @@ def header(host, outer):
         "plug", ui_text("设备连接管理"), host.manage_devices, ui_text("连接管理"), "accent"
     )
     bar.addWidget(host.find_devices)
-    host.stop = button(
-        None, ui_text("停止采集"), lambda: host.wave().do("stop"), ui_text("停止采集"), "stop"
-    )
+    host.stop = button(None, ui_text("停止采集"), host.stop_capture, ui_text("停止采集"), "stop")
     host.stop.hide()
     bar.addWidget(host.stop)
     host.end = button(None, ui_text("结束当前记录"), host.end_record, ui_text("中止记录"), "stop")

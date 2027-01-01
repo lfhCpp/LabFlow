@@ -16,7 +16,7 @@
 
 首次启动选择实验根目录。将一个型号的 JSON 放入 Instruments，双击节点打开自动面板。橙色接线仅作警告。Codex 通过 MCP 读取上下文并发起运行。其余规范见 [01 仪器文件](docs/instrument-v1/README.md)、[02 实验上下文](docs/CONTEXT.md)、[03 实验记录](docs/RUN_RECORD.md)。
 
-LabFlow 管理画布、插件与 MCP 服务，实验决策交给外部智能体。采集在独立的 WaveDAQ 窗口中进行，离线分析在 Analysis Studio 进程中进行。三个入口均可单独启动。
+LabFlow 管理画布、插件与 MCP 服务，实验决策交给外部智能体。设备服务独立采集，画布与 WaveDAQ 共用会话。可按需打开 WaveDAQ 或 Analysis Studio。Agent 能直接调用[波形分析插件](docs/drivers-v1/ANALYSIS.md)。
 
 ```bash
 bash scripts/labflow gui

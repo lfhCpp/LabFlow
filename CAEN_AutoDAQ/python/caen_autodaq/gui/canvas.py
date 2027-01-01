@@ -778,7 +778,8 @@ class Canvas(W.QWidget):
     def models(self):
         from labflow.software import BUILTINS
 
-        return BUILTINS | self.host.space.models | self.graph.custom | self.graph.definitions
+        models = self.host.space.models | self.graph.custom | self.graph.definitions
+        return {key: model for key, model in models.items() if key not in BUILTINS}
 
     def adapter(self, node):
         model = self.graph.catalog[node.kind]
@@ -1273,7 +1274,11 @@ class Canvas(W.QWidget):
             self.message(e)
 
     def add_model(self, raw):
+        from labflow.software import BUILTINS
+
         model = Instrument.model_validate(raw)
+        if model.id in BUILTINS:
+            raise ValueError(ui_text("同名仪器已存在"))
         self.check_edit()
         if self.host.space.path:
             from uuid import uuid4

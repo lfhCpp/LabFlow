@@ -30,7 +30,7 @@ class Found:
             ui_text("仅对已确认支持 SCPI 的仪器使用。将发送 *IDN? 并登记核对后的设备。")
         )
         row.addWidget(self.quick)
-        row.addWidget(action(ui_text("用 Codex 适配驱动"), self.driver))
+        row.addWidget(action(ui_text("请 Agent 适配驱动"), self.driver))
         row.addStretch()
         self.found_hint = label()
         self.found_hint.setObjectName("muted")
@@ -82,7 +82,7 @@ class Found:
             (
                 ui_text("已匹配 ") + " / ".join(matches)
                 if matches
-                else ui_text("待核对型号，可请 Codex 适配")
+                else ui_text("待核对型号，可请 Agent 适配")
             )
             + ui_text(" · 仅对 SCPI 仪器点击连接，将发送 *IDN?")
         )
@@ -128,7 +128,7 @@ class Found:
         if info.get("address") == self.controls["address"].text().strip():
             row = info
         dlg = W.QDialog(self)
-        dlg.setWindowTitle(ui_text("Codex · 从官方手册生成驱动"))
+        dlg.setWindowTitle(ui_text("Agent · 从官方手册生成驱动"))
         f = W.QFormLayout(dlg)
         vendor = W.QLineEdit(row.get("manufacturer", ""))
         model = W.QLineEdit(row.get("model", ""))
@@ -137,17 +137,27 @@ class Found:
         goal = W.QLineEdit()
         goal.setMaxLength(300)
         f.addRow(ui_text("需要的功能（可选）"), goal)
-        f.addRow(label(ui_text("留空时按仪器主要用途核对。Codex 会列出可读、可控制和缺失的功能。")))
-        f.addRow(action(ui_text("交给 Codex"), dlg.accept, True))
-        if not dlg.exec():
+        f.addRow(label(ui_text("留空时按仪器主要用途核对。Agent 会列出可读、可控制和缺失的功能。")))
+        buttons = W.QHBoxLayout()
+        buttons.addWidget(action(ui_text("复制 Agent 请求"), dlg.accept, True))
+        open_thread = action(ui_text("打开实验会话"), lambda: dlg.done(2))
+        open_thread.setToolTip(ui_text("在 Codex 桌面端继续本实验"))
+        buttons.addWidget(open_thread)
+        f.addRow(buttons)
+        choice = dlg.exec()
+        if not choice:
             return
         v, m = vendor.text().strip(), model.text().strip()
         if not v or not m or max(len(v), len(m)) > 64:
             return self.output.setPlainText(ui_text("请填写准确厂商与型号"))
         task = draft(v, m, goal.text().strip())
+        if choice == W.QDialog.DialogCode.Accepted:
+            W.QApplication.clipboard().setText(task)
+            self.output.setPlainText(ui_text("已复制驱动请求，请粘贴到 Agent 对话中。"))
+            return
         try:
             self.host.canvas.tasks.chat(task)
-            self.output.setPlainText(ui_text("请在实验的 Codex 对话中确认请求。"))
+            self.output.setPlainText(ui_text("请在实验会话中确认请求。"))
         except Exception as exc:
             self.output.setPlainText(str(exc))
 

@@ -14,7 +14,7 @@ LabFlow 是面向探测器实验的 Ubuntu 桌面工作台。在画布上描述�
 |---|---|
 | LabFlow | 保存拓扑、逻辑通道、实验关系、授权与操作记录。画布上的同步标记只记录声明 |
 | 设备服务与插件 | GUI、CLI 和 MCP 复用连接，按设备互斥，按插件能力监测和告警 |
-| 独立 DAQ 与分析软件 | WaveDAQ 采集，Analysis Studio 处理归档。多板同步执行与验证留给支持它的 DAQ 后端 |
+| 独立 DAQ 与分析软件 | 设备服务负责采集，WaveDAQ 和 Analysis Studio 按需打开。多板同步执行与验证留给支持它的 DAQ 后端 |
 | Codex 等智能体 | 规划实验、读取证据、判断下一步。设备监测无需持续调用模型 |
 
 ## 在 Ubuntu 上运行
@@ -56,6 +56,8 @@ cd LabFlow
 | `./LabFlow agent agent_handoff` | 读取当前桌面工作台的实验交接信息 |
 | `./LabFlow --help` | 查看命令行选项 |
 
+仅运行采集和分析时可用 `./LabFlow --install-headless` 安装，省去 Qt。常规 `./LabFlow --install` 仍包含桌面界面。
+
 ## 仪器与分析
 
 - 画布与离线分析无需 CAEN SDK。用 CAEN DT5740 实物采集需要安装官方 Linux SDK 并编译 C++ 扩展，采集前应核实固件兼容性。
@@ -68,6 +70,10 @@ cd LabFlow
 - [CAEN 与 mesytec 接入说明](CAEN_AutoDAQ/docs/drivers-v1/NIM.md)包含 N14xx 系列统一驱动（N1410、N1419、N1470、N1471、N1471H）、三级验证、N1081B 监测与[逐型号控制范围](CAEN_AutoDAQ/docs/drivers-v1/CONTROLS.md)、MPR-16 接线和现场验收步骤。
 - 内置泰克 MDO3000/4000 示波器和 AFG31000 信号发生器定义。型号文件放入实验根目录的 `Instruments/`，每台实物的连接配置放入 `Devices/`。
 - 可导入 CoMPASS ROOT 数据，或打开已关闭的 LabFlow HDF5 归档，检查噪声、进行数字成形、拟合能谱和分析符合事件。使用微秒指定成形时间前，先核实采样间隔。
+
+双击采集卡打开控制面板。DT5740 在连接管理中只读连接并绑定后，可直接设置时长、目标事件数和空闲超时，确认后开始存盘。需要看实时波形时再打开 WaveDAQ。旧工程保留软件节点和接线，新工程仍支持导入第三方软件和 MCP。
+
+[分析插件](CAEN_AutoDAQ/docs/drivers-v1/ANALYSIS.md)放在实验根目录的 `AnalysisPlugins/`。通过 `get_capabilities(topic="plugins")` 查找基线、CR-RC 和梯形成形，用 `analyze(operation="plugin", params=...)` 处理归档波形。无需启动 Analysis Studio。CR-RC 默认 0.5 µs，须提供可靠的采样间隔。梯形的上升和平顶长度按采样点指定。
 
 ## 接入智能体
 

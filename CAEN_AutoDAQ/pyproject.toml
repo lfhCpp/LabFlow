@@ -7,10 +7,11 @@ version="1.0.0rc1"
 license="Apache-2.0"
 license-files=["LICENSE","NOTICE","THIRD_PARTY_NOTICES.md","TRADEMARKS.md","DISCLAIMER.md"]
 requires-python=">=3.11"
-dependencies=["numpy>=2","scipy>=1.13","h5py>=3.11","matplotlib>=3.9","uproot>=5","scikit-optimize>=0.10","PySide6-Essentials>=6.7","pyqtgraph>=0.13","jsonschema>=4","mcp>=1.24,<2","pydantic>=2.12","pyvisa>=1.14","pyvisa-py>=0.8","pyusb>=1.3","pyserial>=3.5","websockets>=15,<17","zeroconf>=0.145,<1","ifaddr"]
+dependencies=["numpy>=2","scipy>=1.13","h5py>=3.11","matplotlib>=3.9","uproot>=5","scikit-optimize>=0.10","jsonschema>=4","mcp>=1.24,<2","pydantic>=2.12","pyvisa>=1.14","pyvisa-py>=0.8","pyusb>=1.3","pyserial>=3.5","websockets>=15,<17","zeroconf>=0.145,<1","ifaddr"]
 [project.optional-dependencies]
+gui=["PySide6-Essentials>=6.7","pyqtgraph>=0.13"]
 dig2=["caen-felib>=1.4,<2"]
-dev=["pytest","ruff","pybind11>=2.13","cmake>=3.20","clang-format","caen-libs>=3.3,<4"]
+dev=["PySide6-Essentials>=6.7","pyqtgraph>=0.13","pytest","ruff","pybind11>=2.13","cmake>=3.20","clang-format","caen-libs>=3.3,<4"]
 [project.scripts]
 labflow="caen_autodaq.cli:main"
 autodaq="caen_autodaq.cli:main"

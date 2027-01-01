@@ -70,7 +70,8 @@ def test_photo_wiring(tmp_path, monkeypatch):
         node = p.apply("add", kind=key, x=0, y=270)
         w.open_panel(node)
         assert w.panels[node].software_panel
-        sw = p.apply("add", kind="app_studio", x=310, y=270)
+        app_key = p.add_model(definition("plot_tool", "Plot", "software", "波形").model_dump())
+        sw = p.apply("add", kind=app_key, x=310, y=270)
         assert p.apply("wire", source=node, output="输出", target=sw, input="波形")
         assert Layout.model_validate_json(p.graph.model_dump_json()) == p.graph
     finally:
@@ -100,12 +101,27 @@ def test_workspace_controls(tmp_path, monkeypatch):
         app.processEvents()
         assert p.left.isVisible()
         p.search.setFocus()
-        p.search.setText("analysis")
+        assert not {"app_studio", "app_wavedaq"} & p.models().keys()
+        p.search.setText("DT5740")
         QTest.keyClick(p.search, C.Qt.Key_Return)
         app.processEvents()
-        assert len(p.graph.nodes) == 1 and p.graph.nodes[0].kind == "app_studio"
-        assert p.desc.toPlainText().count("Analysis Studio") == 1
-        assert not p.bind.isVisible() and not p.photo_button.isVisible()
+        assert len(p.graph.nodes) == 1 and p.graph.nodes[0].kind == "dt5740"
+        uid = p.graph.nodes[0].id
+        card = p.view.cards[uid]
+        pos = p.view.mapFromScene(card.mapToScene(40, 20))
+        QTest.mouseDClick(p.view.viewport(), C.Qt.LeftButton, pos=pos)
+        QTest.mouseRelease(p.view.viewport(), C.Qt.LeftButton, pos=pos)
+        app.processEvents()
+        panel = w.panels[uid]
+        assert panel.isVisible() and {"start", "stop"} <= panel.buttons.keys()
+        assert not panel.buttons["start"].isEnabled()
+        assert w.daq is None
+        with pytest.raises(PermissionError):
+            w.dispatch(dict(action="start", seconds=1))
+        assert w.daq is None
+        panel.close()
+        w.activateWindow()
+        app.processEvents()
         p.view.zoom(1.4)
         assert p.zoom_value.text() == "140%"
         p.view.fit()
@@ -204,5 +220,33 @@ def test_reuse_and_quick_placement(tmp_path, monkeypatch):
         assert p.filename == str(file)
     finally:
         p.dirty = False
+        w.close()
+        app.processEvents()
+
+
+def test_legacy_workflow_still_opens(tmp_path, monkeypatch):
+    monkeypatch.setenv("LABFLOW_SETTINGS", str(tmp_path / "Settings.json"))
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    from caen_autodaq.gui import W, Window
+    from labflow.software import BUILTINS
+    from labflow.topology import Layout
+
+    app = W.QApplication.instance() or W.QApplication([])
+    layout, a = Layout().edit("add", installed=BUILTINS, kind="app_wavedaq", x=0, y=0)
+    layout, b = layout.edit("add", installed=BUILTINS, kind="app_studio", x=400, y=0)
+    layout, _ = layout.edit("wire", source=a, output="波形", target=b, input="波形")
+    path = tmp_path / "legacy.json"
+    path.write_text(layout.model_dump_json())
+    w = Window()
+    try:
+        w.select_root(tmp_path / "lab")
+        w.canvas.new(str(path))
+        assert w.canvas.graph.cables == layout.cables
+        assert not BUILTINS.keys() & w.canvas.models().keys()
+        w.open_panel(a)
+        assert w.panels[a].software_panel and w.daq is None
+    finally:
+        w.canvas.dirty = False
         w.close()
         app.processEvents()

@@ -90,7 +90,14 @@ class InstrumentPanel(W.QWidget):
             if self.adapter == "dt5740":
                 from . import present
 
-                self.go = action(ui_text("打开 WaveDAQ"), lambda: present(desktop.wave()), True)
+                self.add(actions, "seconds", ui_text("采集时长  s"), 1, 86400, 30)
+                self.add(actions, "target_events", ui_text("目标事件"), 0, 10**9, 0)
+                self.add(actions, "idle_timeout_s", ui_text("空闲超时  s"), 0, 86400, 0)
+                for key in ("target_events", "idle_timeout_s"):
+                    self.commands[key].setSpecialValueText(ui_text("不限"))
+                self.button(actions, "start", ui_text("开始存盘"))
+                self.button(actions, "stop", ui_text("停止采集"))
+                self.go = action(ui_text("打开 WaveDAQ"), lambda: present(desktop.wave()))
                 actions.addRow(self.go)
             self.custom = {}
             if m.operations:
@@ -244,6 +251,15 @@ class InstrumentPanel(W.QWidget):
                 if op == "identify"
                 else {k: w.currentText() if k == "shape" else w.value() for k, w in self.commands.items()}
             )
+            if self.adapter == "dt5740" and op in ("start", "stop"):
+                from .acquisition import dispatch
+
+                state = self.desktop.session.status()
+                if not state["connected"] or str(state["board"]["serial"]) != g.bindings.get(self.uid):
+                    raise PermissionError(ui_text("设备绑定失效"))
+                plan = {k: v or None for k, v in args.items()} if op == "start" else {}
+                dispatch(self.desktop, self.desktop, dict(action=op, **plan), remote=False)
+                return
             if op in self.model.operations:
                 args = {}
                 for arg in self.model.operations[op].parameters:
@@ -478,6 +494,8 @@ class InstrumentPanel(W.QWidget):
                         and not self.desktop.active
                     )
                 )
+            if self.adapter == "dt5740":
+                self.buttons["stop"].setEnabled(bool(g.bindings.get(n.id) and self.desktop.active))
             text = (
                 asjson(self.desktop.acquisition_status())
                 if self.adapter == "dt5740"

@@ -10,11 +10,13 @@ if [[ ${1:-} == --lang ]]; then
 fi
 : "${AUTODAQ_HOME:=$HOME/.local/share/caen-autodaq}"
 export AUTODAQ_HOME
-if [[ ${1:-} == --install ]]; then
+if [[ ${1:-} == --install || ${1:-} == --install-headless ]]; then
+    package="$project"
+    if [[ $1 == --install ]]; then package="${project}[gui]"; fi
     if [[ ! -x "$AUTODAQ_HOME/venv/bin/python" ]]; then
         "${PYTHON:-python3}" -m venv "$AUTODAQ_HOME/venv"
     fi
-    exec "$AUTODAQ_HOME/venv/bin/python" -m pip install "$project"
+    exec "$AUTODAQ_HOME/venv/bin/python" -m pip install "$package"
 fi
 if [[ ! -x "$AUTODAQ_HOME/venv/bin/python" && -z ${VIRTUAL_ENV:-} ]]; then
     echo "Run $root/LabFlow --install first, or activate a virtual environment with the dependencies." >&2
@@ -22,7 +24,7 @@ if [[ ! -x "$AUTODAQ_HOME/venv/bin/python" && -z ${VIRTUAL_ENV:-} ]]; then
     exit 1
 fi
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then
-    printf '%s\n' 'LabFlow [--lang zh|en] [command]' '  --lang zh|en    Desktop language for this launch / 本次启动的界面语言' '  --install       Install Python dependencies / 安装 Python 依赖' ''
+    printf '%s\n' 'LabFlow [--lang zh|en] [command]' '  --lang zh|en    Desktop language for this launch / 本次启动的界面语言' '  --install       Install desktop dependencies / 安装桌面版依赖' '  --install-headless  Install without Qt / 安装无界面版依赖' ''
 fi
 if [[ ${1:-} == mcp && $# == 1 ]]; then
     set -- mcp --compact

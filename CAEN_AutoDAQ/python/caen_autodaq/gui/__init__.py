@@ -169,7 +169,7 @@ class Desktop(Projects, W.QMainWindow):
         if self.job or (self.daq and self.daq.job):
             raise RuntimeError(ui_text("请等待任务结束"))
         if "dt5740" in disabled and self._session and self.session.state["connected"]:
-            raise RuntimeError(ui_text("请先断开 WaveDAQ"))
+            raise RuntimeError(ui_text("请先断开采集卡"))
         if any(n.kind in disabled and n.id in self.canvas.bindings for n in self.canvas.graph.nodes):
             raise RuntimeError(ui_text("请先解除设备绑定"))
         if "dt5740" in disabled and self.daq:
@@ -585,10 +585,20 @@ class Desktop(Projects, W.QMainWindow):
                 return self.canvas.remote(msg)
             if op == "status":
                 return self.session.status()
-            return self.wave().dispatch(msg)
+            from .acquisition import dispatch
+
+            return dispatch(self, self, msg)
         except Exception as exc:
             self.note(ui_text("AI · 请求未执行 · ") + str(exc)[:180])
             raise
+
+    def stop_capture(self):
+        from .acquisition import dispatch
+
+        try:
+            dispatch(self, self, {"action": "stop"}, remote=False)
+        except Exception as exc:
+            self.note(str(exc))
 
     def submit(self, fn, done, failed):
         if self.busy or self.job or (self.daq and self.daq.job):
@@ -600,11 +610,16 @@ class Desktop(Projects, W.QMainWindow):
     def sync(self):
         running = self._session and self.session.state["active"]
         self.stop.setVisible(bool(running))
-        status = (
-            self.daq.status.text()
-            if self.daq and (running or self.session.state["connected"])
-            else ui_text("就绪")
-        )
+        state = self.session.state if self._session else {}
+        status = ui_text("已连接" if state.get("connected") else "就绪")
+        if running:
+            status = (
+                ui_text("服务通信异常，采集状态未知，请现场核实")
+                if state.get("stage") == "unknown"
+                else ui_text("{}   ·   {} 行    {} MB/s").format(
+                    state["stage"], f"{state['rows']:,}", f"{state.get('MBps', 0):.2f}"
+                )
+            )
         if self.canvas.task:
             status = ui_text("执行中 · ") + self.canvas.tek_status["operation"]
         svc = self.service_state
@@ -768,7 +783,7 @@ class Desktop(Projects, W.QMainWindow):
         if self.space.run:
             self.note(ui_text("请先结束本次记录"))
             return e.ignore()
-        if self.busy or self.job or (self.daq and (self.daq.job or self.session.state["active"])):
+        if self.busy or self.job or self.active or (self.daq and self.daq.job):
             self.note(ui_text("请先停止并等待任务结束"))
             return e.ignore()
         if not self.canvas.discard():

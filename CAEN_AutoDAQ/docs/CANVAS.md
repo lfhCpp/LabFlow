@@ -56,7 +56,7 @@ bash scripts/labflow gui configs/wiring.example.json
 
 在 MCP 进程设置 AUTODAQ_PERMISSION=supervised，在桌面勾选“监督模式”，按弹窗逐次核对。Tek 主动操作还需在启动 GUI 的环境设置相同权限。不要将客户端超时理解成设备已停止，也不要盲目重发指令。
 
-- 双击 DT5740 并在 WaveDAQ 中只读连接后，在画布选中对应节点，点“绑定”并核对序列号。可查询 status、board、configuration。start 需指定整秒 seconds，configure 指定 group、threshold。AI 请求启停、改阈值须确认。现场可直接点“停止采集”。详见[会话边界](SESSION_SAFETY.md)。
+- 在连接管理中只读连接 DT5740，绑定节点并核对序列号。双击节点即可设置时长、目标事件和空闲超时并启停采集。波形预览可按需打开 WaveDAQ。可查询 status、board、configuration。start 需指定整秒 seconds，configure 指定 group、threshold。AI 请求启停、改阈值须确认。现场可直接点“停止采集”。详见[会话边界](SESSION_SAFETY.md)。
 - Tek 按[接入说明](TEK_LINUX.md)配置地址、序列号和固件。绑定仅记录目标，实际访问时核对身份。支持 identify，示波器 capture 和发生器 burst。核对弹窗中的仪器和操作条件后再决定是否批准。
 - 同一类型一次绑定一台。运行期间锁定画布编辑。带画布的 CAEN 采集和由画布发起的 Tek 任务保留实验快照。既有独立设备工具仍可用，建议优先通过节点调用以核对接线版本。
 

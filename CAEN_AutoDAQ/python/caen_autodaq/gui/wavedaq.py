@@ -374,105 +374,20 @@ class Workbench(W.QMainWindow):
                 raise ValueError("invalid notice")
             self.note(prefix + " ".join(text.splitlines()))
             return {"displayed": True}
-        s = self.session
-        if self.owner and action in ("start", "configure"):
-            if self.owner.space.run and self.owner.space.run["state"] != "running":
-                raise PermissionError(ui_text("记录已暂停"))
-            if self.owner.canvas.tasks.token:
-                if remote:
-                    raise PermissionError(ui_text("请通过授权画布节点操作"))
-                self.owner.canvas.tasks.revoke()
-        if action == "status":
-            return s.status()
-        if action == "board":
-            return s.require().info()
-        if action == "configuration":
-            return s.refresh()["configuration"]
-        if self.busy:
-            raise RuntimeError(ui_text("操作确认中"))
+        from .acquisition import dispatch
+
+        result = dispatch(self, self.owner, msg, remote)
         if action == "connect":
-            result = s.connect(int(msg["usb"]))
-            self.usb.setValue(int(msg["usb"]))
-            self.current_threshold()
-            self.info.setPlainText(json.dumps(result, indent=2, ensure_ascii=False))
-            self.note(prefix + ui_text("已连接 · 只读"))
             self.tabs.setCurrentIndex(2)
-            if self.owner:
-                self.owner.canvas.sync()
-            return result
-        if action not in ("disconnect", "start", "stop", "configure"):
-            raise ValueError("unknown action")
-        if action == "stop" and not remote:
-            self.note(ui_text("请求停止"))
-            return s.stop()
-        if action != "disconnect" and not self.supervised.isChecked():
-            raise PermissionError(ui_text("请先选择监督模式"))
-        if action == "disconnect" and remote and not self.supervised.isChecked():
-            raise PermissionError(ui_text("监督模式未开启"))
-        if not s.state["connected"]:
-            raise RuntimeError(ui_text("未连接"))
-        serial = s.state["board"]["serial"]
-        if action != "stop":
-            s.refresh()
-        if action == "configure":
-            old = s.state["configuration"].get(f"g{msg['group']}_threshold")
-            if old is None:
-                raise ValueError(ui_text("不支持写入此组"))
-            msg["previous"] = old
-        self.busy = True
-        try:
-            if (
-                W.QMessageBox.question(
-                    self,
-                    ui_text("确认设备操作"),
-                    prefix
-                    + ui_text(
-                        "序列号 {}   {}\n请确认设备空闲及当前设置。启动后读取现有缓冲，不清空。"
-                    ).format(serial, asjson(msg)),
-                    W.QMessageBox.Yes | W.QMessageBox.No,
-                    W.QMessageBox.No,
-                )
-                != W.QMessageBox.Yes
-            ):
-                raise PermissionError(ui_text("操作已取消"))
-        finally:
-            self.busy = False
-        s.supervised = self.supervised.isChecked()
-        if action == "start":
-            if self.job:
-                raise RuntimeError(ui_text("等待离线任务结束"))
+        elif action == "start":
             self.duration.setValue(int(msg["seconds"]))
             self.target_events.setValue(int(msg.get("target_events") or 0))
             self.idle_timeout_s.setValue(int(msg.get("idle_timeout_s") or 0))
-            result = s.start(
-                int(msg["seconds"]),
-                serial,
-                target_events=msg.get("target_events"),
-                idle_timeout_s=msg.get("idle_timeout_s"),
-                topology=self.owner.canvas.snapshot()
-                if self.owner and self.owner.canvas.graph.nodes
-                else None,
-            )
             self.begin_preview(result)
-            if not self.studio:
-                self.tabs.setCurrentIndex(0)
-            self.note(prefix + ui_text("已请求开始采集"))
-        elif action == "stop":
-            result = s.stop()
-            self.note(prefix + ui_text("请求停止"))
+            self.tabs.setCurrentIndex(0)
         elif action == "configure":
-            result = s.threshold(int(msg["group"]), int(msg["threshold"]), serial)
             self.group.setValue(int(msg["group"]))
             self.current_threshold()
-            self.note(prefix + ui_text("阈值已回读"))
-            self.info.setPlainText(json.dumps(result, indent=2))
-        else:
-            s.close()
-            if self.owner:
-                self.owner.unbind_daq()
-            result = s.status()
-            self.note(prefix + ui_text("已断开"))
-            self.info.setPlainText(ui_text("设备未连接"))
         return result
 
     def clear_pair(self, *args):
