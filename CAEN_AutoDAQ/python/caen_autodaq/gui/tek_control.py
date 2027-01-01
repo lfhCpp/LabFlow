@@ -105,6 +105,7 @@ class TekControl(C.QObject):
             self.canvas.task = None
             self.canvas.abort.hide()
             self.canvas.tek_status.update(state="completed", result=result)
+            self.canvas.operation(node.id, op + " ✓", actor)
             self.host.note(
                 ui_text("{} · {} · {} 完成").format(actor, node.name, op)
                 + (ui_text(" · 已回读关断") if op == "burst" else "")
@@ -115,6 +116,7 @@ class TekControl(C.QObject):
             self.canvas.task = None
             self.canvas.abort.hide()
             self.canvas.tek_status.update(state="failed", error=str(error))
+            self.canvas.operation(node.id, op + " ⚠", actor)
             self.host.note(ui_text("{} · {} · {} 未完成，请核查现场状态").format(actor, node.name, op))
             self.canvas.sync()
 
@@ -126,6 +128,7 @@ class TekControl(C.QObject):
         self.canvas.tek_status = dict(
             node=node.id, operation=op, state="running", params=params, actor=actor
         )
+        self.canvas.operation(node.id, op + " …", actor)
         self.host.note(ui_text("{} · {} · {} 已提交").format(actor, node.name, op))
         self.canvas.sync()
         return self.canvas.tek_status

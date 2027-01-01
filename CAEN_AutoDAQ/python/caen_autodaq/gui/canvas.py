@@ -10,7 +10,7 @@ from PySide6 import QtGui as G
 from PySide6 import QtWidgets as W
 
 from ..storage import asjson
-from . import shortcuts
+from . import local_state, navigation, shortcuts
 from . import wiring_ui as wiring
 from . import workspace_ui as ui
 from .i18n import experiment_name, model_text, node_name, status_text, ui_text, warning_text
@@ -266,10 +266,11 @@ class Card(W.QGraphicsPathItem):
 
     def paint(self, painter, option, widget=None):
         painter.setBrush(self.brush())
+        live = self.uid in self.view.panel.ai_active
+        alarm = getattr(self, "alarm", False)
+        color = "#c33434" if alarm else "#1687e7" if live else ui.BLUE if self.isSelected() else "#bbc6d6"
         painter.setPen(
-            G.QPen(
-                G.QColor(ui.BLUE if self.isSelected() else "#bbc6d6"), 2 if self.isSelected() else 1.15
-            )
+            G.QPen(G.QColor(color), 2.8 if live or alarm else 2 if self.isSelected() else 1.15)
         )
         painter.drawPath(self.path())
 
@@ -395,7 +396,35 @@ class View(W.QGraphicsView):
         self.setFrameShape(W.QFrame.NoFrame)
         self.centerOn(0, 0)
         self.pending = None
+        self.guides = []
+        self.target = None
         self.scene().selectionChanged.connect(panel.selection)
+
+    def contextMenuEvent(self, event):
+        if self.pending:
+            self.cancel()
+        else:
+            navigation.context(self, event)
+
+    def cancel(self):
+        navigation.clear_guides(self)
+        if self.pending:
+            self.scene().removeItem(self.temp)
+            navigation.show_target(self, None)
+            self.pending = None
+        elif self.scene().mouseGrabberItem():
+            self.scene().mouseGrabberItem().ungrabMouse()
+            for card in self.cards.values():
+                card.setPos(card.rest)
+        else:
+            self.scene().clearSelection()
+            self.setDragMode(self.DragMode.ScrollHandDrag)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "welcome"):
+            self.welcome.adjustSize()
+            self.welcome.move(self.viewport().rect().center() - self.welcome.rect().center())
 
     def drawBackground(self, painter, rect):
         super().drawBackground(painter, rect)
@@ -480,7 +509,7 @@ class View(W.QGraphicsView):
             self.temp = self.scene().addPath(
                 G.QPainterPath(), G.QPen(G.QColor("#008479"), 2, Qt.DashLine)
             )
-            self.temp.setZValue(-2)
+            self.temp.setZValue(3)
             e.accept()
             return
         if e.button() == Qt.LeftButton and e.modifiers() & Qt.ShiftModifier and not item:
@@ -500,16 +529,26 @@ class View(W.QGraphicsView):
 
     def mouseMoveEvent(self, e):
         if self.pending:
-            self.temp.setPath(path(self.pending.scenePos(), self.mapToScene(e.position().toPoint())))
+            pin = navigation.nearby(self, e.position().toPoint())
+            navigation.show_target(self, pin)
+            self.temp.setPath(
+                path(
+                    self.pending.scenePos(),
+                    pin.scenePos() if pin else self.mapToScene(e.position().toPoint()),
+                )
+            )
             return
         super().mouseMoveEvent(e)
+        if e.buttons() & Qt.LeftButton:
+            navigation.align(self)
 
     def mouseReleaseEvent(self, e):
         if self.pending:
             a = self.pending
-            self.pending = None
             self.scene().removeItem(self.temp)
-            b = self.hit(e)
+            b = navigation.nearby(self, e.position().toPoint())
+            self.pending = None
+            navigation.show_target(self, None)
             if isinstance(b, PortItem):
                 if a.port.direction == "in":
                     a, b = b, a
@@ -523,12 +562,15 @@ class View(W.QGraphicsView):
             else:
                 self.panel.message(ui_text("请将连线拖到端口圆点上"))
             return
+        navigation.clear_guides(self)
         super().mouseReleaseEvent(e)
         if self.dragMode() == self.DragMode.RubberBandDrag:
             self.setDragMode(self.DragMode.ScrollHandDrag)
 
     def keyPressEvent(self, e):
-        if e.key() == Qt.Key_A and not e.modifiers():
+        if e.key() == Qt.Key_Escape:
+            self.cancel()
+        elif e.key() == Qt.Key_A and not e.modifiers():
             shortcuts.quick_add(self.panel)
         elif e.key() == Qt.Key_Delete:
             self.panel.remove()
@@ -537,12 +579,19 @@ class View(W.QGraphicsView):
 
     def render_graph(self):
         self.pending = None
+        self.target = None
+        self.guides.clear()
         self.scene().clear()
         self.cards = {}
         self.ports = {}
         self.bank_anchors = {}
         self.wires = {}
         g = self.panel.graph
+        if not g.nodes:
+            self.panel.recover_btn.setVisible(bool(local_state.drafts(self.panel)))
+            self.welcome.adjustSize()
+            self.welcome.move(self.viewport().rect().center() - self.welcome.rect().center())
+        self.welcome.setVisible(not g.nodes)
         bundles = g.bundles
         self.hidden = {k: r.id for r in g.groups if r.collapsed for k in r.members}
         self.visible = [
@@ -560,6 +609,7 @@ class View(W.QGraphicsView):
             if group.collapsed:
                 self.cards[group.id] = card = Folded(self, group)
                 self.scene().addItem(card)
+        navigation.separate(self)
         for group in [r for r in g.groups if not r.collapsed] + [
             r for r in g.relations if r.type == "synchronized"
         ]:
@@ -652,19 +702,20 @@ class View(W.QGraphicsView):
         for n in data["nodes"]:
             if n["id"] in self.hidden:
                 proxy = self.cards[self.hidden[n["id"]]]
-                p = C.QPointF(n["x"], n["y"]) + proxy.pos() - proxy.origin
+                p = C.QPointF(n["x"], n["y"]) + (proxy.pos() - proxy.rest)
             else:
-                p = self.cards[n["id"]].pos()
+                card = self.cards[n["id"]]
+                p = C.QPointF(n["x"], n["y"]) + (card.pos() - card.rest)
             n.update(x=p.x(), y=p.y())
         try:
             g = Layout.model_validate(data)
             if g != self.panel.graph:
                 self.panel.commit(g, ui_text("移动节点"), render=False)
-                for key in set(self.hidden.values()):
-                    self.cards[key].origin = self.cards[key].pos()
+                for card in self.cards.values():
+                    card.rest = card.pos()
         except ValueError as exc:
             self.panel.message(str(exc))
-            C.QTimer.singleShot(0, self.render_graph)
+            C.QTimer.singleShot(0, self, self.render_graph)
 
 
 class Canvas(W.QWidget):
@@ -679,6 +730,12 @@ class Canvas(W.QWidget):
         self.dirty = False
         self.filename = None
         self.history = []
+        self.future = []
+        self.draft = None
+        self.activity_log = {}
+        self.pulses = {}
+        self.ai_active = set()
+        self.ai_capture = None
         self.events = []
         self.task = None
         self.tek_status = {"state": "idle"}
@@ -761,6 +818,8 @@ class Canvas(W.QWidget):
         self.count.setToolTip(
             "\n".join(f"{k} · {', '.join(warning_text(x) for x in v)}" for k, v in warnings.items())
         )
+        for card in self.view.cards.values():
+            card.alarm = False
         alerts = [
             f"{key} · {link['alert'].get('reason', 'ALARM')}"
             for key, link in self.host.service_state["links"].items()
@@ -780,6 +839,8 @@ class Canvas(W.QWidget):
             out = link.get("output") or {}
             phase = out.get("phase", "")
             problem = alarm or status in ("状态未知", "请检查设备", "待检查")
+            if problem:
+                card.alarm = True
             if problem and not link.get("alert"):
                 alerts.append(n.name + " · " + status_text(status))
             if folded:
@@ -817,7 +878,44 @@ class Canvas(W.QWidget):
             state = self.view.cards[key].state
             state.setText("ALARM" if "ALARM" in info else " · ".join(sorted(set(info))))
             state.setBrush(G.QColor("#ba3030" if "ALARM" in info else "#167456"))
+        self.update_feedback()
+        self.view.viewport().update()
         self.sync_readings()
+
+    def operation(self, uid, label, actor="AI"):
+        if not any(n.id == uid for n in self.graph.nodes):
+            return
+        stamp = C.QTime.currentTime().toString("HH:mm:ss")
+        self.activity_log[uid] = (self.activity_log.get(uid, []) + [f"{stamp}  {actor} · {label}"])[-5:]
+        if actor == "AI":
+            import time
+
+            self.pulses[uid] = time.monotonic() + 1.6
+        self.update_feedback()
+        if uid == self.selected():
+            self.selection()
+
+    def update_feedback(self):
+        import time
+
+        now = time.monotonic()
+        self.pulses = {k: v for k, v in self.pulses.items() if v > now}
+        active = set(self.pulses)
+        if self.tek_status.get("state") == "running" and self.tek_status.get("actor") == "AI":
+            active.add(self.tek_status["node"])
+        software = self.host.software_result
+        if software.get("state") == "pending":
+            active.add(software["node"])
+        if self.ai_capture:
+            uid, serial = self.ai_capture
+            if self.host.active and self.bindings.get(uid) == serial and not self.host.service_error:
+                active.add(uid)
+            else:
+                self.ai_capture = None
+        visible = {self.view.hidden.get(k, k) for k in active}
+        if visible != self.ai_active:
+            self.ai_active = visible
+            self.view.viewport().update()
 
     def sync_readings(self):
         for node in self.graph.nodes:
@@ -874,7 +972,20 @@ class Canvas(W.QWidget):
                 return "已离线"
             if state.get("needs_reconnect"):
                 return "请检查设备"
-            return f"采集中 {state.get('rows', 0)}" if state["active"] else "在线"
+            if state["active"]:
+                count = state.get("events")
+                target = state.get("target_events")
+                unit = state.get("event_unit")
+                label = (
+                    "QDC"
+                    if unit == "qdc_hit"
+                    else wiring.t("触发", "triggers")
+                    if unit == "global_trigger"
+                    else wiring.t("事件", "events")
+                )
+                value = "—" if count is None else str(count)
+                return "采集中 " + (f"{value}/{target}" if target else value) + " " + label
+            return "在线"
         link = self.host.service_state["links"].get(self.link_id(n))
         if link:
             return {"ready": "已连接", "busy": "任务执行中", "unknown": "状态未知"}.get(
@@ -932,9 +1043,11 @@ class Canvas(W.QWidget):
     def commit(self, g, description, render=True):
         self.check_edit()
         self.history = (self.history + [self.graph])[-25:]
+        self.future.clear()
         self.graph = g
         self.bindings = {k: v for k, v in self.bindings.items() if any(n.id == k for n in g.nodes)}
         self.dirty = True
+        local_state.backup(self)
         if render:
             self.refresh()
         else:
@@ -964,17 +1077,21 @@ class Canvas(W.QWidget):
             self.message(exc)
             return None
 
-    def undo(self):
+    def undo(self, redo=False):
         try:
             self.check_edit()
         except ValueError as e:
             return self.message(e)
-        if not self.history:
+        src, dst = (self.future, self.history) if redo else (self.history, self.future)
+        if not src:
             return
-        old = self.history.pop()
-        self.commit(old, ui_text("已撤销"))
-        self.history.pop()
-        self.undo_btn.setEnabled(bool(self.history))
+        dst.append(self.graph)
+        self.graph = src.pop()
+        self.bindings = {n.id: self.bindings[n.id] for n in self.graph.nodes if n.id in self.bindings}
+        self.dirty = True
+        local_state.backup(self)
+        self.refresh()
+        self.host.note(wiring.t("已重做", "Redone") if redo else ui_text("已撤销"))
 
     def add(self, key, point=None):
         if point is None:
@@ -1239,6 +1356,8 @@ class Canvas(W.QWidget):
         if not path:
             return False
         self.filename = path
+        local_state.retire(self)
+        local_state.remember_view(self)
         shortcuts.remember(self)
         if self.host.space.path:
             try:
@@ -1292,7 +1411,14 @@ class Canvas(W.QWidget):
         except Exception as e:
             self.message(e)
 
-    def load_project(self, graph, journal, path):
+    def load_project(self, graph, journal, path, view_data=None):
+        local_state.remember_view(self)
+        local_state.retire(self)
+        self.activity_log.clear()
+        self.pulses.clear()
+        self.ai_active.clear()
+        self.ai_capture = None
+        self.future.clear()
         self.tasks.revoke()
         for panel in list(self.host.panels.values()):
             panel.close()
@@ -1316,12 +1442,13 @@ class Canvas(W.QWidget):
         self.graph = graph
         self.dirty = False
         self.refresh()
-        self.view.fit()
+        if not local_state.restore_view(self, view_data or local_state.read_view(self, path)):
+            self.view.fit()
         self.view.setFocus()
         shortcuts.remember(self)
         self.host.note(ui_text("已打开实验 · ") + graph.name)
 
-    def reuse(self, name):
+    def reuse(self, name, source=None):
         self.check_edit()
         self.host.poll_devices()
         svc = self.host.service_state
@@ -1343,9 +1470,19 @@ class Canvas(W.QWidget):
             raise ValueError(ui_text("先停止并核实设备操作"))
         if self.dirty and (self.filename or self.host.space.journal.folder):
             raise ValueError(ui_text("请先保存原实验的改动"))
-        journal, graph = self.host.space.journal.fork(self.host.space, self.graph, name)
+        origin = self.host.space.journal
+        template = self.graph
+        view = local_state.view_data(self)
+        if source:
+            from labflow.journal import Journal
+
+            origin = Journal()
+            origin.find(self.host.space.path, source)
+            template = Layout.model_validate(read_json(Path(source)))
+            view = local_state.read_view(self, source)
+        journal, graph = origin.fork(self.host.space, template, name)
         path = str(journal.folder / "topology.json")
-        self.load_project(graph, journal, path)
+        self.load_project(graph, journal, path, view)
         self.host.note(ui_text("已复用实验，请重新核对接线并绑定设备"))
         return dict(
             experiment_id=journal.meta["id"],
@@ -1354,14 +1491,14 @@ class Canvas(W.QWidget):
             reused_from=journal.meta["reused_from"],
         )
 
-    def reuse_dialog(self):
+    def reuse_dialog(self, source=None):
         try:
             self.check_edit()
             if not self.host.space.path:
                 self.host.choose_root()
             if not self.host.space.path:
                 return
-            if self.dirty and (self.filename or self.host.space.journal.folder):
+            if self.dirty and (source or self.filename or self.host.space.journal.folder):
                 if (
                     W.QMessageBox.question(self, ui_text("保存实验"), ui_text("保存当前实验画布吗？"))
                     != W.QMessageBox.Yes
@@ -1369,16 +1506,23 @@ class Canvas(W.QWidget):
                 ):
                     return
             revision = self.revision()
+            original = Layout.model_validate(read_json(Path(source))).name if source else self.graph.name
+            suffix = ui_text(" 副本")
+            proposal = original[:54] + suffix
+            idx = 2
+            while self.host.space.experiment(proposal).exists():
+                proposal = original[:49] + suffix + " " + str(idx)
+                idx += 1
             name, ok = W.QInputDialog.getText(
                 self,
                 ui_text("从当前实验新建…"),
                 ui_text("新实验名称（保留接线、参数和计划，重新绑定设备）"),
-                text=self.graph.name[:54] + ui_text(" 副本"),
+                text=proposal,
             )
             if ok:
                 if revision != self.revision():
                     raise ValueError(ui_text("画布已变化，请重新读取"))
-                self.reuse(name)
+                self.reuse(name, source)
         except Exception as exc:
             self.message(exc)
 
@@ -1456,6 +1600,7 @@ class Canvas(W.QWidget):
                 raise ValueError(ui_text("找不到对象"))
             self.host.show()
             self.host.raise_()
+            self.operation(msg["node"], wiring.t("定位", "Focus"))
             self.host.note(ui_text("AI · 定位 ") + msg["node"])
             return {"selected": msg["node"]}
         if msg["revision"] != self.revision():
@@ -1510,6 +1655,15 @@ class Canvas(W.QWidget):
             self.host.show()
             self.host.raise_()
             self.focus(key)
+            affected = set(keys)
+            for cable in graph.cables:
+                if cable.id in changed or cable.bundle in changed:
+                    affected.update((cable.source, cable.target))
+            for group in [*graph.groups, *graph.relations]:
+                if group.id in changed:
+                    affected.update(group.members)
+            for uid in affected:
+                self.operation(uid, op)
             return dict(
                 id=key,
                 ids=keys,
@@ -1545,15 +1699,22 @@ class Canvas(W.QWidget):
             if op in ("start", "configure") and self.tasks.token:
                 if self.tasks.permit["node"] != node.id:
                     raise PermissionError(ui_text("授权节点不匹配"))
-                return self.tasks.acquire(params, op)
-            if op == "configure":
-                self.tasks.revoke()
-            return self.host.dispatch(dict(action=op, **params))
+                result = self.tasks.acquire(params, op)
+            else:
+                if op == "configure":
+                    self.tasks.revoke()
+                result = self.host.dispatch(dict(action=op, **params))
+            if op == "start":
+                self.ai_capture = (node.id, serial)
+            self.operation(node.id, op)
+            return result
         if self.adapter(node) in ("scpi", *MONITORS):
             from ..devices.api import call
 
             key = self.link_id(node)
             if not key:
                 raise ValueError(ui_text("请重新连接"))
-            return call(key, op, params)
+            result = call(key, op, params)
+            self.operation(node.id, op)
+            return result
         return self.tek.tek_request(node, op, params, serial)

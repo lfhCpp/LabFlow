@@ -210,6 +210,9 @@ def header(host, outer):
     bar.addWidget(logo)
     bar.addWidget(title("LabFlow", "brand"))
     bar.addSpacing(17)
+    from . import local_state, navigation
+    from .wiring_ui import t
+
     recent = W.QMenu(ui_text("最近实验"), host)
     recent.setToolTipsVisible(True)
     recent.aboutToShow.connect(lambda: shortcuts.populate(recent, host.canvas))
@@ -220,6 +223,7 @@ def header(host, outer):
                 (ui_text("新建实验"), lambda: host.canvas.new(), "Ctrl+N"),
                 (ui_text("打开…"), lambda: host.canvas.open_file(), "Ctrl+O"),
                 recent,
+                (t("恢复未保存草稿…", "Recover draft…"), lambda: local_state.recover(host.canvas)),
                 (ui_text("从当前实验新建…"), lambda: host.canvas.reuse_dialog()),
                 (ui_text("保存"), lambda: host.canvas.save(), "Ctrl+S"),
                 (ui_text("另存为…"), lambda: host.canvas.save(True), "Ctrl+Shift+S"),
@@ -235,6 +239,8 @@ def header(host, outer):
             ui_text("编辑"),
             [
                 (ui_text("撤销"), lambda: host.canvas.undo(), "Ctrl+Z"),
+                (t("重做", "Redo"), lambda: host.canvas.undo(True), "Ctrl+Y"),
+                (t("查找定位…", "Find on canvas…"), lambda: navigation.find(host.canvas), "Ctrl+F"),
                 (ui_text("快速添加"), lambda: shortcuts.quick_add(host.canvas)),
                 (ui_text("复制仪器"), lambda: host.canvas.duplicate(), "Ctrl+D"),
                 (ui_text("编辑属性"), lambda: host.canvas.edit()),
@@ -398,6 +404,47 @@ def layout(p, library):
     )
     line.addWidget(p.tasks.toggle_button)
     mid.addWidget(p.view, 1)
+    from . import local_state
+    from .wiring_ui import t
+
+    welcome = p.view.welcome = W.QWidget(p.view)
+    welcome.setStyleSheet(
+        "QWidget {background:transparent} QPushButton {text-align:left; padding:7px 14px; color:#4b5c72} QPushButton:hover {background:#e4edfb;color:#204fa8}"
+    )
+    intro = W.QVBoxLayout(welcome)
+    intro.addWidget(
+        button(
+            "plus",
+            ui_text("快速添加 · A"),
+            lambda: shortcuts.quick_add(p),
+            t("添加仪器    A", "Add instrument    A"),
+        )
+    )
+    intro.addWidget(
+        button(
+            "folder",
+            ui_text("打开实验"),
+            p.open_file,
+            t("打开实验    Ctrl+O", "Open experiment    Ctrl+O"),
+        )
+    )
+    recent = menu(t("最近实验与复用", "Recent and reuse"), [])
+    recent.setIcon(icon("log"))
+    recent.setIconSize(C.QSize(17, 17))
+    recent.menu().aboutToShow.connect(lambda: shortcuts.populate(recent.menu(), p))
+    intro.addWidget(recent)
+    p.recover_btn = button(
+        "undo",
+        t("恢复草稿", "Recover draft"),
+        lambda: local_state.recover(p),
+        t("恢复草稿", "Recover draft"),
+        "secondary",
+    )
+    intro.addWidget(p.recover_btn)
+    p.recover_btn.setVisible(bool(local_state.drafts(p)))
+    for i in range(intro.count()):
+        intro.itemAt(i).widget().setFocusPolicy(Qt.NoFocus)
+    welcome.adjustSize()
     mid.addWidget(p.tasks)
     p.right, col = panel(body, "right")
     p.right.setFixedWidth(264)
@@ -658,6 +705,10 @@ def inspect(p, colors, signals):
         if uid in p.bindings:
             details += row(ui_text("序列号"), p.bindings[uid])
         html += table(details)
+        if p.activity_log.get(uid):
+            html += sub(ui_text("操作记录")) + "<br>".join(
+                escape(s) for s in reversed(p.activity_log[uid])
+            )
         for direction, t in [("in", ui_text("输入")), ("out", ui_text("输出"))]:
             ports = [port for port in m.ports if port.direction == direction]
             if ports:

@@ -112,6 +112,8 @@ def test_canvas_desktop(tmp_path, monkeypatch):
             assert [c["id"] for c in route["cables"]] == ["d", "c", "a", "b"]
             await invoke("focus_experiment_item", node="daq")
             assert panel.selected() == "daq"
+            assert panel.activity_log["daq"][-1].endswith("AI · 定位")
+            assert "daq" in panel.ai_active
             rev = snapshot["revision"]
             await invoke(
                 "operate_instrument",

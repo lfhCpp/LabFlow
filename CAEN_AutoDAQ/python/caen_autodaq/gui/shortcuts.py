@@ -48,23 +48,40 @@ def remember(panel):
 
 
 def populate(menu, panel):
+    if hasattr(menu, "reuse_submenu"):
+        menu.reuse_submenu.deleteLater()
+        del menu.reuse_submenu
     menu.clear()
-    for r in recent(panel):
+    rows = recent(panel)
+    for r in rows:
         path = Path(r["path"])
         title = r["name"] if r["name"] == path.parent.name else r["name"] + "  ·  " + path.parent.name
         action = menu.addAction(title.replace("&", "&&"))
         action.setToolTip(str(path))
         action.setEnabled(path.is_file())
         action.triggered.connect(lambda checked=False, p=str(path): panel.new(p))
+    if menu.actions():
+        from .wiring_ui import t
+
+        menu.addSeparator()
+        reuse = W.QMenu(t("复用为新实验", "Reuse as new experiment"), menu)
+        menu.reuse_submenu = reuse
+        menu.addMenu(reuse)
+        for row in rows:
+            file = Path(row["path"])
+            action = reuse.addAction((row["name"] + "  ·  " + file.parent.name).replace("&", "&&"))
+            action.setEnabled(file.is_file())
+            action.triggered.connect(lambda checked=False, src=str(file): panel.reuse_dialog(src))
     if not menu.actions():
         menu.addAction(ui_text("暂无最近实验")).setEnabled(False)
 
 
-def quick_add(panel):
+def quick_add(panel, cursor=None):
     from .workspace_ui import icon, model_icon
 
     view = panel.view
-    cursor = view.viewport().mapFromGlobal(G.QCursor.pos())
+    if cursor is None:
+        cursor = view.viewport().mapFromGlobal(G.QCursor.pos())
     if not view.viewport().rect().contains(cursor):
         cursor = view.viewport().rect().center()
     point = view.mapToScene(cursor)

@@ -87,6 +87,7 @@ class Desktop(Projects, W.QMainWindow):
         if path:
             self.canvas.new(str(path))
             self.canvas.filename = None
+        self.canvas.view.setFocus()
         self.sync()
         for msg in self.space.errors[:4]:
             self.note(msg)
@@ -497,15 +498,18 @@ class Desktop(Projects, W.QMainWindow):
 
                 def completed(result):
                     self.software_result = dict(node=n.id, state="completed", result=result)
+                    self.canvas.operation(n.id, (name or "tools/list") + " ✓")
                     self.note(n.name + ui_text(" · MCP 请求结束"))
 
                 def failed(exc):
                     self.software_result = dict(node=n.id, state="failed", error=str(exc))
+                    self.canvas.operation(n.id, (name or "tools/list") + " ⚠")
                     self.note(n.name + ui_text(" · MCP 调用失败"))
 
                 if not self.submit(lambda: software.run(value, name, args), completed, failed):
                     raise ValueError(ui_text("后台忙"))
                 self.software_result = dict(state="pending", node=n.id)
+                self.canvas.operation(n.id, (name or "tools/list") + " …")
                 self.note(n.name + " · " + (name or "tools/list"))
                 return self.software_result
             if op == "live_devices":
@@ -736,6 +740,7 @@ class Desktop(Projects, W.QMainWindow):
 
     def tick(self):
         self.poll_devices()
+        self.canvas.update_feedback()
         self.canvas.sync_readings()
         self.poll_raw()
         try:
@@ -768,6 +773,10 @@ class Desktop(Projects, W.QMainWindow):
             return e.ignore()
         if not self.canvas.discard():
             return e.ignore()
+        from . import local_state
+
+        local_state.remember_view(self.canvas)
+        local_state.retire(self.canvas)
         if self.device_manager:
             self.device_manager.close()
         self.canvas.tasks.revoke()

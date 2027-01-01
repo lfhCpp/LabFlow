@@ -95,7 +95,13 @@ class Projects:
             raise ValueError(ui_text("请先断开共享连接"))
         if self.job:
             raise ValueError(ui_text("请先等待设备操作完成"))
+        from . import local_state
+
+        local_state.remember_view(self.canvas)
         self.space.select(path)
+        if self.canvas.dirty:
+            self.canvas.draft = None
+            local_state.backup(self.canvas)
         self.pending_lan.clear()
         if self.device_manager:
             self.device_manager.close()
