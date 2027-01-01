@@ -1,6 +1,6 @@
-# LabFlow 0.16.0 · Linux 自动化实验工作台
+# LabFlow 1.0 RC1 · Linux 自动化实验工作台
 
-[English guide](../README.md) · [中文快速启动](../README.zh-CN.md) · 在「视图 → Language / 语言」中切换语言，重启生效。
+[冻结范围](docs/RC1.md) · [实机验收](docs/ACCEPTANCE.md) · [English guide](../README.md) · [中文快速启动](../README.zh-CN.md) · 在「视图 → Language / 语言」中切换语言，重启生效。
 
 [Agent 接入与交接](docs/PLANNING.md) · 由 Codex 或其他 Agent 规划。LabFlow 负责呈现、确认与记录。任务面板的「… → 实验交接摘要」显示当前条件和待办。
 
@@ -16,7 +16,7 @@
 
 首次启动选择实验根目录。将一个型号的 JSON 放入 Instruments，双击节点打开自动面板。橙色接线仅作警告。Codex 通过 MCP 读取上下文并发起运行。其余规范见 [01 仪器文件](docs/instrument-v1/README.md)、[02 实验上下文](docs/CONTEXT.md)、[03 实验记录](docs/RUN_RECORD.md)。
 
-LabFlow 管理画布、插件与 AI 调度。采集在独立的 WaveDAQ 窗口中进行，离线分析在 Analysis Studio 进程中进行。三个入口均可单独启动。
+LabFlow 管理画布、插件与 MCP 服务，实验决策交给外部智能体。采集在独立的 WaveDAQ 窗口中进行，离线分析在 Analysis Studio 进程中进行。三个入口均可单独启动。
 
 ```bash
 bash scripts/labflow gui

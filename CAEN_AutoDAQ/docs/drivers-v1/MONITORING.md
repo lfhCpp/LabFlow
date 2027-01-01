@@ -80,10 +80,10 @@
 
 ## 给 Agent 的调用约定
 
-1. 使用 get_lab_state 读取当前摘要，检查 service_running、protocol、guarded、history_error、state、monitor、at 和 stale。无数值、过期、状态未知均不得当作零。查询不会启动或连接硬件。
-2. 保存 cursor。用 get_state_changes(cursor) 获取增量。用 wait_for_event(cursor, timeout_s=20) 等待重要事件，包含报警、连接变化、读取异常、设备任务、采集、分析及运行结束。默认跳过普通样本。需要这些变化时传 include_changes=true。单次最长 60 秒。调用结束后需要 Agent 主动再次等待，不会主动启动 AI。
-3. 使用 get_device_history(device, run_id, cursor, limit) 按页回看。device 和 run_id 均可省略。每页 1 至 100 条，默认 20。空 cursor 从首条开始。more=true 时继续使用返回的 cursor。游标属于当前数据库，按过滤条件分别维护。切换根目录后重新读取摘要。设备过滤不含无设备编号的运行级事件。
-4. 需要立即核对且驱动支持时才调用 read_instrument。后台读数与人工验收、写操作审批快照分开，不能替代后两者。
+1. 精简 MCP 使用 get_state 读取画布摘要，全部设备用 workspace=true，检查 service_running、protocol、guarded、history_error、state、monitor、at 和 stale。无数值、过期、状态未知均不得当作零。查询不会启动或连接硬件。
+2. 保存 cursor。用 get_state(cursor) 获取增量。用 wait_for_event(cursor, timeout_s=20) 等待重要事件，包含报警、连接变化、读取异常、设备任务、采集、分析及运行结束。默认跳过普通样本。需要这些变化时传 include_changes=true。单次最长 60 秒。调用结束后需要 Agent 主动再次等待，不会主动启动 AI。
+3. 使用 get_history(device, run_id, cursor, limit) 按页回看。device 和 run_id 均可省略。每页 1 至 100 条，默认 20。空 cursor 从首条开始。more=true 时继续使用返回的 cursor。游标属于当前数据库，按过滤条件分别维护。切换根目录后重新读取摘要。设备过滤不含无设备编号的运行级事件。
+4. 需要立即核对且驱动支持时才通过 execute 调用 read_instrument。后台读数与人工验收、写操作审批快照分开，不能替代后两者。
 
 ```sh
 ./LabFlow devices summary
@@ -94,4 +94,4 @@
 
 ## English integration checklist
 
-Declare monitor only after reviewing the exact model, firmware, command side effects and bus costs. Omission disables polling. Choose unsupported, manual, settings, telemetry or acquisition. Specify field meaning, verified units, interval and expiry for automatic reads. Never promote setpoints to measurements. The service owns each connection, serializes reads and stops polling on transport or identity failure. Set auto_monitor to false in a saved device profile to disable background queries. Use get_lab_state, then keep a cursor per filter for get_state_changes or wait_for_event. Use get_device_history for the workspace timeline during a run. Confirm serials and timestamps. Samples cannot prove continuous conditions. No AI session is needed to collect changes.
+Declare monitor only after reviewing the exact model, firmware, command side effects and bus costs. Omission disables polling. Choose unsupported, manual, settings, telemetry or acquisition. Specify field meaning, verified units, interval and expiry for automatic reads. Never promote setpoints to measurements. The service owns each connection, serializes reads and stops polling on transport or identity failure. Set auto_monitor to false in a saved device profile to disable background queries. Use get_state, then keep a cursor per filter for get_state or wait_for_event. Use get_history for the workspace timeline during a run. Confirm serials and timestamps. Samples cannot prove continuous conditions. No AI session is needed to collect changes.

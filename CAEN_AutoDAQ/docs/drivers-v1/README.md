@@ -1,22 +1,28 @@
-# 04 · LabFlow 驱动生成规范 v1
+# 04 · 插件接入规范 v1 / Plugin integration
 
-[端口组、线束、逻辑通道和实验关系 / Multi-channel wiring](WIRING.md)
+LabFlow 1.0 RC1 · [核心冻结 / Freeze](../RC1.md) · [MCP](../CORE.md) · [能力报告 / Delivery](DELIVERY.md) · [实机验收 / Acceptance](../ACCEPTANCE.md)
 
-[仪器检索、实验范围与返回预算 / Catalog and scope](CATALOG.md)
+## 从需求选文件 / Choose the smallest extension
 
-[持续输出、条件等待和电流告警 / Maintained outputs and alerts](SUSTAINED.md)
+| 需求 / Need | 实验根目录 / Workspace | 规范与样例 / Reference |
+|---|---|---|
+| 型号、接线、只读查询 / Model | `Instruments/<id>.instrument.json` | [Schema](instrument.schema.json) · [只读示例](examples/meter.instrument.json) · [端口组](WIRING.md) |
+| 每台实物 / Physical device | `Devices/<id>.device.json` | [Schema](device.schema.json) · [未绑定模板](examples/meter_01.device.json.example) |
+| 专用协议或控制 / Protocol or control | `Drivers/<driver>.py` | [插件](PLUGINS.md) · [动作与授权](ACTIONS.md) · [示例脚本](examples/rigol_read.py) |
+| 状态和持续输出 / Monitoring | 在型号中声明，驱动负责回读 | [监测](MONITORING.md) · [输出与告警](SUSTAINED.md) · [逐型号能力](CONTROLS.md) |
+| 示意图 / Artwork | `Panels/<id>/` | [面板](PANELS.md) · [Schema](panel.schema.json) |
+| 分析 / Analysis | `AnalysisPlugins/` | [分析](ANALYSIS.md) · [数据源](source.schema.json) · [分析 Schema](analysis.schema.json) |
 
-新增或修改插件后，按[插件交付清单 / Required capability report](DELIVERY.md)向用户报告可读、可控制、缺失功能与实测范围。
+## 接入顺序 / Integration order
 
-[精简 MCP](../CORE.md) · [动作与授权](ACTIONS.md) · [分析插件](ANALYSIS.md) · [数据源 Schema](source.schema.json)
+1. 先[检索已安装型号](CATALOG.md)。相同型号的第二台实物只新增实物配置。内置与外部插件走同一加载器，型号文件不存本机地址或授权。
+2. 对照精确型号手册建立能力表，逐项列出查询、写入、副作用、回读、超时和未实现项。无回读时明确未知。示例中的占位符不得用于现场连接。
+3. 先按 Schema 检查文件。精简 MCP 用 `get_capabilities(topic="inspect", operation="driver_contract")` 查看参数，再用 `record(operation="driver_contract", params=...)` 离线核对。仅检查文件时不要请求连接。Python 驱动无沙箱，首次使用及变更后复核来源和信任。
+4. 导入后按型号核对 `get_capabilities`、面板及动作实现。按[交付清单](DELIVERY.md)报告可读、可控、缺失和已验证范围，再交现场人员逐项验收。历史设备安装情况不能代替本次验收。
 
-[自动监测、无回读设备和实验历史 / Background monitoring](MONITORING.md)
+Search before adding a model. Reuse one definition across devices and keep addresses local. Document manual references, effects, readbacks, limits and missing actions. Validate schemas and the runtime contract offline. Review unsandboxed code before trusting it. Check installed capabilities against the handlers and deliver a per-action report before supervised field tests. Examples are templates only.
 
-[实物示意图协议与 MHV-4 示例](PANELS.md)
-
-通过 driver_contract 读取当前运行时结构。传入 instrument 和可选 device 可离线核对匹配关系和返回的文件名。发布文件还需满足下述来源、版本、端口等约定，保留型号与实物配置分离。检查不会安装文件或打开连接。
-
-适用 Linux / WSL Ubuntu、LabFlow 0.16。把本目录、仪器文件规范和具体型号的手册交给下一位开发者或 AI。发行和导入型号共用 adapter=plugin。简单 SCPI 查询只需 JSON，自定义协议参照 [Python 插件规范和可运行示例](PLUGINS.md)。脚本执行前须经本机信任。
+适用 Linux / WSL Ubuntu、LabFlow 1.0 RC1。把本目录、仪器文件规范和具体型号的手册交给下一位开发者或 AI。发行和导入型号共用 adapter=plugin。简单 SCPI 查询只需 JSON，自定义协议参照 [Python 插件规范和可运行示例](PLUGINS.md)。脚本执行前须经本机信任。
 
 ## 可直接复制给 AI 的任务
 
@@ -72,7 +78,9 @@ timeout_ms 为 100–15000 毫秒。termination 取 LF、CRLF 或 CR，VISA 指�
 
 ## 新仪器和 AI 协作
 
+精简 MCP 中 discover_connections 和 connection_progress 由 record 的 inspect 操作提供，prepare_connection 和 propose_import 由 execute 提供。
+
 1. 先调用 discover_connections，核对已有型号和协议。向操作者索取最少信息，VXI-11 通常只需 IP。不要把缓存、USB 描述符或设备昵称当作仪器身份。
 2. 通过 prepare_connection 填入地址和已知参数。确认协议和访问授权后再请求 identify，使用 connection_progress 跟踪。切勿尝试一组猜测的端口或未知仪器指令。
 3. 通用 SCPI 定义可声明 idn 对象。manufacturer、model 分别取实际回复前两项，大小写精确匹配。多个命中要求人工选择。未确认的端口用空数组，unknowns 列出待补资料。仪器型号文件不存 IP、序列号或自动连接授权。
-4. 通过 propose_import 交给现场确认。同名文件不覆盖。先识别时如果程序已建立通用定义，应读取该文件，核对手册后在原文件中补充端口和只读查询，升级 revision。断开后重新检查画布绑定、型号和自动连接授权。新库生效后重读 get_experiment_context。
+4. 通过 propose_import 交给现场确认。同名文件不覆盖。先识别时如果程序已建立通用定义，应读取该文件，核对手册后在原文件中补充端口和只读查询，升级 revision。断开后重新检查画布绑定、型号和自动连接授权。新库生效后重读 get_context。

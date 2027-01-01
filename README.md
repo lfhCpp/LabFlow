@@ -1,17 +1,28 @@
-# LabFlow
+# LabFlow 1.0 RC1
 
 **English** · [简体中文](README.zh-CN.md)
 
-LabFlow is an Ubuntu desktop workbench for detector experiments. Draw the signal path, bind instruments to the diagram, acquire waveforms in WaveDAQ and inspect saved data in Analysis Studio. An AI agent can use the same workspace through the Model Context Protocol (MCP).
+LabFlow is an Ubuntu desktop workbench for detector experiments. Draw the signal path, bind physical instruments and review device states and key operations. Codex or another MCP agent reads the same experiment context to plan work and request operations.
+
+**The 1.0 release candidate freezes the core architecture. Hardware acceptance is pending.** [Freeze policy](CAEN_AutoDAQ/docs/RC1.md) · [Plugin guide](CAEN_AutoDAQ/docs/drivers-v1/README.md) · [Hardware checklist](CAEN_AutoDAQ/docs/ACCEPTANCE.md)
 
 ![LabFlow canvas showing a detector and pulse generator connected to a preamplifier, splitter, digitizer and oscilloscope](CAEN_AutoDAQ/docs/canvas-en.png)
+
+## Responsibilities
+
+| Component | Role |
+|---|---|
+| LabFlow | Topology, logical channels, experiment relationships, approvals and records. A sync label records intent only |
+| Device service and plugins | Shared GUI, CLI and MCP connections, per-device locking, supported readbacks and alerts |
+| Independent DAQ and analysis | WaveDAQ captures data and Analysis Studio reads archives. Multi-board synchronization and verification require a capable DAQ backend |
+| Codex or another agent | Plans experiments, reviews evidence and selects the next step. Local monitoring needs no model calls |
 
 ## Run on Ubuntu
 
 Use Python 3.11 or newer with venv. Ubuntu 24.04 Desktop is recommended. To install missing system dependencies, run `sudo apt install python3-venv libxcb-cursor0 libgl1 fonts-noto-cjk`.
 
 ```bash
-git clone https://github.com/lfhCpp/LabFlow.git
+git clone --branch v1.0.0-rc.1 https://github.com/lfhCpp/LabFlow.git
 cd LabFlow
 ./LabFlow --install
 ./LabFlow --lang en
@@ -21,13 +32,15 @@ The installer uses `~/.local/share/caen-autodaq/venv` by default. Set `AUTODAQ_H
 
 **Language** — Choose **View → Language / 语言** and restart the desktop to save your preference across launches. The initial language is Simplified Chinese. Use `./LabFlow --lang en` or `./LabFlow --lang zh` for a single launch. Put the option before any subcommand, e.g. `./LabFlow --lang en studio`.
 
-## Try the wiring canvas
+## First session
+
+1. Open the example below in a fresh workspace without device bindings. Double-click a bundle to inspect the 32 channels and save a copy. Review orange wiring warnings against the physical setup.
+2. Before using hardware, follow the [checklist](CAEN_AutoDAQ/docs/ACCEPTANCE.md) to verify models, drivers and links. Begin read-only and request approval for each initial action.
+3. Verify the diagram, serial numbers, goal and permitted actions before handing off to an agent. A setpoint cannot confirm physical output.
 
 ```bash
-./LabFlow --lang en CAEN_AutoDAQ/configs/wiring.en.example.json
+./LabFlow --lang en CAEN_AutoDAQ/configs/wiring.multichannel.json
 ```
-
-Drag modules from the library, connect their ports and double-click a module to inspect its parameters. A warning highlights incompatible ports without preventing a connection. The diagram records intended wiring. Check it against the physical setup before operating instruments.
 
 | Command | Purpose |
 | --- | --- |
@@ -44,10 +57,10 @@ Drag modules from the library, connect their ports and double-click a module to 
 - The canvas and offline analysis do not need the CAEN SDK. Physical CAEN DT5740 acquisition requires the official Linux SDK and the C++ extension. Check firmware compatibility before capture.
 - Open the [32-channel example](CAEN_AutoDAQ/configs/wiring.multichannel.json) in LabFlow. [Wiring and grouping](CAEN_AutoDAQ/docs/drivers-v1/WIRING.md) covers port banks, CSV mappings and declared synchronization.
 - [Search installed instruments](CAEN_AutoDAQ/docs/drivers-v1/CATALOG.md) with `./LabFlow devices search hv_enable`. Compact MCP scopes routine updates to canvas bindings and preserves cross-device alerts.
-- [Background monitoring and event history](CAEN_AutoDAQ/docs/drivers-v1/MONITORING.md). Connected profiles with reviewed readbacks can update locally without an agent. Use `./LabFlow devices summary` or MCP `get_lab_state`.
+- [Background monitoring and event history](CAEN_AutoDAQ/docs/drivers-v1/MONITORING.md). Connected profiles with reviewed readbacks can update locally without an agent. Use `./LabFlow devices summary` or MCP `get_state`.
 - [Illustrated instruments](CAEN_AutoDAQ/docs/drivers-v1/PANELS.md) appear at 125% zoom. Wire named ports and see cached readbacks. Add artwork and JSON under `Panels/<id>/` without changing drivers.
 - [Add a driver without rebuilding](CAEN_AutoDAQ/docs/drivers-v1/PLUGINS.md). Bundled and imported models use the same loader and visible `Drivers/` directory. Declare actions in a model JSON and place the Python protocol in `Drivers/`. Review code locally before use. Scripts run without a sandbox. The panel, CLI and MCP share one service.
-- New, pending hardware verification: multichannel scope frames (Tek, RIGOL, Keysight), arbitrary waveform upload with outputs off (AFG31000, DG1000Z), and an optional FELib/Dig2 backend for CAEN DT/VX 2730, 2740 and 2745 Scope firmware. All use a common HDF5 waveform interface.
+- Pending hardware verification for multichannel scope frames (Tek, RIGOL, Keysight), arbitrary waveform upload with outputs off (AFG31000, DG1000Z), and an optional FELib/Dig2 backend for CAEN DT/VX 2730, 2740 and 2745 Scope firmware. All use a common HDF5 waveform interface.
 - [CAEN and mesytec setup](CAEN_AutoDAQ/docs/drivers-v1/NIM.md) covers the shared N14xx driver (N1410, N1419, N1470, N1471, N1471H), verification levels, NIM monitoring and [supervised controls](CAEN_AutoDAQ/docs/drivers-v1/CONTROLS.md), MPR-16 wiring and hardware acceptance.
 - LabFlow includes definitions for Tektronix MDO3000/4000 oscilloscopes and AFG31000 generators. Store model definitions in `Instruments/` and individual connection profiles in `Devices/` under the experiment root.
 - Import CoMPASS ROOT data or open a closed LabFlow HDF5 archive. Inspect noise, shape pulses, fit spectra and review coincidences. Verify the sampling interval before specifying shaping times in microseconds.
