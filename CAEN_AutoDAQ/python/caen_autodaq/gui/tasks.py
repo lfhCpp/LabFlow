@@ -62,6 +62,8 @@ class Tasks(W.QFrame):
             (ui_text("打开实验目录"), self.open_folder),
         ]:
             menu.addAction(caption, self.safe(fn))
+        self.source_action = menu.addAction(ui_text("查看复用来源…"), self.safe(self.show_reference))
+        self.source_action.setVisible(False)
         extra.setMenu(menu)
         row.addWidget(extra)
         self.list = W.QListWidget()
@@ -299,6 +301,50 @@ class Tasks(W.QFrame):
                 return
             before = page["before"]
 
+    def show_reference(self):
+        journal = self.space.journal
+        ref = journal.reference()
+        if not ref:
+            return
+        dlg = W.QDialog(self)
+        dlg.setWindowTitle(ui_text("查看复用来源…"))
+        dlg.resize(620, 440)
+        col = W.QVBoxLayout(dlg)
+        col.addWidget(title(ui_text("历史参考 · 不代表本次实验结果")))
+        report = W.QPlainTextEdit()
+        report.setReadOnly(True)
+        from labflow.acceptance import describe
+
+        draft = journal.meta.get("draft", {})
+        lines = [ui_text("来源") + "  " + journal.meta["reused_from"]["name"]]
+        if ref.get("unavailable"):
+            lines.append(ui_text("参考记录不可用"))
+        else:
+            if ref.get("directory"):
+                lines.extend(
+                    [
+                        ui_text("运行") + "  " + str(ref.get("reference_run_id") or ref.get("run_id")),
+                        ref["directory"],
+                    ]
+                )
+            for field, heading in [("goal", "目标"), ("plan", "计划")]:
+                if draft.get(field):
+                    lines.extend(["", ui_text(heading), draft[field]])
+            if draft.get("requirements"):
+                lines.extend(["", ui_text("研究验收"), describe(draft["requirements"])])
+            if ref.get("analyses") or ref.get("results"):
+                lines.extend(["", ui_text("分析与报告")])
+                for job in ref["analyses"]:
+                    lines.append(" · ".join(str(job.get(k) or "—") for k in ("kind", "state", "job_id")))
+                    if job.get("unverified"):
+                        lines.append(ui_text("待核对"))
+                    elif job.get("protocol"):
+                        lines.append(asjson(job["protocol"]))
+                lines.extend(str(path) for path in ref["results"])
+        report.setPlainText("\n".join(lines))
+        col.addWidget(report)
+        dlg.exec()
+
     def open_folder(self):
         self.host.open_directory(str(self.prepare().folder))
 
@@ -400,6 +446,10 @@ class Tasks(W.QFrame):
         if last:
             goal.setText(last["goal"])
             plan.setPlainText(last["plan"])
+        draft = self.space.journal.meta.get("draft", {}) if not last else {}
+        if draft:
+            goal.setText(goal.text() or draft.get("goal", ""))
+            plan.setPlainText(draft.get("plan", ""))
         box.addWidget(goal)
         box.addWidget(plan)
         criteria = W.QCheckBox(ui_text("约定波形研究验收条件"))
@@ -433,6 +483,17 @@ class Tasks(W.QFrame):
         opts.addRow(interval)
         criteria.toggled.connect(form.setVisible)
         form.hide()
+        if draft.get("requirements"):
+            from labflow.acceptance import Requirements
+
+            req = Requirements.model_validate(draft["requirements"])
+            trace.setText(req.trace)
+            channel.setValue(req.channel)
+            count.setValue(req.min_valid)
+            roi.setValue(req.min_roi_entries)
+            mode.setCurrentIndex(mode.findData(req.verification))
+            interval.setChecked(req.require_interval)
+            criteria.setChecked(True)
         box.addWidget(form)
         box.addWidget(button(None, ui_text("建立记录"), dlg.accept, ui_text("建立记录"), "accent"))
         if not dlg.exec():
@@ -732,6 +793,7 @@ class Tasks(W.QFrame):
         if signature == self.last:
             return
         self.last = signature
+        self.source_action.setVisible(bool(j.meta.get("reused_from")))
         self.chat_button.setText(
             ui_text("核对中…")
             if self.pending

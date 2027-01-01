@@ -10,6 +10,7 @@ from PySide6 import QtGui as G
 from PySide6 import QtWidgets as W
 
 from ..storage import asjson
+from . import shortcuts
 from . import wiring_ui as wiring
 from . import workspace_ui as ui
 from .i18n import experiment_name, model_text, node_name, status_text, ui_text, warning_text
@@ -105,22 +106,25 @@ class Card(W.QGraphicsPathItem):
                     self.photo = face(root, n.kind, "back", [p.name for p in model.ports], details=True)
             except Exception as exc:
                 self.setToolTip(ui_text("示意图不可用 · ") + str(exc))
+        width = 226
         start = 79
         if self.photo:
             _, pix, pins, self.art = self.photo
             photo = W.QGraphicsPixmapItem(pix, self)
             photo.setAcceptedMouseButtons(Qt.NoButton)
             photo.setTransformationMode(Qt.SmoothTransformation)
-            ratio = min(212 / pix.width(), 395 / pix.height())
+            ratio = min(220 / pix.width(), 448 / pix.height())
             photo.setScale(ratio)
             pw, ph = pix.width() * ratio, pix.height() * ratio
-            photo.setPos((226 - pw) / 2, 67)
-            start += ph
+            if len(pins) == len(model.ports):
+                width = max(164, pw + 6)
+            photo.setPos((width - pw) / 2, 52)
+            start = photo.y() + ph + (9 if len(pins) == len(model.ports) else 16)
             self.trace_item = None
             if self.art.waveform:
                 x, y, w, h = self.art.waveform.rect
                 self.trace_item = W.QGraphicsPathItem(self)
-                self.trace_item.setPos(photo.x() + pw * x, 67 + ph * y)
+                self.trace_item.setPos(photo.x() + pw * x, photo.y() + ph * y)
                 self.trace_item.setAcceptedMouseButtons(Qt.NoButton)
                 self.trace_item.setPen(G.QPen(G.QColor("#ffda54"), 0.9))
                 self.trace_size = pw * w, ph * h
@@ -134,13 +138,12 @@ class Card(W.QGraphicsPathItem):
                 meter.setBrush(G.QColor("#ff8274"))
                 meter.setAcceptedMouseButtons(Qt.NoButton)
                 self.meters.append(
-                    (meter, photo.x() + pw * (x + w / 2), 67 + ph * (y + h / 2), pw * w, ph * h)
+                    (meter, photo.x() + pw * (x + w / 2), photo.y() + ph * (y + h / 2), pw * w, ph * h)
                 )
             if self.meters or self.trace_item:
                 self.freshness = text(self, "", 12, start - 9, 204, "#6d7e88", 10)
                 start += 16
         count = [0, 0]
-        width = 226
         used = {w.output for w in view.visible if w.source == n.id}
         used.update(w.input for w in view.visible if w.target == n.id)
         if not self.photo:
@@ -163,7 +166,7 @@ class Card(W.QGraphicsPathItem):
             right = int(p.direction == "out")
             if p.name in pins:
                 x, y = pins[p.name]
-                socket = PortItem(self, p, photo.x() + pw * x, 67 + ph * y)
+                socket = PortItem(self, p, photo.x() + pw * x, photo.y() + ph * y)
                 socket.setRect(-6, -6, 12, 12)
                 socket.setBrush(G.QColor(255, 255, 255, 14))
                 socket.setPen(G.QPen(G.QColor(COLORS[p.signal]), 1.6))
@@ -199,11 +202,17 @@ class Card(W.QGraphicsPathItem):
         glyph = ui.icon(ui.model_icon(n.kind, model), ui.BLUE if model.actions else ui.INK)
         badge = W.QGraphicsPixmapItem(glyph.pixmap(44, 44), self)
         badge.setScale(0.5)
-        badge.setPos(13, 17)
+        badge.setPos(13, 13 if self.photo else 17)
         badge.setAcceptedMouseButtons(Qt.NoButton)
-        text(self, node_name(n, model), 45, 7, 170, "#1d2b42", 14, True)
-        self.state = text(self, "", 45, 30, 170, size=12)
-        rule = W.QGraphicsLineItem(12, 60, width - 12, 60, self)
+        text(self, node_name(n, model), 45, 4 if self.photo else 7, width - 51, "#1d2b42", 14, True)
+        baseline = 25 if self.photo else 30
+        self.dot = W.QGraphicsEllipseItem(45, baseline + 5, 8, 8, self)
+        self.dot.setPen(G.QPen(Qt.NoPen))
+        self.dot.setAcceptedMouseButtons(Qt.NoButton)
+        self.detail = self.toolTip()
+        self.state = text(self, "", 59, baseline, width - 64, size=12)
+        line_y = 49 if self.photo else 60
+        rule = W.QGraphicsLineItem(12, line_y, width - 12, line_y, self)
         rule.setPen(G.QPen(G.QColor("#dde6ec")))
         rule.setAcceptedMouseButtons(Qt.NoButton)
         self.ready = True
@@ -519,7 +528,9 @@ class View(W.QGraphicsView):
             self.setDragMode(self.DragMode.ScrollHandDrag)
 
     def keyPressEvent(self, e):
-        if e.key() == Qt.Key_Delete:
+        if e.key() == Qt.Key_A and not e.modifiers():
+            shortcuts.quick_add(self.panel)
+        elif e.key() == Qt.Key_Delete:
             self.panel.remove()
         else:
             super().keyPressEvent(e)
@@ -678,6 +689,7 @@ class Canvas(W.QWidget):
         ui.layout(self, Library)
         self.refresh()
         self.selection()
+        self.view.setFocus()
 
     def message(self, msg):
         self.hint.setText(str(msg).splitlines()[0][:160])
@@ -688,6 +700,23 @@ class Canvas(W.QWidget):
         entry = stamp + "  " + str(msg)
         self.events = (self.events + [entry])[-100:]
         self.feed.appendPlainText(entry)
+        self.latest = entry.splitlines()[0]
+        self.update_activity()
+
+    def update_activity(self):
+        alert = getattr(self, "alert", "")
+        value = alert or getattr(self, "latest", ui_text("暂无操作"))
+        self.activity.setText(
+            self.activity.fontMetrics()
+            .elidedText(value, Qt.ElideRight, max(40, self.activity.width() - 40))
+            .replace("&", "&&")
+        )
+        self.activity.setToolTip(value)
+        if self.activity.property("warning") != bool(alert):
+            self.activity.setProperty("warning", bool(alert))
+            self.activity.setStyleSheet(
+                "#desk QPushButton {color:#b42318;font-weight:bold}" if alert else ""
+            )
 
     def models(self):
         from labflow.software import BUILTINS
@@ -732,6 +761,11 @@ class Canvas(W.QWidget):
         self.count.setToolTip(
             "\n".join(f"{k} · {', '.join(warning_text(x) for x in v)}" for k, v in warnings.items())
         )
+        alerts = [
+            f"{key} · {link['alert'].get('reason', 'ALARM')}"
+            for key, link in self.host.service_state["links"].items()
+            if link.get("alert")
+        ]
         grouped = {}
         for n in g.nodes:
             folded = self.view.hidden.get(n.id)
@@ -745,25 +779,40 @@ class Canvas(W.QWidget):
             )
             out = link.get("output") or {}
             phase = out.get("phase", "")
+            problem = alarm or status in ("状态未知", "请检查设备", "待检查")
+            if problem and not link.get("alert"):
+                alerts.append(n.name + " · " + status_text(status))
             if folded:
                 info = grouped.setdefault(folded, [])
-                if alarm or link.get("state") == "unknown":
+                if problem:
                     info.append("ALARM")
                 elif phase and phase != "off":
                     info.append(phase.upper())
                 continue
             suffix = " · ALARM" if alarm else (" · " + phase.upper() if phase else "")
-            card.state.setText(status_text(status) + suffix)
-            card.state.setBrush(
-                G.QColor(
-                    "#ba3030"
-                    if alarm or link.get("state") == "unknown"
-                    else "#167456"
-                    if n.id in self.bindings
-                    else "#687589"
+            online = status in ("已连接", "任务执行中", "在线") or status.startswith("采集中 ")
+            color = G.QColor("#ba3030" if problem else "#167456" if online else "#778397")
+            card.dot.setBrush(color)
+            value = status_text(status) + suffix
+            card.state.setText(
+                G.QFontMetrics(card.state.font()).elidedText(
+                    value, Qt.ElideRight, int(card.path().boundingRect().width() - 63)
                 )
             )
-
+            card.state.setBrush(color)
+            detail = " · ".join(filter(None, [value, self.bindings.get(n.id), self.link_id(n)]))
+            tip = card.detail + "\n" + detail
+            card.setToolTip(tip)
+            card.dot.setToolTip(tip)
+            card.state.setToolTip(tip)
+        self.alert = (
+            "⚠ " + self.host.service_error[:100]
+            if self.host.service_error
+            else "⚠ " + ", ".join(alerts)
+            if alerts
+            else ""
+        )
+        self.update_activity()
         for key, info in grouped.items():
             state = self.view.cards[key].state
             state.setText("ALARM" if "ALARM" in info else " · ".join(sorted(set(info))))
@@ -817,6 +866,8 @@ class Canvas(W.QWidget):
         serial = self.bindings.get(n.id)
         if not serial:
             return "未绑定"
+        if self.host.service_error:
+            return "状态未知"
         if self.adapter(n) == "dt5740":
             state = self.host.session.status()
             if not state["connected"] or str(state["board"]["serial"]) != serial:
@@ -836,6 +887,7 @@ class Canvas(W.QWidget):
             asjson(
                 [
                     self.graph.revision,
+                    getattr(self, "project_epoch", 0),
                     sorted(self.bindings.items()),
                     sorted(self.host.disabled),
                     str(self.host.space.path),
@@ -1187,6 +1239,7 @@ class Canvas(W.QWidget):
         if not path:
             return False
         self.filename = path
+        shortcuts.remember(self)
         if self.host.space.path:
             try:
                 self.host.space.journal.ensure(self.host.space, self.graph.model_dump(), path)
@@ -1235,21 +1288,127 @@ class Canvas(W.QWidget):
 
             journal = Journal()
             journal.find(self.host.space.path, path)
-            self.host.space.journal = journal
-            self.host.space.last = journal.latest
-            self.filename = None if snapshot else path
-            self.expanded.clear()
-            self.open_bundles.clear()
-            self.history.clear()
-            self.bindings.clear()
-            self.tek_status = {"state": "idle"}
-            self.graph = graph
-            self.dirty = False
-            self.refresh()
-            self.view.fit()
-            self.host.note(ui_text("已打开实验 · ") + graph.name)
+            self.load_project(graph, journal, None if snapshot else path)
         except Exception as e:
             self.message(e)
+
+    def load_project(self, graph, journal, path):
+        self.tasks.revoke()
+        for panel in list(self.host.panels.values()):
+            panel.close()
+        self.host.panels.clear()
+        self.host.space.journal = journal
+        self.host.space.last = journal.latest
+        self.project_epoch = getattr(self, "project_epoch", 0) + 1
+        self.filename = path
+        self.expanded.clear()
+        self.sides.clear()
+        self.open_bundles.clear()
+        self.history.clear()
+        self.bindings.clear()
+        self.search.clear()
+        self.events.clear()
+        self.feed.clear()
+        self.feed.hide()
+        self.inspected = None
+        self.right.hide()
+        self.tek_status = {"state": "idle"}
+        self.graph = graph
+        self.dirty = False
+        self.refresh()
+        self.view.fit()
+        self.view.setFocus()
+        shortcuts.remember(self)
+        self.host.note(ui_text("已打开实验 · ") + graph.name)
+
+    def reuse(self, name):
+        self.check_edit()
+        self.host.poll_devices()
+        svc = self.host.service_state
+        if (
+            (self.host.service_error and (self.bindings or svc.get("links")))
+            or svc.get("unconfirmed")
+            or self.host.job
+            or self.tasks.analysis.busy
+            or self.tasks.review
+            or (self.host.daq and self.host.daq.job)
+            or svc.get("busy")
+            or svc.get("task")
+            or svc.get("caen", {}).get("active")
+            or any(
+                (link.get("output") or {}).get("phase") not in (None, "off")
+                for link in svc["links"].values()
+            )
+        ):
+            raise ValueError(ui_text("先停止并核实设备操作"))
+        if self.dirty and (self.filename or self.host.space.journal.folder):
+            raise ValueError(ui_text("请先保存原实验的改动"))
+        journal, graph = self.host.space.journal.fork(self.host.space, self.graph, name)
+        path = str(journal.folder / "topology.json")
+        self.load_project(graph, journal, path)
+        self.host.note(ui_text("已复用实验，请重新核对接线并绑定设备"))
+        return dict(
+            experiment_id=journal.meta["id"],
+            path=path,
+            revision=self.revision(),
+            reused_from=journal.meta["reused_from"],
+        )
+
+    def reuse_dialog(self):
+        try:
+            self.check_edit()
+            if not self.host.space.path:
+                self.host.choose_root()
+            if not self.host.space.path:
+                return
+            if self.dirty and (self.filename or self.host.space.journal.folder):
+                if (
+                    W.QMessageBox.question(self, ui_text("保存实验"), ui_text("保存当前实验画布吗？"))
+                    != W.QMessageBox.Yes
+                    or not self.save()
+                ):
+                    return
+            revision = self.revision()
+            name, ok = W.QInputDialog.getText(
+                self,
+                ui_text("从当前实验新建…"),
+                ui_text("新实验名称（保留接线、参数和计划，重新绑定设备）"),
+                text=self.graph.name[:54] + ui_text(" 副本"),
+            )
+            if ok:
+                if revision != self.revision():
+                    raise ValueError(ui_text("画布已变化，请重新读取"))
+                self.reuse(name)
+        except Exception as exc:
+            self.message(exc)
+
+    def duplicate(self):
+        node = next((n for n in self.graph.nodes if n.id == self.selected()), None)
+        if not node:
+            return self.message(ui_text("请先选中一台仪器"))
+        model = node.model_dump(exclude={"id"})
+        name = node.name
+        names = {n.name for n in self.graph.nodes}
+        for i in range(2, 131):
+            model["name"] = f"{name[:59]} {i}"
+            if model["name"] not in names:
+                break
+        source = self.view.cards[node.id]
+        rect = source.sceneBoundingRect()
+        step = rect.width() + 18
+        for offset in (sign * i * step for i in range(1, 130) for sign in (1, -1)):
+            if abs(node.x + offset) > 50000:
+                continue
+            if not any(
+                card.sceneBoundingRect().intersects(rect.translated(offset, 0))
+                for card in self.view.cards.values()
+            ):
+                model["x"] += offset
+                break
+        key = self.apply("add", **model)
+        if key:
+            self.view.ensureVisible(self.view.cards[key])
+        return key
 
     def open_file(self):
         filename, _ = W.QFileDialog.getOpenFileName(
@@ -1307,6 +1466,20 @@ class Canvas(W.QWidget):
             self.check_edit()
             if not self.host.supervised.isChecked():
                 raise PermissionError(ui_text("需要桌面监督模式"))
+            if op == "reuse":
+                if set(params) != {"name"} or not isinstance(params["name"], str):
+                    raise ValueError("Expected a new experiment name")
+                self.approve(
+                    ui_text("确认 AI 编辑"),
+                    ui_text("从当前实验新建…")
+                    + " "
+                    + asjson(params)
+                    + "\n"
+                    + ui_text("新实验名称（保留接线、参数和计划，重新绑定设备）"),
+                )
+                if msg["revision"] != self.revision():
+                    raise ValueError(ui_text("画布已变化，请重新读取"))
+                return self.reuse(params["name"])
             from labflow.wiring import edits
 
             graph, keys = edits(self.graph, op, params, self.models())

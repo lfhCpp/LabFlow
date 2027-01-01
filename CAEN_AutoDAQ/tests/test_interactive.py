@@ -95,6 +95,10 @@ def test_workspace_controls(tmp_path, monkeypatch):
     app.processEvents()
     p = w.canvas
     try:
+        assert p.left.isHidden() and p.right.isHidden() and p.feed.isHidden()
+        QTest.keyClick(p.view, C.Qt.Key_1, C.Qt.ControlModifier)
+        app.processEvents()
+        assert p.left.isVisible()
         p.search.setFocus()
         p.search.setText("analysis")
         QTest.keyClick(p.search, C.Qt.Key_Return)
@@ -120,6 +124,84 @@ def test_workspace_controls(tmp_path, monkeypatch):
         QTest.keyClick(p.view, C.Qt.Key_Z, C.Qt.ControlModifier)
         app.processEvents()
         assert not p.graph.nodes
+    finally:
+        p.dirty = False
+        w.close()
+        app.processEvents()
+
+
+def test_reuse_and_quick_placement(tmp_path, monkeypatch):
+    monkeypatch.setenv("LABFLOW_SETTINGS", str(tmp_path / "Settings.json"))
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    from caen_autodaq.gui import C, W, Window
+    from caen_autodaq.gui.shortcuts import recent
+    from labflow.topology import read_json
+    from PySide6.QtTest import QTest
+
+    app = W.QApplication.instance() or W.QApplication([])
+    w = Window()
+    w.select_root(tmp_path / "work")
+    w.show()
+    w.activateWindow()
+    app.processEvents()
+    p = w.canvas
+    try:
+        p.new(str(ROOT / "configs/wiring.multichannel.json"))
+        source = p.graph.model_dump()
+        p.bindings[p.graph.nodes[0].id] = "unverified"
+        p.reuse("Bench 2")
+        assert p.graph.model_dump() == dict(source, name="Bench 2")
+        assert not p.bindings and not p.history and not w.space.last
+        file = Path(p.filename)
+        assert file.is_file() and recent(p)[0]["path"] == p.filename
+        from caen_autodaq.gui.i18n import ui_text
+
+        menu = next(m for m in w.findChildren(W.QMenu) if m.title() == ui_text("最近实验"))
+        menu.aboutToShow.emit()
+        assert menu.actions()[0].toolTip() == str(file)
+        assert menu.actions()[0].isEnabled()
+        assert not (file.parent / "Runs").exists()
+        with pytest.raises(ValueError):
+            p.reuse("Bench 2")
+        assert read_json(file) == p.graph.model_dump()
+        p.activity.click()
+        assert p.feed.isVisible()
+        p.activity.click()
+        assert p.feed.isHidden()
+
+        def pick():
+            popup = app.activePopupWidget() or app.activeModalWidget()
+            if popup:
+                edit = popup.findChild(W.QLineEdit)
+                edit.setText("dt5740")
+                QTest.keyClick(edit, C.Qt.Key_Return)
+
+        C.QTimer.singleShot(60, pick)
+        p.view.setFocus()
+        QTest.keyClick(p.view, C.Qt.Key_A)
+        app.processEvents()
+        first = p.selected()
+        assert p.graph.node(first).kind == "dt5740"
+        p.bindings[first] = "unverified"
+        QTest.keyClick(p.view, C.Qt.Key_D, C.Qt.ControlModifier)
+        app.processEvents()
+        other = p.selected()
+        assert other and other != first and other not in p.bindings
+        assert p.graph.node(other).kind == "dt5740"
+        assert p.graph.model_dump()["cables"] == source["cables"]
+        p.undo()
+        assert len(p.graph.nodes) == len(source["nodes"]) + 1
+        assert p.save()
+        p.reuse("Bench 3")
+        p.new(str(file))
+        assert p.graph.name == "Bench 2" and w.space.journal.folder == file.parent
+        assert w.space.journal.reference()["name"] == source["name"]
+        C.QTimer.singleShot(50, lambda: app.activeModalWidget().reject())
+        p.tasks.show_reference()
+        with pytest.raises(ValueError):
+            p.reuse("Bench 3")
+        assert p.filename == str(file)
     finally:
         p.dirty = False
         w.close()

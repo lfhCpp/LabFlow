@@ -171,6 +171,98 @@ class Journal:
         save(self.folder / "topology.json", layout)
         return self.folder
 
+    def reference(self):
+        """Only return local, declarative provenance on explicit request."""
+        source = self.meta.get("reused_from")
+        if not source or not self.folder:
+            return None
+        path = self.folder / "Sessions" / "reference.json"
+        try:
+            if path.is_symlink() or path.parent.is_symlink():
+                raise ValueError("Unexpected link")
+            data = read_json(path)
+            if not isinstance(data, dict) or any(data.get(k) != v for k, v in source.items()):
+                raise ValueError("Reference mismatch")
+            return data
+        except (ValueError, OSError, TypeError, AttributeError):
+            return {"unavailable": True}
+
+    def fork(self, space, graph, name):
+        """Create a separate local project. Keep historical inputs inert and traceable."""
+        from .evidence import jobs, local, sha
+        from .topology import Layout
+
+        if space.run or not isinstance(name, str) or not name.strip() or name.strip() == graph.name:
+            raise ValueError("Choose a different experiment name while idle")
+        copy = Layout.model_validate(dict(graph.model_dump(), name=name.strip()))
+        target = space.experiment(copy.name)
+        if target.name.casefold() == "manual" or target.parent.is_symlink() or target.exists():
+            raise ValueError("Choose an unused experiment directory")
+        prior = self.latest or {}
+        reference = dict(
+            experiment_id=self.meta.get("id"),
+            name=graph.name,
+            layout_sha256=graph.revision,
+            run_id=prior.get("id"),
+            state=prior.get("state"),
+            directory=prior.get("directory"),
+            results=prior.get("results", []),
+            analyses=[],
+        )
+        if prior:
+            root = Path(prior["directory"])
+            for job in jobs(prior):
+                row = dict(job_id=job["job_id"], kind=job.get("kind"), state=job["state"])
+                try:
+                    path = local(root, "Analysis/Job_" + job["job_id"] + "/request.json")
+                    if sha(path) != job.get("request_sha256"):
+                        raise ValueError("Unverified request")
+                    request = read_json(path)
+                    if any(request[k] != job[k] for k in ("run_id", "experiment_id", "job_id", "kind")):
+                        raise ValueError("Mismatched request")
+                    row["request_sha256"] = job["request_sha256"]
+                    if job["kind"] == "study":
+                        row["protocol"] = request["params"]["protocol"]
+                except (OSError, ValueError, KeyError, TypeError):
+                    row["unverified"] = True
+                reference["analyses"].append(row)
+        draft = (
+            {k: prior[k] for k in ("goal", "plan", "requirements") if k in prior}
+            if prior
+            else self.meta.get("draft", {})
+        )
+        if not prior and self.meta.get("reused_from"):
+            previous = self.reference()
+            if previous and not previous.get("unavailable"):
+                reference["analyses"] = previous.get("analyses", [])
+                reference["results"] = previous.get("results", [])
+                reference["directory"] = previous.get("directory")
+                reference["reference_run_id"] = previous.get("reference_run_id", previous.get("run_id"))
+        if (
+            not isinstance(draft, dict)
+            or not isinstance(draft.get("plan", ""), str)
+            or len(draft.get("plan", "")) > 6000
+        ):
+            raise ValueError("Invalid plan")
+        fresh = Journal()
+        target.mkdir(exist_ok=False)
+        (target / "Sessions").mkdir()
+        fresh.folder = target
+        fresh.meta = dict(
+            id=uuid4().hex,
+            created=now(),
+            thread=None,
+            reused_from={
+                k: reference[k] for k in ("experiment_id", "name", "layout_sha256", "run_id", "state")
+            },
+            draft=draft,
+        )
+        fresh.ensure(space, copy.model_dump())
+        save(target / "Sessions" / "reference.json", reference)
+        if draft.get("plan"):
+            fresh.append("Plan.md", draft["plan"])
+        return fresh, copy
+
     def bind(self, thread):
         key = str(UUID(thread))
         if self.meta.get("thread") and self.meta["thread"] != key:
@@ -200,6 +292,11 @@ class Journal:
             pending=self.meta.get("pending", False),
             last_run=self.latest,
         )
+        if "reused_from" in self.meta:
+            d["reused_from"] = self.meta["reused_from"]
+            d["reference_file"] = str(self.folder / "Sessions" / "reference.json")
+            if notes:
+                d["draft"] = self.meta.get("draft", {})
         if notes:
             for name in ("Plan.md", "Notebook.md", "MEMORY.md"):
                 f = self.folder / name

@@ -34,6 +34,8 @@ The installer uses `~/.local/share/caen-autodaq/venv` by default. Set `AUTODAQ_H
 
 ## First session
 
+Press **A** on the canvas to place a model, **Ctrl+D** to duplicate a node or **Ctrl+1** for the library. [New from current experiment](CAEN_AutoDAQ/docs/REUSE.md) keeps wiring, parameters and a plan draft with independent records.
+
 1. Open the example below in a fresh workspace without device bindings. Double-click a bundle to inspect the 32 channels and save a copy. Review orange wiring warnings against the physical setup.
 2. Before using hardware, follow the [checklist](CAEN_AutoDAQ/docs/ACCEPTANCE.md) to verify models, drivers and links. Begin read-only and request approval for each initial action.
 3. Verify the diagram, serial numbers, goal and permitted actions before handing off to an agent. A setpoint cannot confirm physical output.

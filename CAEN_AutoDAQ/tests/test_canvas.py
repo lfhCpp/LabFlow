@@ -321,6 +321,28 @@ def test_canvas_desktop(tmp_path, monkeypatch):
             await invoke("edit_experiment", True, revision=rev, operation="remove", params={"id": "daq"})
             assert "画布已更新" in panel.feed.toPlainText()
             assert not window.session.state["connected"]
+            panel.filename = str(tmp_path / "reuse-source.json")
+            assert panel.save()
+            parent = window.space.journal.meta["id"]
+            timer.start(30)
+            try:
+                copy = await invoke(
+                    "edit_experiment",
+                    revision=panel.revision(),
+                    operation="reuse",
+                    params={"name": "独立工程"},
+                )
+            finally:
+                timer.stop()
+            assert copy["experiment_id"] != parent and copy["reused_from"]["run_id"] == long["id"]
+            handoff = await invoke("agent_handoff")
+            assert handoff["active_run_id"] is None and handoff["record"] is None
+            assert handoff["experiment"]["draft"]["plan"] == long["plan"]
+            assert handoff["experiment"]["reference"]["run_id"] == long["id"]
+            assert panel.tasks.source_action.isVisible()
+            assert handoff["experiment"]["reused_from"]["experiment_id"] == parent
+            assert not panel.history and not panel.bindings
+            assert not window.space.journal.meta["thread"]
 
     try:
         assert window.tabs.currentWidget() == panel

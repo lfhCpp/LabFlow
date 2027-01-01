@@ -9,6 +9,7 @@ from PySide6 import QtGui as G
 from PySide6 import QtWidgets as W
 from PySide6.QtSvg import QSvgRenderer
 
+from . import shortcuts
 from .common import action, label
 from .i18n import (
     experiment_name,
@@ -133,6 +134,10 @@ def menu(caption, entries, key=None):
         if not entry:
             popup.addSeparator()
             continue
+        if isinstance(entry, W.QMenu):
+            entry.setParent(popup, entry.windowFlags())
+            popup.addMenu(entry)
+            continue
         name, fn, *short = entry
         a = popup.addAction(name)
         a.triggered.connect(lambda checked=False, fn=fn: fn())
@@ -205,12 +210,17 @@ def header(host, outer):
     bar.addWidget(logo)
     bar.addWidget(title("LabFlow", "brand"))
     bar.addSpacing(17)
+    recent = W.QMenu(ui_text("最近实验"), host)
+    recent.setToolTipsVisible(True)
+    recent.aboutToShow.connect(lambda: shortcuts.populate(recent, host.canvas))
     bar.addWidget(
         menu(
             ui_text("文件"),
             [
                 (ui_text("新建实验"), lambda: host.canvas.new(), "Ctrl+N"),
                 (ui_text("打开…"), lambda: host.canvas.open_file(), "Ctrl+O"),
+                recent,
+                (ui_text("从当前实验新建…"), lambda: host.canvas.reuse_dialog()),
                 (ui_text("保存"), lambda: host.canvas.save(), "Ctrl+S"),
                 (ui_text("另存为…"), lambda: host.canvas.save(True), "Ctrl+Shift+S"),
                 (ui_text("重命名…"), lambda: host.canvas.rename(), "F2"),
@@ -225,6 +235,8 @@ def header(host, outer):
             ui_text("编辑"),
             [
                 (ui_text("撤销"), lambda: host.canvas.undo(), "Ctrl+Z"),
+                (ui_text("快速添加"), lambda: shortcuts.quick_add(host.canvas)),
+                (ui_text("复制仪器"), lambda: host.canvas.duplicate(), "Ctrl+D"),
                 (ui_text("编辑属性"), lambda: host.canvas.edit()),
                 (ui_text("删除所选"), lambda: host.canvas.remove()),
                 None,
@@ -293,6 +305,7 @@ def layout(p, library):
     base.addLayout(body, 1)
     p.left, col = panel(body, "left")
     p.left.setFixedWidth(223)
+    p.left.hide()
     line = strip(col, "bar")
     line.addWidget(title(ui_text("模块库")), 1)
     line.addWidget(
@@ -345,6 +358,10 @@ def layout(p, library):
     mid.setSpacing(0)
     body.addLayout(mid, 1)
     line = strip(mid, "bar")
+    line.addWidget(
+        button("library", ui_text("切换模块库 · Ctrl+1"), lambda: p.left.setVisible(p.left.isHidden()))
+    )
+    line.addWidget(button("plus", ui_text("快速添加 · A"), lambda: shortcuts.quick_add(p)))
     p.title = title("")
     p.title.setMinimumWidth(60)
     p.title.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Preferred)
@@ -384,6 +401,8 @@ def layout(p, library):
     mid.addWidget(p.tasks)
     p.right, col = panel(body, "right")
     p.right.setFixedWidth(264)
+    p.right.hide()
+    p.inspected = None
     line = strip(col, "bar")
     p.inspect_title = title(ui_text("实验概览"))
     line.addWidget(p.inspect_title, 1)
@@ -419,21 +438,26 @@ def layout(p, library):
     p.abort = button(None, ui_text("取消任务"), p.tek.cancel_tek, ui_text("取消泰克任务"), "stop")
     p.abort.setEnabled(False)
     p.abort.hide()
-    col.addWidget(p.abort)
-    line = strip(col, "activities", 40)
-    line.addWidget(title(ui_text("操作记录")), 1)
+    mid.addWidget(p.abort)
     p.feed = W.QPlainTextEdit()
     p.feed.setReadOnly(True)
     p.feed.setMaximumBlockCount(100)
     p.feed.setPlaceholderText(ui_text("暂无操作"))
     p.timeline = LogTime(p.feed.document())
-    col.addWidget(p.feed, 2)
+    base.addWidget(p.feed)
+    p.feed.setFixedHeight(125)
+    p.feed.hide()
     bottom = strip(base, "foot", 32)
     bottom.addWidget(button("folder", ui_text("打开实验目录"), host.open_root))
     bottom.addWidget(host.location, 2)
     p.hint = title("", "muted")
     p.hint.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Preferred)
-    bottom.addWidget(p.hint, 4)
+    bottom.addWidget(p.hint, 2)
+    p.activity = button(
+        "log", ui_text("操作记录"), lambda: p.feed.setVisible(p.feed.isHidden()), ui_text("暂无操作")
+    )
+    p.activity.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Fixed)
+    bottom.addWidget(p.activity, 4)
     p.count = title("", "muted")
     bottom.addWidget(p.count)
     bottom.addSpacing(14)
@@ -576,6 +600,9 @@ def filter_items(p, reset=False):
 
 def inspect(p, colors, signals):
     uid = p.selected()
+    if uid != p.inspected:
+        p.inspected = uid
+        p.right.setVisible(bool(uid))
     n = next((n for n in p.graph.nodes if n.id == uid), None)
     w = next((w for w in p.graph.cables if w.id == uid), None)
     group = next((r for r in p.graph.groups if r.id == uid), None)

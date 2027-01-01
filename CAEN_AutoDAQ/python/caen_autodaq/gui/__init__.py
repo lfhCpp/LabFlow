@@ -286,6 +286,8 @@ class Desktop(Projects, W.QMainWindow):
                     **overview(self.canvas.graph),
                     task=snapshot["tek_task"],
                 )
+                if self.space.journal.meta.get("reused_from"):
+                    result["reused_from"] = self.space.journal.meta["reused_from"]
                 result.pop("devices", None)
                 result.pop("connections", None)
                 review = state["wiring_review"]
@@ -322,7 +324,10 @@ class Desktop(Projects, W.QMainWindow):
                 from labflow.exchange import handoff
 
                 self.poll_devices()
-                return handoff(self.canvas.snapshot(), self.dispatch({"action": "task_state"}))
+                result = handoff(self.canvas.snapshot(), self.dispatch({"action": "task_state"}))
+                if self.space.journal.meta.get("reused_from"):
+                    result["experiment"]["reference"] = self.space.journal.reference()
+                return result
             if op == "record_checkpoint":
                 from labflow.exchange import checkpoint
 
@@ -674,8 +679,10 @@ class Desktop(Projects, W.QMainWindow):
             if self.canvas.tasks.token:
                 self.canvas.tasks.revoke()
             self.link.setText(ui_text("服务通信异常 · ") + str(exc))
+            self.canvas.sync()
             return
         old = self.service_state
+        previous_error = self.service_error
         self.service_state = current
         self.service_error = current.get("guard_error")
         if current.get("unconfirmed"):
@@ -703,7 +710,7 @@ class Desktop(Projects, W.QMainWindow):
             self.unbind_daq()
         if current["caen"]["connected"] and not self._session:
             self.session.status()
-        if old != current:
+        if old != current or previous_error != self.service_error:
             for event in current.get("events", []):
                 if event not in old.get("events", []):
                     self.note(event["message"])

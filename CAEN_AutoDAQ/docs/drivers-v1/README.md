@@ -1,5 +1,7 @@
 # 04 · 插件接入规范 v1 / Plugin integration
 
+[实验复用 / Reuse](../REUSE.md) · 保持插件声明与本机连接分离。驱动、SDK、授权和实物状态不应写入可复制的节点参数。
+
 [插件来源与许可 / Licensing report](LICENSING.md) · 插件交付须列出代码和素材来源、外部依赖、商用及再分发限制。
 
 LabFlow 1.0 RC1 · [核心冻结 / Freeze](../RC1.md) · [MCP](../CORE.md) · [能力报告 / Delivery](DELIVERY.md) · [实机验收 / Acceptance](../ACCEPTANCE.md)

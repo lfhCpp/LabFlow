@@ -1,5 +1,7 @@
 # 多通道接线和实验关系 / Multi-channel wiring and relationships
 
+[从当前工程新建 / Reuse wiring](../REUSE.md) · 复用保留接线映射，不继承实物绑定与核对结果。
+
 [打开示例工程](../../configs/wiring.multichannel.json) · [首束 CSV](../../configs/wiring.bank1.csv) · [精简 MCP](../CORE.md)
 
 在 Ubuntu 运行 `./LabFlow`，从「打开」选择示例。它只描述两台 MPR-16 和两张 DT5740 的接线，不绑定实物。请另存为自己的实验。所有同步信息都是实验声明，独立 DAQ 后端负责配置、启动、时钟验证和事件对齐。

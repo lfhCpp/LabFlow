@@ -1,5 +1,7 @@
 # LabFlow 精简 MCP / Compact MCP
 
+[实验复用 / Reuse an experiment](REUSE.md) · execute → edit_experiment → reuse
+
 [端口组、线束、逻辑通道和实验关系 / Multi-channel wiring](drivers-v1/WIRING.md)
 
 [仪器检索、状态增量和大结果分页 / Catalog, scope and response budget](drivers-v1/CATALOG.md)
