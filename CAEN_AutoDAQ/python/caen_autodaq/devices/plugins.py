@@ -196,12 +196,17 @@ class Session:
 
         if hasattr(spec, "model_dump"):
             spec = spec.model_dump()
-        info = dict(info, family=info.get("family", "plugin-" + p.instrument))
+        original = info
+        family = {"dt5740": "CAEN", "scope": "Tektronix", "generator": "Tektronix"}.get(
+            self.model.role, info.get("family", "plugin-" + p.instrument)
+        )
+        info = dict(info, serial=str(p.serial), family=family)
 
         def snapshot():
-            if dict(self.identity(p), family=info["family"]) != info:
+            if self.identity(p) != original:
                 raise PermissionError("Identity changed")
-            data = self.settings(p, info)
+            hook = getattr(self.module, "action_snapshot", None)
+            data = hook(self.dev, p, info, action, dict(spec)) if hook else self.settings(p, info)
             if not isinstance(data, dict) or not data:
                 raise ValueError("Expected nonempty settings")
             return json.loads(json.dumps(data, allow_nan=False))

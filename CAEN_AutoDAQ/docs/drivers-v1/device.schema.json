@@ -1,5 +1,44 @@
 {
   "$defs": {
+    "BiasLimit": {
+      "additionalProperties": false,
+      "properties": {
+        "voltage_v": {
+          "exclusiveMinimum": 0,
+          "maximum": 8000,
+          "title": "Voltage V",
+          "type": "number"
+        },
+        "current_ua": {
+          "exclusiveMinimum": 0,
+          "maximum": 3000,
+          "title": "Current Ua",
+          "type": "number"
+        },
+        "ramp_v_s": {
+          "maximum": 500,
+          "minimum": 1,
+          "title": "Ramp V S",
+          "type": "integer"
+        },
+        "polarity": {
+          "enum": [
+            "+",
+            "-"
+          ],
+          "title": "Polarity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "voltage_v",
+        "current_ua",
+        "ramp_v_s",
+        "polarity"
+      ],
+      "title": "BiasLimit",
+      "type": "object"
+    },
     "Connection": {
       "additionalProperties": false,
       "properties": {
@@ -84,6 +123,26 @@
   },
   "additionalProperties": false,
   "properties": {
+    "bias_limits": {
+      "additionalProperties": {
+        "$ref": "#/$defs/BiasLimit"
+      },
+      "propertyNames": {
+        "enum": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ]
+      },
+      "title": "Bias Limits",
+      "type": "object"
+    },
+    "auto_monitor": {
+      "default": true,
+      "title": "Auto Monitor",
+      "type": "boolean"
+    },
     "version": {
       "const": 1,
       "default": 1,
@@ -142,11 +201,6 @@
       ],
       "default": null,
       "title": "Board Address"
-    },
-    "auto_monitor": {
-      "default": true,
-      "title": "Auto Monitor",
-      "type": "boolean"
     }
   },
   "required": [
@@ -156,7 +210,6 @@
     "serial",
     "connection"
   ],
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "DeviceProfile",
   "type": "object"
 }

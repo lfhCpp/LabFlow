@@ -342,7 +342,7 @@ def edit_experiment(revision: str, operation: str, params: dict) -> dict:
 
 @server.tool()
 def operate_instrument(node: str, revision: str, operation: str, params: dict | None = None) -> dict:
-    """Use a locally bound node. CAEN status, board, configuration, start {seconds,target_events?,idle_timeout_s?}, configure {group,threshold}, stop. NIM identify, monitor (no parameters). Tek identify, capture {channel,points,shots}, burst {channel,shape,hz,vpp,seconds}. capture_frame {channels:[1,2],fresh:true}, upload_waveform {channel,path,trace,row,scaling}, capture_events {events,timeout_s,software_trigger}. These return a background task. Hardware writes require desktop approval."""
+    """Use a locally bound node. CAEN status, board, configuration, start {seconds,target_events?,idle_timeout_s?}, configure {group,threshold}, stop. Use instrument_capabilities for verified plugin parameters, including supervised NIM controls. NIM identify and monitor take no parameters. Tek identify, capture {channel,points,shots}, burst {channel,shape,hz,vpp,seconds}. capture_frame {channels:[1,2],fresh:true}, upload_waveform {channel,path,trace,row,scaling}, capture_events {events,timeout_s,software_trigger}. These return a background task. Hardware writes require desktop approval."""
     route = request if operation in ("status", "board", "configuration") else change
     return route("instrument", node=node, revision=revision, operation=operation, params=params or {})
 

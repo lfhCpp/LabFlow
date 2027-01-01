@@ -2,7 +2,7 @@
   "version": 1,
   "id": "vx2745",
   "name": "CAEN VX2745",
-  "revision": 1,
+  "revision": 2,
   "adapter": "plugin",
   "capabilities": [
     "identify",
@@ -346,7 +346,8 @@
   ],
   "note": "Scope FW · 16 bit · 125 MS/s · FELib",
   "unknowns": [
-    "Check physical channel count and firmware / 核对实物通道数及固件，待实机验收"
+    "Check physical channel count and firmware / 核对实物通道数及固件，待实机验收",
+    "missing: No DPP programming, coincident triggers or calibration"
   ],
   "driver": "caen_dig2",
   "interface": "caen_dig2",
@@ -374,6 +375,99 @@
       "AcqTriggerSource": "setting",
       "endpoint": "setting",
       "enabled": "setting"
+    }
+  },
+  "operations": {
+    "enable_channel": {
+      "label": "通道使能 / Channel enable",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 0,
+          "maximum": 63,
+          "required": true
+        },
+        {
+          "key": "value",
+          "type": "boolean",
+          "required": true,
+          "label": "Enabled"
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "Idle Scope firmware. Check memory and external trigger wiring.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "set_samples": {
+      "label": "记录长度 / Record length",
+      "parameters": [
+        {
+          "key": "value",
+          "type": "integer",
+          "label": "value",
+          "unit": "samples",
+          "minimum": 16,
+          "maximum": 1000000,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "Idle Scope firmware. Check memory and external trigger wiring.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "set_pretrigger": {
+      "label": "预触发 / Pretrigger",
+      "parameters": [
+        {
+          "key": "value",
+          "type": "integer",
+          "label": "value",
+          "unit": "samples",
+          "minimum": 0,
+          "maximum": 999999,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "Idle Scope firmware. Check memory and external trigger wiring.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "set_trigger_source": {
+      "label": "触发源 / Trigger source",
+      "parameters": [
+        {
+          "key": "value",
+          "label": "value",
+          "type": "choice",
+          "choices": [
+            "SWTRG",
+            "TRGIN"
+          ],
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "Idle Scope firmware. Check memory and external trigger wiring.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
     }
   }
 }

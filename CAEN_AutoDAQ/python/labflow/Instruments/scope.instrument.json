@@ -29,7 +29,7 @@
   "note": "可用通道数以实物为准",
   "version": 1,
   "id": "scope",
-  "revision": 2,
+  "revision": 3,
   "adapter": "plugin",
   "capabilities": [
     "identify",
@@ -40,7 +40,8 @@
     "https://download.tek.com/manual/MDO4000-B-C-MSO-DPO4000B-and-MDO3000-Oscilloscope-Programmer-Manual-077051007.pdf"
   ],
   "unknowns": [
-    "Bench verification pending / 待实机验收"
+    "Bench verification pending / 待实机验收",
+    "missing: No advanced triggers, probe or input impedance changes"
   ],
   "parameters": [],
   "driver": "visa_bench",
@@ -64,6 +65,108 @@
       "HOR:RECO": "setting",
       "CH1:SCA": "setting",
       "CH1:COUP": "setting"
+    }
+  },
+  "operations": {
+    "timebase": {
+      "label": "时基 / Timebase",
+      "parameters": [
+        {
+          "key": "seconds_div",
+          "type": "number",
+          "label": "seconds_div",
+          "unit": "s/div",
+          "minimum": 1e-09,
+          "maximum": 10,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "Verify probe ratio and input range. Use normal timebase and an enabled channel.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "vertical": {
+      "label": "垂直设置 / Vertical",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 1,
+          "maximum": 4,
+          "required": true
+        },
+        {
+          "key": "volts_div",
+          "type": "number",
+          "label": "volts_div",
+          "unit": "V/div",
+          "minimum": 0.001,
+          "maximum": 5,
+          "required": true
+        },
+        {
+          "key": "offset_v",
+          "type": "number",
+          "label": "offset_v",
+          "unit": "V",
+          "minimum": -5,
+          "maximum": 5,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "Verify probe ratio and input range. Use normal timebase and an enabled channel.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "edge_trigger": {
+      "label": "边沿触发 / Edge trigger",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 1,
+          "maximum": 4,
+          "required": true
+        },
+        {
+          "key": "slope",
+          "label": "slope",
+          "type": "choice",
+          "choices": [
+            "rise",
+            "fall"
+          ],
+          "required": true
+        },
+        {
+          "key": "level_v",
+          "type": "number",
+          "label": "level_v",
+          "unit": "V",
+          "minimum": -5,
+          "maximum": 5,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "Verify probe ratio and input range. Use normal timebase and an enabled channel.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
     }
   }
 }

@@ -1,5 +1,7 @@
 # Python 驱动与波形接口 / Python drivers and waveforms
 
+新增或修改插件后，按[插件交付清单 / Required capability report](DELIVERY.md)向用户报告可读、可控制、缺失功能与实测范围。
+
 [精简 MCP](../CORE.md) · [动作与授权](ACTIONS.md) · [分析插件](ANALYSIS.md) · [数据源 Schema](source.schema.json)
 
 [自动监测、无回读设备和实验历史 / Background monitoring](MONITORING.md)
@@ -22,13 +24,13 @@
 
 **新增型号通常只写 driver 和 operations**，省略 interface 即自动生成参数表单。interface 是可选的标准面板和动作约定。脚本运行时可读取 INTERFACE。适配不同品牌的 VISA 示波器时可选择 visa_scope，在 capabilities 声明 identify 和 capture_frame，通过 execute 接收校验后的参数字典。仪器需要自行实现命令和回读逻辑。请勿套用其他型号的方言。读写限制和固件要求由对应接口保留。旧版 adapter 名称及单文件 SCPI 定义在读入时转换，用户修改过的文件保留原文。
 
-发行版自带的原版定义与匹配的脚本，以及只读 SCPI 引擎按安装版校验。更换脚本、使用其他定义绑定脚本时需要本机审核。脚本被删除时连接失败，已连接时若脚本发生变化会拒绝后续操作，停止采集和断开仍可使用原会话。首次升级会更新已知的原版型号文件，不覆盖本地脚本或恢复用户删除的文件。可从仓库 python/labflow/Drivers 取回缺失脚本。替换前先停止任务、断开并备份修改。现有 N14xx 实机验收需按新指纹重新核对。
+发行版自带的原版定义与匹配的脚本，以及只读 SCPI 引擎按安装版校验。更换脚本、使用其他定义绑定脚本时需要本机审核。脚本被删除时连接失败，已连接时若脚本发生变化会拒绝后续操作，停止采集和断开仍可使用原会话。首次升级会更新已知的原版型号文件，仅按内置旧版本摘要升级原版脚本，不覆盖本地修改或恢复用户删除的文件。可从仓库 python/labflow/Drivers 取回缺失脚本。替换前先停止任务、断开并备份修改。现有 N14xx 实机验收需按新指纹重新核对。
 
 All controlled instruments use the same loader. The distribution seeds the visible Drivers/ directory. The service verifies each driver against its model and script digest. Original release pairs are recognized automatically. Custom code requires local review. Deleting a seeded driver disables its connection until restored. A modified driver cannot take over a live connection. The optional interface selects standard controls. Omit it to generate a panel from operations.
 
 ## 给开发者和 AI
 
-在连接管理选择“用 Codex 适配驱动”，填厂商、准确型号和要做的事。未指定时只读。先用 MCP 的 instrument_capabilities 检查已有能力。标准四段身份、无参数单条 SCPI 查询用 [JSON 示例](examples/meter.instrument.json)，无需代码。带参数动作或自定义协议参照 [DS1054Z 定义](examples/ds1054z_read.instrument.json) 和 [Python 协议](examples/rigol_read.py)。示例用于展示接入方式，尚未实机验收。
+在连接管理选择“用 Codex 适配驱动”，填厂商、准确型号和要做的事。未指定时按主要用途核对读写能力，缺失功能必须汇报。先用 MCP 的 instrument_capabilities 检查已有能力。标准四段身份、无参数单条 SCPI 查询用 [JSON 示例](examples/meter.instrument.json)，无需代码。带参数动作或自定义协议参照 [DS1054Z 定义](examples/ds1054z_read.instrument.json) 和 [Python 协议](examples/rigol_read.py)。示例用于展示接入方式，尚未实机验收。
 
 1. 阅读官方编程手册，记录链接、页码、固件、单位、端口、超时和风险。不要猜命令或实物信息。对照 driver_contract 返回的 schema 校验文件。工具只校验文档，不执行脚本。
 2. list_devices 返回选定根目录。在其 Instruments/ 下放入 <id>.instrument.json，或用 propose_import 请求用户导入。选择 adapter 为 plugin，driver 填脚本基名，如 rigol_read。将独立 UTF-8 脚本写入 Drivers/rigol_read.py，限制 256000 字节，不用链接、路径或命令行字符串。定义和代码可分别审查，一个脚本可供多个型号使用。不要静默覆盖。
@@ -53,6 +55,7 @@ Place a model declaration in Instruments/, the reviewed Python module in Drivers
 | connect(stack, p) | Optional. Return the device, register release with ExitStack. Use the profile p.connection, bounded timeouts and read-only initialization. Defaults to PyVISA for visa_tcpip/visa_usb and a bounded ASCII query interface for tcp_socket/serial. Implement this hook for binary protocols or a vendor SDK over these transports. |
 | identity(dev, p) | Return a JSON object with model, serial and firmware read from the device. Verify manufacturer, supported model and firmware. Never substitute expected profile values for measurements. |
 | settings(dev, p, info) | Return stable nonempty JSON settings covering all affected state. Exclude changing counters. The service compares snapshots before and after approval, then records final state. |
+| action_snapshot(dev, p, info, action, params) | Optional read-only hook for stable, action-specific review and verification. Include every relevant setting and limit. Omitting it uses settings. The plugin must check live telemetry before and during output. |
 | execute(dev, p, action, params, folder, cancel) | Dispatch explicit operation names only. Check channel limits and conditions again. Poll cancel.is_set(), enforce deadlines, validate readback and raise on failure. Save bulk data in folder. Return a JSON object up to 32768 serialized characters. |
 | cleanup(dev, p, action) | Optional. Called even on failure inside the approved block. Implement bounded safe shutdown, verify it, raise on uncertainty. Never replay failed writes. |
 

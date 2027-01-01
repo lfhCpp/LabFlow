@@ -23,7 +23,7 @@
   "note": "按实物核对单双通道",
   "version": 1,
   "id": "generator",
-  "revision": 2,
+  "revision": 3,
   "adapter": "plugin",
   "capabilities": [
     "identify",
@@ -34,7 +34,8 @@
     "https://download.tek.com/manual/077148801_AFG31000_Series_Programmer_Manual.pdf#page=178"
   ],
   "unknowns": [
-    "Bench verification pending / 待实机验收"
+    "Bench verification pending / 待实机验收",
+    "missing: No continuous unattended output, arbitrary playback or modulation setup"
   ],
   "parameters": [],
   "driver": "visa_bench",
@@ -66,6 +67,88 @@
       "SOUR2:FREQ": "setting",
       "SOUR2:VOLT": "setting",
       "SOUR2:VOLT:OFFS": "setting"
+    }
+  },
+  "operations": {
+    "signal_off": {
+      "label": "关断 / Output OFF",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 1,
+          "maximum": 2,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "Confirm physical 50 ohm load, Vpp and disabled coupling. Disconnect external trigger. Manually shut down on failure.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "signal_setup": {
+      "label": "基本波形 / Basic waveform",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 1,
+          "maximum": 2,
+          "required": true
+        },
+        {
+          "key": "shape",
+          "label": "shape",
+          "type": "choice",
+          "choices": [
+            "SIN",
+            "SQU",
+            "RAMP"
+          ],
+          "required": true
+        },
+        {
+          "key": "hz",
+          "type": "number",
+          "label": "hz",
+          "unit": "Hz",
+          "minimum": 1,
+          "maximum": 1000000.0,
+          "required": true
+        },
+        {
+          "key": "vpp",
+          "type": "number",
+          "label": "vpp",
+          "unit": "Vpp",
+          "minimum": 0.02,
+          "maximum": 1,
+          "required": true
+        },
+        {
+          "key": "offset_v",
+          "type": "number",
+          "label": "offset_v",
+          "unit": "V",
+          "minimum": -0.5,
+          "maximum": 0.5,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "Confirm physical 50 ohm load, Vpp and disabled coupling. Disconnect external trigger. Manually shut down on failure.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
     }
   }
 }

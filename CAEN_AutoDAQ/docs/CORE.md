@@ -1,5 +1,7 @@
 # LabFlow 精简 MCP / Compact MCP
 
+新增或修改插件后，按[插件交付清单 / Required capability report](drivers-v1/DELIVERY.md)向用户报告可读、可控制、缺失功能与实测范围。
+
 在 Ubuntu 中运行 `./LabFlow` 打开画布。客户端使用 `./LabFlow mcp` 或 `bash CAEN_AutoDAQ/scripts/labflow mcp --compact` 启动独立 stdio 服务。默认只读，需操作时由操作者启用 AUTODAQ_PERMISSION=supervised 和桌面监督。旧客户端可选 `./LabFlow mcp --full` 或原有 `--portable`。直接使用 Python 模块或底层脚本时，省略选项保留旧入口。切换模式后重新连接客户端。
 
 ## 给 Agent 的最短说明

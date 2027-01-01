@@ -136,10 +136,8 @@ class Found:
         f.addRow(ui_text("准确型号"), model)
         goal = W.QLineEdit()
         goal.setMaxLength(300)
-        f.addRow(ui_text("需要的功能（默认只读）"), goal)
-        f.addRow(
-            label(ui_text("请核对型号。简单查询生成 SCPI 定义，复杂协议另写 Python 脚本，交由你审查。"))
-        )
+        f.addRow(ui_text("需要的功能（可选）"), goal)
+        f.addRow(label(ui_text("留空时按仪器主要用途核对。Codex 会列出可读、可控制和缺失的功能。")))
         f.addRow(action(ui_text("交给 Codex"), dlg.accept, True))
         if not dlg.exec():
             return

@@ -30,6 +30,31 @@ def contract(m, action):
     return dict(effect=effect, readback=readback, recovery=recovery, settling_s=None, retry="never")
 
 
+def capability_report(m):
+    """Declared surface only. Never grant access or imply hardware acceptance."""
+    groups = {}
+    for action in m.actions:
+        groups.setdefault(contract(m, action)["effect"], []).append(action)
+    missing = [item[8:].strip() for item in m.unknowns if item.startswith("missing:")]
+    if m.role in ("n14xx", "mhv4") and set(groups) <= {"read"}:
+        missing.append("Voltage setting and output switching / 设压与输出开关")
+    return dict(
+        scope="definition_only",
+        access=(
+            "none"
+            if not groups
+            else "read_only"
+            if set(groups) == {"read"}
+            else "unclassified"
+            if "unknown" in groups
+            else "active"
+        ),
+        by_effect=groups,
+        missing=missing,
+        hardware_test="not_assessed",
+    )
+
+
 def capabilities(m):
     from labflow.campaign import Burst, Scope
 
@@ -52,6 +77,7 @@ def capabilities(m):
         "burst": Burst.model_json_schema(),
     }
     return dict(
+        capability_report=capability_report(m),
         monitoring=m.monitor.model_dump() if m.monitor else dict(source="undeclared"),
         adapter=m.adapter,
         interface=m.role,

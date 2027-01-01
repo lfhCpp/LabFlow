@@ -48,7 +48,11 @@ class TekControl(C.QObject):
         driver = self.canvas.adapter(node)
         key = self.canvas.link_id(node)
         lease = self.host.service_state["links"].get(key, {}).get("lease")
-        if not key and (op in REQUESTS or driver not in ("scope", "generator")):
+        if not key and (
+            op in self.canvas.graph.catalog[node.kind].operations
+            or op in REQUESTS
+            or driver not in ("scope", "generator")
+        ):
             raise ValueError(ui_text("请先在连接管理中连接设备"))
         if not key and tek._config(driver, True)["serial"] != serial:
             raise PermissionError(ui_text("配置与绑定不符"))

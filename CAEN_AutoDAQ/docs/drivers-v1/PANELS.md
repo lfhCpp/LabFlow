@@ -1,5 +1,7 @@
 # LabFlow 实物示意图协议 v1 / Instrument illustration contract
 
+新增或修改插件后，按[插件交付清单 / Required capability report](DELIVERY.md)向用户报告可读、可控制、缺失功能与实测范围。
+
 [自动监测、无回读设备和实验历史 / Background monitoring](MONITORING.md)
 
 [JSON Schema](panel.schema.json) · [MHV-4 完整清单](../../python/labflow/Panels/mhv4/front.json) · [面板图片](../../python/labflow/Panels/mhv4/front.png)

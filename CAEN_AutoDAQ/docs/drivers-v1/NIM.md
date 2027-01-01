@@ -1,28 +1,32 @@
 # CAEN & mesytec | 接入与验收 · Integration and acceptance
 
+新增或修改插件后，按[插件交付清单 / Required capability report](DELIVERY.md)向用户报告可读、可控制、缺失功能与实测范围。
+
 [自动监测、无回读设备和实验历史 / Background monitoring](MONITORING.md)
+
+[逐型号控制范围、授权和限制 / Controls and limits](CONTROLS.md)
 
 ## 中文
 
-在 Ubuntu 仓库根目录运行 `./LabFlow`，打开实验目录。旧目录按 Library.json 补齐新型号，保留同名文件。设备服务协议需要 14 或更新版本。如仍在运行旧服务，先结束任务并断开所有仪器，再用 `./LabFlow service stop` 退出旧服务。下次连接自动启动。新电脑先运行 `./LabFlow --install`。
+在 Ubuntu 仓库根目录运行 `./LabFlow`，打开实验目录。旧目录按 Library.json 补齐新型号，保留同名文件。设备服务协议需要 20 或更新版本。如仍在运行旧服务，先结束任务并断开所有仪器，再用 `./LabFlow service stop` 退出旧服务。下次连接自动启动。新电脑先运行 `./LabFlow --install`。
 
 1. 在仪器库按铭牌选择型号，拖入画布。双击查看端口、参数和资料来源。展开多通道节点可逐路接线。参数仅记录实验条件。
-2. 有只读驱动时，打开连接管理，先选型号，再按下表录入实物并保存手动配置。设备编号由本地指定，不要把地址、密码写入型号文件。不要用通用 SCPI 识别。
+2. 有驱动时，打开连接管理，先选型号，再按下表录入实物并保存手动配置。设备编号由本地指定，不要把地址、密码写入型号文件。不要用通用 SCPI 识别。
 3. 核对地址后连接，绑定画布节点。双击，开启监督模式后点「读取状态」。GUI、CLI、MCP 共用连接和最近一次查询。时间为本次顺序查询结束时刻，非同步采样。断线或状态未知时不要沿用旧读数。
-4. 首次验收由现场人员逐通道核对铭牌、固件、面板状态、单位和回包。若不符，断开并保存脱敏回包供修订。尚未做实机验收。没有高压开关、设置、复位、清除告警或启动逻辑采集的命令。
+4. 首次验收由现场人员逐通道核对铭牌、固件、面板状态、单位和回包。若不符，断开并保存脱敏回包供修订。尚未做实机验收。写入前另行核对限值和独立保护。复位、清告警与启动逻辑采集未实现。
 
 | 型号文件 ID | 配置及读回 |
 |---|---|
 | n1410、n1419、n1470、n1471、n1471h | 只接受同名大写四路型号。USB 虚拟串口，8N1、CRLF，波特率按面板。实物顶层 board_address 填现场地址 0–31。核对数字序列号、型号、通道数和可选固件。MON 返回 CH0–3 的 VMON (V)、IMON (µA)、POL、STAT 以及联锁与告警原值。电压和极性分别保留。不要用采集卡 caen_usb 或 ET 型号替代。 |
 | mhv4 | 型号 MHV-4。USB 串口 9600 8N1，serial 填操作系统枚举的 USB 序列号，固件留空。优先选稳定的 /dev/serial/by-id/ 路径。结束符先核对，界面预选 CR。连接只校验 USB 标识，不能证明型号。监测时要求字符回显，保留 RU、RI、RP 原始文本。未按设置命令的单位推算读数。未实现 MRC-1/MRCC。 |
 | mpr16 | 标准差分版，DB25 输入、34 针双线输出，分别按 1–16 编号。BIAS、GUARD、PULSER、LV、RANGE 独立。量程和功耗档位须人工记录。BIAS 绝对值上限为 400 V，探测器允许值可能更低。警告不会断线或控制高压。 |
-| n1081b | 型号 N1081B。TCP Socket 填内网 IPv4:8080，实际协议为 WebSocket。固件留空。铭牌序列号仅作登记，每次人工核对地址。读取版本、A–D 功能与各区配置。未打开自动登录。 |
+| n1081b | 型号 N1081B。TCP Socket 填内网 IPv4:8080，实际协议为 WebSocket。读版本时固件留空，写入前固定 identity.firmware 中的版本回复摘要。铭牌序列号仅作登记，每次人工核对地址。读取版本、A–D 功能与各区配置。未打开自动登录。 |
 
 N1081B 使用明文 ws，仅在可信隔离网络使用。密码只放在运行设备服务的 Linux 用户目录 `~/LabFlow/Credentials/<IP>.password`，把占位符换成实际 IPv4。文件只含一行密码，由当前用户持有，权限 600。不要提交、同步或粘贴到聊天。
 
 ### CAEN N14xx 验证等级
 
-五款电源复用 `n14xx` 只读驱动。设备配置的 instrument 仍为小写具体型号，model 仍为大写铭牌型号。各型号 JSON 的 n14xx 字段记录通道数、标称量程和 Vset 步进。设定步进不能代替测量精度或负载限值。
+五款电源复用 `n14xx` 驱动。设备配置的 instrument 仍为小写具体型号，model 仍为大写铭牌型号。各型号 JSON 的 n14xx 字段记录通道数、标称量程和 Vset 步进。设定步进不能代替测量精度或负载限值。
 
 | 等级 | 范围与证据 |
 |---|---|
@@ -36,14 +40,14 @@ N1081B 使用明文 ws，仅在可信隔离网络使用。密码只放在运行�
 
 ## English
 
-Run `./LabFlow` on Ubuntu. Opening an existing experiment root adds missing new definitions once and preserves local files. Use service protocol 14 or later. Stop an older service only after finishing jobs and disconnecting devices. Drag the exact model onto the canvas. Expand to wire individual ports. For monitored models, choose the model in Connections, save a manual profile, connect, bind the node and double-click it. Enable supervision for **Read status**. Never use SCPI discovery for these models.
+Run `./LabFlow` on Ubuntu. Opening an existing experiment root adds missing new definitions once and preserves local files. Use service protocol 20 or later. Stop an older service only after finishing jobs and disconnecting devices. Drag the exact model onto the canvas. Expand to wire individual ports. For monitored models, choose the model in Connections, save a manual profile, connect, bind the node and double-click it. Enable supervision for **Read status**. Never use SCPI discovery for these models.
 
-- **N1410, N1419, N1470, N1471, N1471H** require four channels, an exact uppercase model, numeric serial, optional firmware, top-level board_address (0–31), serial USB VCP, 8N1, CRLF and the panel baud rate. Returns voltage (V), current (µA), polarity, status, interlock and alarms via MON. All five use the read-only n14xx driver. Keep the exact model ID in the device profile.
+- **N1410, N1419, N1470, N1471, N1471H** require four channels, an exact uppercase model, numeric serial, optional firmware, top-level board_address (0–31), serial USB VCP, 8N1, CRLF and the panel baud rate. Returns voltage (V), current (µA), polarity, status, interlock and alarms via MON. All five use the n14xx driver. Keep the exact model ID in the device profile.
 - **MHV-4** requires the USB descriptor serial, 9600 8N1 and an operator-verified terminator. CR is a starting assumption. Leave firmware blank. Identity is USB-only. The driver expects echo and preserves raw RU, RI and RP replies per channel. No bus master support.
 - **MPR-16** models the differential version with 16 numbered pairs, bias, guard, pulser, supply and range. Record physical settings manually. Check the ±400 V bias limit and any lower detector limit. Wiring warnings provide no protection.
-- **N1081B** uses WebSocket over TCP Socket at a private or link-local IPv4 address on port 8080. Verify the IP and label manually. Leave firmware blank. Store the single-line password in the service user's `~/LabFlow/Credentials/<IP>.password` with mode 600. Use an isolated trusted LAN. Traffic is unencrypted. Reads version, functions and configuration for sections A–D.
+- **N1081B** uses WebSocket over TCP Socket at a private or link-local IPv4 address on port 8080. Verify the IP and label manually. Pin the version reply digest for control. Store the single-line password in the service user's `~/LabFlow/Credentials/<IP>.password` with mode 600. Use an isolated trusted LAN. Traffic is unencrypted. Reads version, functions and configuration for sections A–D.
 
-No live acceptance yet. Compare each response with the front panel before use. The timestamp marks the end of sequential reads. No output control or configuration writes are supported.
+No live acceptance yet. Compare each response with the front panel before use. The timestamp marks the end of sequential reads. See the controls matrix for supervised writes.
 
 ### N14xx verification
 

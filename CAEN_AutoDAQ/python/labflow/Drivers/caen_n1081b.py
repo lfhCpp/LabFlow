@@ -1,4 +1,4 @@
-"""Read-only NIM protocols. Commands are fixed here, never supplied by a model file."""
+"""N1081B WebSocket protocol. Commands are fixed here, never supplied by a model file."""
 
 import json
 import os
@@ -58,6 +58,28 @@ def logic_reader(stack, cfg):
             msg["params"] = dict(section=section)
         return exchange(msg)
 
+    def select(section, fn):
+        if section not in range(4) or fn not in (
+            "wire",
+            "and",
+            "or",
+            "veto",
+            "majority",
+            "scaler",
+            "counter",
+            "rate_meter",
+            "coincidence_gate",
+        ):
+            raise ValueError("Unsupported function")
+        return exchange(
+            dict(
+                command="select_section_function",
+                callback="set_fn",
+                params=dict(section=section, function=fn),
+            )
+        )
+
+    read.select = select
     return read
 
 
@@ -66,8 +88,15 @@ def connect(stack, p):
 
 
 def identity(dev, p):
+    import hashlib
+
+    version = dev("get_version", "version")
+    fingerprint = hashlib.sha256(json.dumps(version, sort_keys=True).encode()).hexdigest()
+    if p.firmware and p.firmware != fingerprint:
+        raise PermissionError("Version reply changed")
     return dict(
-        version=dev("get_version", "version"),
+        firmware=fingerprint,
+        version=version,
         address=p.connection.address,
         declared_serial=p.serial,
         verification="Operator label only / 铭牌未自动核验",
@@ -79,3 +108,35 @@ def settings(dev, p, info):
         functions=dev("get_all_sections_function", "get_fn"),
         sections={a: dev("get_function_config", "get_config", i) for i, a in enumerate("ABCD")},
     )
+
+
+def action_snapshot(dev, p, info, action, params):
+    reply = dev("get_all_sections_function", "get_fn")
+    rows = reply.get("sections", reply.get("functions"))
+    if not isinstance(rows, list) or len(rows) != 4:
+        raise OSError("Unverified function map. Check firmware and section order.")
+    values = {}
+    for i, row in enumerate(rows):
+        if isinstance(row, str):
+            values[str(i)] = row
+        elif (
+            isinstance(row, dict)
+            and type(row.get("section")) is int
+            and row["section"] in range(4)
+            and isinstance(row.get("function"), str)
+        ):
+            values[str(row["section"])] = row["function"]
+    if len(values) != 4:
+        raise OSError("No unique A-D function mapping")
+    return values
+
+
+def execute(dev, p, action, params, folder, cancel):
+    if action != "logic_function" or cancel.is_set():
+        raise PermissionError("No approved selection")
+    dev.select(params["section"], params["function"])
+    return params
+
+
+def verify(action, params, before, observed):
+    return observed == dict(before, **{str(params["section"]): params["function"]})

@@ -2,7 +2,7 @@
   "version": 1,
   "id": "dg1000z",
   "name": "RIGOL DG1000Z",
-  "revision": 1,
+  "revision": 2,
   "adapter": "plugin",
   "capabilities": [
     "identify",
@@ -25,7 +25,8 @@
   ],
   "note": "VISA · USBTMC / VXI-11",
   "unknowns": [
-    "Check physical channel count and firmware / 核对实物通道数及固件，待实机验收"
+    "Check physical channel count and firmware / 核对实物通道数及固件，待实机验收",
+    "missing: No continuous unattended output, arbitrary playback or modulation setup"
   ],
   "driver": "visa_bench",
   "interface": "visa_awg",
@@ -52,6 +53,118 @@
       ":SOUR2:FUNC": "setting",
       ":SOUR2:VOLT": "setting",
       ":SOUR2:VOLT:OFFS": "setting"
+    }
+  },
+  "operations": {
+    "signal_off": {
+      "label": "关断 / Output OFF",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 1,
+          "maximum": 2,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "Confirm physical 50 ohm load, Vpp and disabled coupling. Disconnect external trigger. Manually shut down on failure.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "signal_setup": {
+      "label": "基本波形 / Basic waveform",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 1,
+          "maximum": 2,
+          "required": true
+        },
+        {
+          "key": "shape",
+          "label": "shape",
+          "type": "choice",
+          "choices": [
+            "SIN",
+            "SQU",
+            "RAMP"
+          ],
+          "required": true
+        },
+        {
+          "key": "hz",
+          "type": "number",
+          "label": "hz",
+          "unit": "Hz",
+          "minimum": 1,
+          "maximum": 1000000.0,
+          "required": true
+        },
+        {
+          "key": "vpp",
+          "type": "number",
+          "label": "vpp",
+          "unit": "Vpp",
+          "minimum": 0.02,
+          "maximum": 1,
+          "required": true
+        },
+        {
+          "key": "offset_v",
+          "type": "number",
+          "label": "offset_v",
+          "unit": "V",
+          "minimum": -0.5,
+          "maximum": 0.5,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "Confirm physical 50 ohm load, Vpp and disabled coupling. Disconnect external trigger. Manually shut down on failure.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "signal_hold": {
+      "label": "限时输出 / Timed output",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 1,
+          "maximum": 2,
+          "required": true
+        },
+        {
+          "key": "seconds",
+          "type": "number",
+          "label": "seconds",
+          "unit": "s",
+          "minimum": 0.05,
+          "maximum": 10,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "output",
+        "conditions": "Confirm physical 50 ohm load, Vpp and disabled coupling. Disconnect external trigger. Manually shut down on failure.",
+        "readback": "verify",
+        "recovery": "off",
+        "retry": "never"
+      }
     }
   }
 }

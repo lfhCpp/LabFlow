@@ -48,6 +48,7 @@ public:
   py::dict info() override;
   py::dict configuration() override;
   void setThreshold(U group, U value, U confirmation, U expected);
+  void setAcquisition(const std::string &field, U group, U value, U confirmation, U expected);
   void start(U confirmation) override;
   void prepare_decoder();
   void release_decoder();

@@ -1,10 +1,12 @@
 """Model-checked VISA dialects. No user-provided SCPI or automatic output enable."""
 
+import math
 import time
 
 import numpy as np
 from caen_autodaq.devices.controlled import reviewed
-from caen_autodaq.storage import Archive, verify
+from caen_autodaq.storage import Archive
+from caen_autodaq.storage import verify as verify_archive
 from labflow import tek
 from labflow.instruments import match_visa
 from labflow.wave_records import prepare_waveform, waveform_meta
@@ -282,7 +284,7 @@ def frame(dev, p, info, request, base, confirm, cancel):
         )
         with Archive(path, meta) as archive:
             archive.append(rows)
-    if verify(path)["rows"] != len(channels):
+    if verify_archive(path)["rows"] != len(channels):
         raise RuntimeError("Frame verification failed")
     return dict(
         path=str(path),
@@ -366,3 +368,156 @@ def screenshot(dev, key, msg, before, root, confirm, refresh):
             raise
         finally:
             save(audit, plan)
+
+
+_armed = None
+
+
+def _commands(p, info, action, a):
+    c = a.get("channel", 1)
+    rigol = p.instrument in ("dg1000z", "ds1000z")
+    keysight = p.instrument == "infiniivision3000t"
+    if INTERFACE in ("scope", "visa_scope"):
+        count = (
+            4 if rigol or info["model"].startswith("MDO4") else int(info["model"][-2 if keysight else -1])
+        )
+        if not 1 <= c <= count:
+            raise ValueError("Missing scope channel")
+        ch = f"CHAN{c}" if rigol or keysight else f"CH{c}"
+        if action == "timebase":
+            return {"TIM:SCAL" if rigol or keysight else "HOR:SCA": a["seconds_div"]}
+        if action == "vertical":
+            return {ch + ":SCA": a["volts_div"], ch + ":OFFS": a["offset_v"]}
+        if action == "edge_trigger":
+            slope = a["slope"]
+            if rigol or keysight:
+                return {
+                    "TRIG:MODE": "EDGE",
+                    "TRIG:EDGE:SOUR": ch,
+                    "TRIG:EDGE:SLOP": "POS" if slope == "rise" else "NEG",
+                    ("TRIG:LEV" if keysight else "TRIG:EDGE:LEV"): a["level_v"],
+                }
+            return {
+                "TRIG:A:TYP": "EDGE",
+                "TRIG:A:EDGE:SOU": ch,
+                "TRIG:A:EDGE:SLO": "RISE" if slope == "rise" else "FALL",
+                "TRIG:A:LEV:" + ch: a["level_v"],
+            }
+        raise ValueError("Unsupported scope operation")
+    if not 1 <= c <= (2 if rigol else int(info["model"][-1])):
+        raise ValueError("Missing generator channel")
+    out = f"OUTP{c}" if rigol else f"OUTP{c}:STAT"
+    if action in ("signal_off", "signal_hold"):
+        return {out: 0 if action == "signal_off" else 1}
+    if action != "signal_setup" or abs(a["offset_v"]) + a["vpp"] / 2 > 0.5:
+        raise ValueError("50 ohm peak exceeds 0.5 V")
+    s = f"SOUR{c}:"
+    return {
+        s + ("FUNC" if rigol else "FUNC:SHAP"): a["shape"],
+        s + "FREQ": a["hz"],
+        s + "VOLT": a["vpp"],
+        s + "VOLT:OFFS": a["offset_v"],
+    }
+
+
+def action_snapshot(dev, p, info, action, params):
+    cmds = _commands(p, info, action, params)
+    values = tek._read(dev, cmds)
+    if INTERFACE in ("generator", "visa_awg") and action != "signal_off":
+        ch = params["channel"]
+        s = f"SOUR{ch}:"
+        extra = [f"OUTP{ch}:IMP", s + "VOLT:UNIT"]
+        if p.instrument == "dg1000z":
+            extra.extend(["OUTP1", "OUTP2", "COUP:AMPL", "COUP:FREQ", "COUP:PHAS"])
+            if action == "signal_hold":
+                extra.extend(
+                    s + k
+                    for k in (
+                        "FUNC",
+                        "VOLT",
+                        "VOLT:OFFS",
+                        "FREQ",
+                        "MOD",
+                        "SWE:STAT",
+                        "BURS",
+                        "HARM",
+                        "SUM",
+                    )
+                )
+        else:
+            extra.extend(f"OUTP{i}:STAT" for i in range(1, int(info["model"][-1]) + 1))
+            if info["model"].endswith("2"):
+                extra.extend(s + k + ":CONC" for k in ("VOLT", "FREQ", "PHAS"))
+        values.update(tek._read(dev, extra))
+    return dict(expected=cmds, actual=values)
+
+
+def _matches(actual, expected):
+    if isinstance(expected, str):
+        return actual.replace("CHANNEL", "CHAN") == expected
+    if actual in ("ON", "OFF"):
+        return int(actual == "ON") == expected
+    return math.isclose(float(actual), expected, rel_tol=1e-6, abs_tol=1e-10)
+
+
+def execute(dev, p, action, params, folder, cancel):
+    global _armed
+    info = identity(dev, p)
+    snap = action_snapshot(dev, p, info, action, params)
+    vals = snap["actual"]
+    targets = snap["expected"]
+    if action in ("signal_setup", "signal_hold"):
+        s = f"SOUR{params['channel']}:"
+        for key, value in vals.items():
+            if key.endswith(":IMP"):
+                ok = float(value) == 50
+            elif key.endswith(":UNIT"):
+                ok = value == "VPP"
+            elif key.startswith(("OUTP", "COUP:")) or key.endswith(":CONC"):
+                ok = value in ("OFF", "0")
+            else:
+                continue
+            if not ok:
+                raise PermissionError("Require uncoupled outputs OFF, 50 ohm load and VPP")
+        if action == "signal_hold":
+            if (
+                p.instrument != "dg1000z"
+                or any(
+                    vals[s + k] not in ("0", "OFF") for k in ("MOD", "SWE:STAT", "BURS", "HARM", "SUM")
+                )
+                or vals[s + "FUNC"] not in ("SIN", "SQU", "RAMP")
+                or not 1 <= float(vals[s + "FREQ"]) <= 1e6
+                or not 0.02 <= float(vals[s + "VOLT"]) <= 1
+                or not abs(float(vals[s + "VOLT:OFFS"])) + float(vals[s + "VOLT"]) / 2 <= 0.5
+            ):
+                raise PermissionError("Require bounded basic waveform in continuous mode")
+            _armed = next(iter(targets))
+    for key, value in targets.items():
+        tek._check_cancel(cancel)
+        dev.write(f"{key} {value}")
+        if not _matches(dev.query(key + "?").strip().upper(), value):
+            raise RuntimeError("Readback mismatch: " + key)
+    if action == "signal_hold":
+        if cancel.wait(params["seconds"]):
+            raise InterruptedError()
+        cleanup(dev, p, action)
+    return dict(applied=targets)
+
+
+def verify(action, params, before, observed):
+    if action == "signal_hold":
+        return observed == before and verify_off(action, observed)
+    return all(_matches(observed["actual"][k], v) for k, v in before["expected"].items()) and all(
+        observed["actual"][k] == v for k, v in before["actual"].items() if k not in before["expected"]
+    )
+
+
+def cleanup(dev, p, action):
+    global _armed
+    key, _armed = _armed, None
+    if key:
+        dev.write(key + " OFF")
+
+
+def verify_off(action, after):
+    return all(after["actual"][k] in ("0", "OFF") for k in after["expected"])

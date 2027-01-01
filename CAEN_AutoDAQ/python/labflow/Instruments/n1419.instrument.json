@@ -2,7 +2,7 @@
   "version": 1,
   "id": "n1419",
   "name": "CAEN N1419",
-  "revision": 2,
+  "revision": 3,
   "adapter": "plugin",
   "capabilities": [
     "identify",
@@ -47,7 +47,8 @@
     "https://www2.ph.ed.ac.uk/~td/DSSD/Information/N1419_rev5.pdf#page=33"
   ],
   "unknowns": [
-    "Verify board address, firmware and load limits / 核实板址、固件与负载限制"
+    "Verify board address, firmware and load limits / 核实板址、固件与负载限制",
+    "missing: No latched ON, live setpoint changes, interlock edits or alarm clear"
   ],
   "n14xx": {
     "channels": 4,
@@ -84,6 +85,218 @@
       "IMON_uA": "measured",
       "status": "status",
       "polarity": "status"
+    }
+  },
+  "operations": {
+    "hv_settings": {
+      "label": "读取设定 / Read settings",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 0,
+          "maximum": 3,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "read",
+        "conditions": "核对通道、极性、限流、联锁、实物限值与远程模式，现场值守。Check load, limits and interlock. Remain at the panel.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "hv_off": {
+      "label": "关断 / Output OFF",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 0,
+          "maximum": 3,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "核对通道、极性、限流、联锁、实物限值与远程模式，现场值守。Check load, limits and interlock. Remain at the panel.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "hv_voltage": {
+      "label": "设定电压 / Voltage",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 0,
+          "maximum": 3,
+          "required": true
+        },
+        {
+          "key": "value",
+          "type": "number",
+          "label": "value",
+          "unit": "V",
+          "minimum": 0,
+          "maximum": 500,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "核对通道、极性、限流、联锁、实物限值与远程模式，现场值守。Check load, limits and interlock. Remain at the panel.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "hv_current": {
+      "label": "限流 / Current limit",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 0,
+          "maximum": 3,
+          "required": true
+        },
+        {
+          "key": "value",
+          "type": "number",
+          "label": "value",
+          "unit": "µA",
+          "minimum": 0.01,
+          "maximum": 200,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "核对通道、极性、限流、联锁、实物限值与远程模式，现场值守。Check load, limits and interlock. Remain at the panel.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "hv_ramp_up": {
+      "label": "升压 / Ramp up",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 0,
+          "maximum": 3,
+          "required": true
+        },
+        {
+          "key": "value",
+          "type": "integer",
+          "label": "value",
+          "unit": "V/s",
+          "minimum": 1,
+          "maximum": 50,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "核对通道、极性、限流、联锁、实物限值与远程模式，现场值守。Check load, limits and interlock. Remain at the panel.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "hv_ramp_down": {
+      "label": "降压 / Ramp down",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 0,
+          "maximum": 3,
+          "required": true
+        },
+        {
+          "key": "value",
+          "type": "integer",
+          "label": "value",
+          "unit": "V/s",
+          "minimum": 1,
+          "maximum": 50,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "核对通道、极性、限流、联锁、实物限值与远程模式，现场值守。Check load, limits and interlock. Remain at the panel.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "hv_hold": {
+      "label": "限时高压 / Timed HV",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 0,
+          "maximum": 3,
+          "required": true
+        },
+        {
+          "key": "voltage_v",
+          "type": "number",
+          "label": "voltage_v",
+          "unit": "V",
+          "minimum": 0.1,
+          "maximum": 500,
+          "required": true
+        },
+        {
+          "key": "current_ua",
+          "type": "number",
+          "label": "current_ua",
+          "unit": "µA",
+          "minimum": 0.01,
+          "maximum": 200,
+          "required": true
+        },
+        {
+          "key": "seconds",
+          "type": "integer",
+          "label": "seconds",
+          "unit": "s",
+          "minimum": 1,
+          "maximum": 30,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "output",
+        "conditions": "核对通道、极性、限流、联锁、实物限值与远程模式，现场值守。Check load, limits and interlock. Remain at the panel. 限时后关断，通信故障须立即现场关断。Manually turn off on failure.",
+        "readback": "verify",
+        "recovery": "off",
+        "retry": "never"
+      }
     }
   }
 }

@@ -99,7 +99,7 @@ class Hub:
             }
         return dict(
             running=True,
-            protocol=19,
+            protocol=20,
             history_error=self.monitor.error,
             pid=os.getpid(),
             instance=self.boot,
@@ -204,7 +204,7 @@ class Hub:
             raise ValueError("配置变化，需断开并重连")
         if action not in m.actions:
             raise PermissionError("未声明该动作")
-        if m.role == "dt5740":
+        if m.role == "dt5740" and action not in m.operations:
             if action == "status":
                 return self.board.status()
             if action in ("configuration", "board"):
@@ -228,12 +228,19 @@ class Hub:
                     raise ValueError("Unexpected monitor parameters")
                 result = dev.observe(p, info, self.links[key])
             else:
-                if (
-                    info != self.links[key]["identity"]
-                    or not p.firmware
-                    or p.firmware != info["firmware"]
+                if info != self.links[key]["identity"] or (
+                    m.role != "mhv4" and (not p.firmware or p.firmware != info["firmware"])
                 ):
                     raise PermissionError("Pin exact instrument firmware before active operations")
+                if (
+                    m.role == "n14xx"
+                    and action in m.operations
+                    and action != "hv_off"
+                    and not n14xx.verified(self.links[key])
+                ):
+                    raise PermissionError(
+                        "Verify identity and four-channel monitoring at the panel first"
+                    )
                 if m.role in ("scope", "generator") and not re.search(r"FV:\s*v?\d", p.firmware, re.I):
                     raise PermissionError("Pin Tek firmware")
                 if action in m.operations or action in REQUESTS:
@@ -242,6 +249,7 @@ class Hub:
                     ):
                         raise PermissionError("Use a saved device and the current experiment directory")
                 if action in m.operations:
+                    self.grant = None
                     spec = m.operations[action].check(params)
                 elif action in REQUESTS:
                     spec = REQUESTS[action].model_validate(params)
@@ -250,9 +258,24 @@ class Hub:
                 self.links[key] = dict(self.links[key], observation=None, panel_capture=None, last={})
                 token = threading.Event()
                 self.task = (key, token)
-                result = dev.run(p, info, action, spec, base, confirm, token)
+
+                def approve(plan):
+                    if not callable(confirm) or confirm(plan) is not True:
+                        return False
+                    if folder and self.profile(key) != (p, m, folder):
+                        raise PermissionError("Device profile or limits changed during review")
+                    return True
+
+                result = dev.run(p, info, action, spec, base, approve, token)
             if m.role == "n14xx":
-                result = dict(result, verification=self.links[key]["verification"])
+                result = dict(
+                    result,
+                    **{
+                        ("model_verification" if action in m.operations else "verification"): self.links[
+                            key
+                        ]["verification"]
+                    },
+                )
             self.links[key] = dict(
                 self.links[key],
                 state="ready",

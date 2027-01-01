@@ -143,6 +143,12 @@ class DeviceManager(Found, W.QDialog):
         self.controls["name"].setPlaceholderText(ui_text("自定义设备名称"))
         self.controls["model"].setPlaceholderText(ui_text("SCPI 身份回复的第 2 项"))
         self.controls["firmware"].setPlaceholderText(ui_text("可选，填写后严格匹配"))
+        self.bias = W.QTableWidget(4, 4)
+        self.bias.setHorizontalHeaderLabels(["V max", "µA max", "V/s max", "+/−"])
+        self.bias.setVerticalHeaderLabels(["CH0", "CH1", "CH2", "CH3"])
+        self.bias.horizontalHeader().setSectionResizeMode(W.QHeaderView.Stretch)
+        self.bias.setFixedHeight(160)
+        f.addRow("通道限值 / HV limits", self.bias)
         self.monitor_box = W.QCheckBox(ui_text("连接后自动监测（仅只读）"))
         self.monitor_box.setChecked(True)
         f.addRow(self.monitor_box)
@@ -168,6 +174,7 @@ class DeviceManager(Found, W.QDialog):
         self.probe.setVisible(
             driver != "plugin" and driver not in MONITORS and (not m or m.id != "mpr16")
         )
+        self.form.setRowVisible(self.bias, driver in ("mhv4", "n14xx") and bool(m.operations))
         self.form.setRowVisible(self.controls["board_address"], driver == "n14xx")
         if driver == "caen_dig2":
             if not self.editing:
@@ -320,6 +327,11 @@ class DeviceManager(Found, W.QDialog):
             self.table.setCurrentItem(None)
         p = self.profiles.get(self.editing)
         self.monitor_box.setChecked(not p or p.auto_monitor)
+        self.bias.clearContents()
+        if p:
+            for ch, lim in p.bias_limits.items():
+                for j, val in enumerate((lim.voltage_v, lim.current_ua, lim.ramp_v_s, lim.polarity)):
+                    self.bias.setItem(int(ch), j, W.QTableWidgetItem(str(val)))
         values = {"timeout_ms": "3000", "baudrate": "9600"}
         if p:
             values = p.model_dump()
@@ -369,6 +381,21 @@ class DeviceManager(Found, W.QDialog):
             board = fields.pop("board_address")
             if fields["instrument"] in N14_MODELS:
                 fields["board_address"] = int(board)
+            if fields["instrument"] in (*N14_MODELS, "mhv4"):
+                limits = {}
+                for i in range(4):
+                    vals = [
+                        self.bias.item(i, j).text().strip() if self.bias.item(i, j) else ""
+                        for j in range(4)
+                    ]
+                    if any(vals):
+                        limits[str(i)] = dict(
+                            voltage_v=float(vals[0]),
+                            current_ua=float(vals[1]),
+                            ramp_v_s=int(vals[2]),
+                            polarity=vals[3],
+                        )
+                fields["bias_limits"] = limits
             p = DeviceProfile(
                 **fields,
                 auto_monitor=self.monitor_box.isChecked(),

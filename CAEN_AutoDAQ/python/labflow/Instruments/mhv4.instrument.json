@@ -2,7 +2,7 @@
   "version": 1,
   "id": "mhv4",
   "name": "mesytec MHV-4",
-  "revision": 1,
+  "revision": 2,
   "adapter": "plugin",
   "capabilities": [
     "identify",
@@ -76,7 +76,8 @@
   ],
   "unknowns": [
     "USB serial only / 仅核对 USB 序列号",
-    "Verify echo and line ending / 核实回显与结束符"
+    "Verify echo and line ending / 核实回显与结束符",
+    "missing: No latched ON, polarity or temperature changes. Explicit RU status, RTC OFF and units are unconfirmed on hardware."
   ],
   "driver": "mesytec_mhv4",
   "interface": "mhv4",
@@ -95,6 +96,209 @@
       "voltage_raw": "raw",
       "current_raw": "raw",
       "polarity_raw": "raw"
+    }
+  },
+  "operations": {
+    "hv_settings": {
+      "label": "读取设定 / Read settings",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 0,
+          "maximum": 3,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "read",
+        "conditions": "核对通道、极性、限流、联锁、实物限值与远程模式，现场值守。Check load, limits and interlock. Remain at the panel.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "hv_off": {
+      "label": "关断 / Output OFF",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 0,
+          "maximum": 3,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "核对通道、极性、限流、联锁、实物限值与远程模式，现场值守。Check load, limits and interlock. Remain at the panel.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "hv_voltage": {
+      "label": "设定电压 / Voltage",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 0,
+          "maximum": 3,
+          "required": true
+        },
+        {
+          "key": "value",
+          "type": "number",
+          "label": "value",
+          "unit": "V",
+          "minimum": 0,
+          "maximum": 800,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "核对通道、极性、限流、联锁、实物限值与远程模式，现场值守。Check load, limits and interlock. Remain at the panel.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "hv_current": {
+      "label": "限流 / Current limit",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 0,
+          "maximum": 3,
+          "required": true
+        },
+        {
+          "key": "value",
+          "type": "number",
+          "label": "value",
+          "unit": "µA",
+          "minimum": 0.001,
+          "maximum": 20,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "核对通道、极性、限流、联锁、实物限值与远程模式，现场值守。Check load, limits and interlock. Remain at the panel.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "hv_limit": {
+      "label": "电压上限 / Voltage limit",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 0,
+          "maximum": 3,
+          "required": true
+        },
+        {
+          "key": "value",
+          "type": "number",
+          "label": "value",
+          "unit": "V",
+          "minimum": 0,
+          "maximum": 800,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "核对通道、极性、限流、联锁、实物限值与远程模式，现场值守。Check load, limits and interlock. Remain at the panel.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "hv_ramp": {
+      "label": "全板速率 / Board ramp",
+      "parameters": [
+        {
+          "key": "speed",
+          "type": "integer",
+          "label": "speed",
+          "unit": "V/s",
+          "minimum": 5,
+          "maximum": 500,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "All four channels confirmed OFF, speed 5/25/100/500 V/s",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
+    },
+    "hv_hold": {
+      "label": "限时高压 / Timed HV",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 0,
+          "maximum": 3,
+          "required": true
+        },
+        {
+          "key": "voltage_v",
+          "type": "number",
+          "label": "voltage_v",
+          "unit": "V",
+          "minimum": 0.1,
+          "maximum": 800,
+          "required": true
+        },
+        {
+          "key": "current_ua",
+          "type": "number",
+          "label": "current_ua",
+          "unit": "µA",
+          "minimum": 0.001,
+          "maximum": 20,
+          "required": true
+        },
+        {
+          "key": "seconds",
+          "type": "integer",
+          "label": "seconds",
+          "unit": "s",
+          "minimum": 1,
+          "maximum": 30,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "output",
+        "conditions": "Only after on-site verification of RU OFF/ON, units, RTC OFF, independent external protection and shutdown. Remain at panel. 手动保护和现场值守，须先核对回包。",
+        "readback": "verify",
+        "recovery": "off",
+        "retry": "never"
+      }
     }
   }
 }

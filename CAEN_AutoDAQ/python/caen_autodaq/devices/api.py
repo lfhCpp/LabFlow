@@ -94,6 +94,8 @@ def link(key, connect, plan=None):
         plan = plan or connection_plan(key)
 
         state = ensure()
+        if plan["model"].get("operations") and state.get("protocol", 0) < 20:
+            raise RuntimeError("Restart idle device service for supervised controls (protocol 20)")
         if plan["model"].get("monitor") and state.get("protocol", 0) < 18:
             raise RuntimeError("Restart idle device service for monitoring")
         if state.get("protocol", 0) < 16 and (

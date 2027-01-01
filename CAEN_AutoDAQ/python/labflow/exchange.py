@@ -172,7 +172,13 @@ def driver_contract(instrument=None, device=None):
     from .panels import Panel
     from .topology import ACTIONS
 
-    out = dict(schema="labflow.driver.v1", installed=False, connected=False)
+    out = dict(
+        schema="labflow.driver.v1",
+        installed=False,
+        connected=False,
+        delivery_guide="docs/drivers-v1/DELIVERY.md",
+        delivery="Report core gaps first, then reads, controls, limits, approvals, readback and test evidence. Schema validation does not test the driver.",
+    )
     if instrument is None:
         if device is not None:
             raise ValueError("请同时提供型号定义")

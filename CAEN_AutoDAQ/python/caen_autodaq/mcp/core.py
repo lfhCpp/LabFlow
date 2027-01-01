@@ -76,7 +76,7 @@ def get_context(full: bool = False) -> dict:
 
 @server.tool()
 def get_capabilities(instrument: str = "", topic: str = "", operation: str = "") -> dict:
-    """Use instrument=model ID for actual actions, bounds, side effects and readbacks. Otherwise list topics, then pass topic and optional operation for its input schema. Topic plugins lists trusted analysis scripts."""
+    """Use instrument=model ID for declared actions, bounds, side effects and readbacks. Report capability_report gaps and distinguish declared controls from hardware tests. Otherwise list topics, then pass topic and optional operation for its input schema. Topic plugins lists trusted analysis scripts."""
     if instrument:
         return instrument_capabilities(instrument)
     if not topic:

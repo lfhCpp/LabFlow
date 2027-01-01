@@ -6,6 +6,7 @@ PYBIND11_MODULE(_caen_hw, m) {
       .def("info", &Device::info)
       .def("configuration", &Device::configuration)
       .def("set_threshold", &Device::setThreshold)
+      .def("set_acquisition", &Device::setAcquisition)
       .def("start", &Device::start)
       .def("prepare_decoder", &Device::prepare_decoder)
       .def("release_decoder", &Device::release_decoder)

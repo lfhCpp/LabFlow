@@ -1,5 +1,7 @@
 # 波形与分析插件 / Waveform analysis plugins v1
 
+新增或修改插件后，按[插件交付清单 / Required capability report](DELIVERY.md)向用户报告可读、可控制、缺失功能与实测范围。
+
 [精简 MCP](../CORE.md) · [动作与授权](ACTIONS.md) · [分析插件](ANALYSIS.md) · [数据源 Schema](source.schema.json)
 
 算法放在实验根目录 AnalysisPlugins/<id>.py，每个文件独立。无需修改 LabFlow、驱动或 MCP 服务。参考 [baseline](../../python/labflow/AnalysisPlugins/baseline.py)、[crrc](../../python/labflow/AnalysisPlugins/crrc.py)、[trapezoid](../../python/labflow/AnalysisPlugins/trapezoid.py) 和 [插件 Schema](analysis.schema.json)。

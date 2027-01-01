@@ -38,7 +38,7 @@ def test_nim_contract(driver):
                 driver_contract(dict(m, name="Edited", n14xx=dict(m["n14xx"], verification=level)), p)
         with pytest.raises(ValueError):
             driver_contract(m, dict(p, board_address=None))
-    assert set(result["capabilities"]["actions"]) == {"identify", "monitor"}
+    assert set(result["capabilities"]["actions"]) == {"identify", "monitor", *m.get("operations", {})}
     for patch in [
         dict(model="other"),
         dict(board_address=32),
@@ -95,6 +95,8 @@ def test_n14_directory_migration(tmp_path, monkeypatch):
     original.pop("n14xx")
     original.pop("driver")
     original.pop("interface")
+    original.pop("operations", None)
+    original["unknowns"] = original["unknowns"][:-1]
     original.update(adapter="n1419", revision=1)
     import json
 

@@ -2,7 +2,7 @@
   "version": 1,
   "id": "n1081b",
   "name": "CAEN N1081B",
-  "revision": 1,
+  "revision": 2,
   "adapter": "plugin",
   "capabilities": [
     "identify",
@@ -279,7 +279,8 @@
   ],
   "unknowns": [
     "Verify endpoint and serial locally / 现场核对 IP 与铭牌，序列号为人工登记",
-    "Verify logic levels and impedance / 核对逻辑电平与阻抗"
+    "Verify logic levels and impedance / 核对逻辑电平与阻抗",
+    "missing: No input standard, timing, generator or run controls. Requires recognized section readback."
   ],
   "driver": "caen_n1081b",
   "interface": "n1081b",
@@ -294,6 +295,46 @@
     "meaning": {
       "functions": "raw",
       "sections": "raw"
+    }
+  },
+  "operations": {
+    "logic_function": {
+      "label": "分区功能 / Section function",
+      "parameters": [
+        {
+          "key": "section",
+          "type": "integer",
+          "label": "section",
+          "unit": "A=0 … D=3",
+          "minimum": 0,
+          "maximum": 3,
+          "required": true
+        },
+        {
+          "key": "function",
+          "label": "function",
+          "type": "choice",
+          "choices": [
+            "wire",
+            "and",
+            "or",
+            "veto",
+            "majority",
+            "scaler",
+            "counter",
+            "rate_meter",
+            "coincidence_gate"
+          ],
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "configure",
+        "conditions": "Disconnect downstream equipment, stop active functions, verify local serial and version fingerprint.",
+        "readback": "verify",
+        "recovery": "retain",
+        "retry": "never"
+      }
     }
   }
 }

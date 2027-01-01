@@ -81,6 +81,7 @@ for kind in (*MONITORS,"mpr16"):
     w.canvas.add(kind)
     widget=InstrumentPanel(w,w.canvas.graph.nodes[-1])
     assert ("monitor" in widget.buttons)==(kind in MONITORS)
+    assert set(widget.model.operations) <= widget.buttons.keys()
     if kind in MONITORS and kind != "n1081b":
         assert widget.readings.rowCount()==4 and widget.readings.item(0,1) is None
     if kind in N14_MODELS:

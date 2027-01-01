@@ -4,7 +4,8 @@ import math
 import time
 
 from caen_autodaq.devices.controlled import reviewed
-from caen_autodaq.storage import Archive, verify
+from caen_autodaq.storage import Archive
+from caen_autodaq.storage import verify as verify_archive
 from labflow.instruments import DIG2
 from labflow.tek import _check_cancel
 from labflow.wave_records import waveform_meta
@@ -212,7 +213,7 @@ def capture(dev, p, info, request, base, confirm, cancel):
                 )
                 events += 1
                 rows += len(channels)
-    if verify(path)["rows"] != rows:
+    if verify_archive(path)["rows"] != rows:
         raise RuntimeError("Archive verification failed")
     return dict(
         path=str(path),
@@ -229,3 +230,54 @@ def run_reviewed(dev, p, info, action, spec, base, confirm, cancel, root):
     if action != "capture_events":
         raise ValueError(action)
     return capture(dev, p, info, spec, base, confirm, cancel)
+
+
+def execute(dev, p, action, params, folder, cancel):
+    info = identity(dev, p)
+    if info["fw_type"] != "scope" or cancel.is_set():
+        raise PermissionError("Idle Scope firmware required")
+    state = settings(dev, p, info)
+    value = params["value"]
+    if action == "enable_channel":
+        ch = params["channel"]
+        if ch >= info["channels"] or (not value and set(state["enabled"]) == {ch}):
+            raise ValueError("Invalid or last enabled channel")
+        path = f"/ch/{ch}/par/ChEnable"
+    elif action == "set_samples":
+        if value <= int(state["PreTriggerS"]) or value * info["channels"] > 64000000:
+            raise ValueError("Check pretrigger and memory")
+        path = "/par/RecordLengthS"
+    elif action == "set_pretrigger":
+        if value >= int(state["RecordLengthS"]):
+            raise ValueError("Pretrigger exceeds record length")
+        path = "/par/PreTriggerS"
+    elif action == "set_trigger_source" and value in ("SWTRG", "TRGIN"):
+        path = "/par/AcqTriggerSource"
+    else:
+        raise ValueError("Unknown setting")
+    dev.set_value(path, str(value))
+    return dict(path=path, requested=value)
+
+
+def verify(action, params, before, observed):
+    v = params["value"]
+    expected = dict(before)
+    if action == "enable_channel":
+        enabled = set(before["enabled"])
+        (enabled.add if v else enabled.discard)(params["channel"])
+        expected["enabled"] = sorted(enabled)
+    elif action == "set_samples":
+        if not math.isclose(
+            float(observed["RecordLengthT"]),
+            float(before["RecordLengthT"]) * v / int(before["RecordLengthS"]),
+            rel_tol=1e-8,
+        ):
+            return False
+        expected.update(RecordLengthS=str(v), RecordLengthT=observed["RecordLengthT"])
+    elif action == "set_pretrigger":
+        expected["PreTriggerS"] = str(v)
+    elif action == "set_trigger_source":
+        expected["AcqTriggerSource"] = v
+    else:
+        return False
+    return expected == observed

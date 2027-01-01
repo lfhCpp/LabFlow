@@ -54,7 +54,17 @@ class Connection(Record):
         return self
 
 
+class BiasLimit(Record):
+    voltage_v: float = Field(gt=0, le=8000)
+    current_ua: float = Field(gt=0, le=3000)
+    ramp_v_s: int = Field(ge=1, le=500)
+    polarity: Literal["+", "-"]
+
+
 class DeviceProfile(Record):
+    bias_limits: dict[Literal["0", "1", "2", "3"], BiasLimit] = Field(
+        default_factory=dict, exclude_if=lambda v: not v
+    )
     auto_monitor: bool = Field(default=True, exclude_if=lambda v: v is True)
     version: Literal[1] = 1
     id: Key
@@ -92,9 +102,9 @@ class DeviceProfile(Record):
                         IPv4Address(host) in IPv4Network(network)
                         for network in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16")
                     )
-                    or self.firmware
+                    or (self.firmware and not re.fullmatch("[0-9a-f]{64}", self.firmware))
                 ):
-                    raise ValueError("N1081B: private IPv4:8080, leave firmware blank")
+                    raise ValueError("N1081B: private IPv4:8080, pin version digest for actions")
                 return
             if c.type != "serial" or (c.databits, c.parity, c.stopbits) != (8, "N", 1):
                 raise ValueError("USB VCP 8N1 required")

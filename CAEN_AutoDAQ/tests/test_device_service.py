@@ -38,6 +38,7 @@ def test_profile_schema():
     doc.pop("monitor", None)
     doc.pop("driver")
     doc.pop("interface")
+    doc.pop("operations", None)
     doc.update(adapter="scpi", capabilities=[], queries={"frequency": "FREQ?"})
     assert Instrument.model_validate(doc).actions == ["identify", "frequency"]
     for invalid in ("FREQ 1", "*RST", "FREQ?;OUTP ON", "FREQ?\nOUTP?"):

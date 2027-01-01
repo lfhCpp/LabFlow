@@ -164,3 +164,34 @@ void Device::setThreshold(U group, U value, U confirmation, U expected) {
   if (actual != value)
     throw std::runtime_error("threshold mismatch, inspect hardware");
 }
+
+void Device::setAcquisition(const std::string &field, U group, U value,
+                            U confirmation, U expected) {
+  require();
+  if (running || buffer || !standard() || group >= 4 ||
+      confirmation != board.SerialNumber)
+    throw std::runtime_error("standard idle DT5740 required");
+  checkIdentity();
+  auto key = py::str(field);
+  if (configuration()[key].cast<U>() != expected)
+    throw std::runtime_error("setting changed during approval");
+  auto prefix = "g" + std::to_string(group) + "_";
+  if (field == "group_mask" && value && value <= 15)
+    check(CAEN_DGTZ_SetGroupEnableMask(h, value), "group mask");
+  else if (field == "record_length" && value >= 64 && value <= 196608)
+    check(CAEN_DGTZ_SetRecordLength(h, value, 0), "record length");
+  else if (field == "post_percent" && value <= 100)
+    check(CAEN_DGTZ_SetPostTriggerSize(h, value), "post trigger");
+  else if (field == prefix + "dc" && value <= 65535)
+    check(CAEN_DGTZ_SetGroupDCOffset(h, group, value), "DC offset");
+  else if (field == prefix + "trigger_mask" && value <= 255)
+    check(CAEN_DGTZ_SetChannelGroupMask(h, group, value), "trigger mask");
+  else if (field == prefix + "polarity" && value <= 1)
+    check(CAEN_DGTZ_SetTriggerPolarity(
+              h, group, static_cast<CAEN_DGTZ_TriggerPolarity_t>(value)),
+          "polarity");
+  else
+    throw std::invalid_argument("unapproved acquisition setting");
+  if (configuration()[key].cast<U>() != value)
+    throw std::runtime_error("DT5740 readback mismatch");
+}

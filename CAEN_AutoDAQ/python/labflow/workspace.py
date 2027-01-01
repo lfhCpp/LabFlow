@@ -70,6 +70,37 @@ _PRE_MONITOR = {
 }
 
 
+_PRE_CONTROL = {
+    "n1471": "63b49641076086e25aecb45faa36d08facb6a3b88b07ea0f07a3b42a7eda5af6",
+    "dt2745": "ae5f6c38c169d09dc0aa51658dbf0d1b7013ebf5e14234eea6b570590d13da61",
+    "dt2730": "3911b04c3e184a177ba151813e2afbfd43d912218102dc2f56ce496cc3a53996",
+    "vx2730": "b3aba17083ed0c26a995e24f0ed83ec669fb465a16145801fe3f858612819cfb",
+    "n1470": "3aa656e1e21cda1ff0c4465e28ac8ec2fb835f49d0197cbbf94a1c04ace0b0a0",
+    "dt2740": "ca989357def5d73227e54311e887539fbb89f7e356a9b4ee25278f1e9860ea03",
+    "n1410": "dc2ef19b7621dd33d9f7f1d8f55ee47d14d31517ad1f1263e7bdb983ea95a9cb",
+    "infiniivision3000t": "44c0b4cd803f4469ed2e3dbfb39392ab97e4ee875db2686642afeb151f0c9977",
+    "scope": "cc7edb31dc3d5e1784fa923efe0b8d256c6bce09e56d25692706f642ff5047ff",
+    "mhv4": "04f11a4313a89c06bc6239e9334bd9958a0006debcfd08936e362e7f848295cd",
+    "dt5740": "9b94410693ee2e32e4becf035d8ec6a4da4ceb05f36e45d3074f63b20aa57681",
+    "n1081b": "910af75336402902beec13839d4ec5bff323b6fa6f222c1e0999a2f2365e7633",
+    "vx2745": "ebe60302715b15d22e941633ca026923a1645fc393ff4e8fe7e230da8d23dceb",
+    "generator": "dcb5e3d6a5636ab0ba2341a696275f5404a1c4de2fa52f777b7225d4e807631f",
+    "dg1000z": "805a80fd549f5749c139ffbb2b5e1461b58ace8f91ea2cb15f1740b1073a648c",
+    "ds1000z": "a159aa7cc50033a9914c6f7f5420a9f0056443fc7b82cbdbae5d4c039cf96da1",
+    "n1419": "a4cb877570a50e95c7e810f00c2ccabc6c0f0e29ec14758960415e8e3997be68",
+    "n1471h": "63a94f5331d7bfda16d1bf0c44df027d684e094c4317f7dfd0c13d4c5d1db7ea",
+    "vx2740": "704399752b62224ebef7f5c90f94e51d051bf7aa5770b75015e84c2e8b61b356",
+}
+_PRE_CONTROL_DRIVERS = {
+    "visa_bench.py": "3cd170f32801e3f197f30fa594d387c1df10b3f6240fc08f3f70dd52444b0972",
+    "mesytec_mhv4.py": "647a4348fe21171c5788a985855f8865f96f5d553a8863d77c82f4b75d89eaae",
+    "caen_n14xx.py": "8a1c50f935a79e0649d3b59813604d627143ab5f223f0b93cd76f7771cb0bfd4",
+    "caen_dig2.py": "50c41cc8c767d7179807da336cbcbb19fabb4db0f7fafc4dc62f02311fc315a4",
+    "caen_dt5740.py": "57775937c23bc8081fe1959f087a1ab1a2e8dbde9b7ce18a9b88d187a86c305b",
+    "caen_n1081b.py": "aab6f8f965e5a44db92859757fea171e5da660121623294bd359b77e67d24ffe",
+}
+
+
 def seed_drivers(path, previous):
     folder = path / "Drivers"
     if folder.is_symlink():
@@ -77,10 +108,22 @@ def seed_drivers(path, previous):
     known = dict(previous.get("seeded_drivers", {}))
     # The shared manifest is untrusted. Never use a checksum from it to replace user code.
     for src in sorted((SEEDS.parent / "Drivers").glob("*.py")):
-        if src.name.startswith("_") or src.name in known:
+        if src.name.startswith("_"):
             continue
         data = src.read_bytes()
         dst = folder / src.name
+        if (
+            not dst.is_symlink()
+            and dst.is_file()
+            and dst.stat().st_size <= 256000
+            and hashlib.sha256(dst.read_bytes()).hexdigest() == _PRE_CONTROL_DRIVERS.get(src.name)
+        ):
+            temp = dst.with_name(dst.name + "." + uuid4().hex + ".tmp")
+            with temp.open("xb") as f:
+                f.write(data)
+            temp.replace(dst)
+        elif src.name in known:
+            continue
         if not dst.exists() and not dst.is_symlink():
             with dst.open("xb") as f:
                 f.write(data)
@@ -198,7 +241,12 @@ class Workspace:
                     seeded_ids=sorted(known | additions),
                 ),
             )
-        for key, checksum in [*_PRISTINE_REV1.items(), *_PRE_PLUGIN.items(), *_PRE_MONITOR.items()]:
+        for key, checksum in [
+            *_PRISTINE_REV1.items(),
+            *_PRE_PLUGIN.items(),
+            *_PRE_MONITOR.items(),
+            *_PRE_CONTROL.items(),
+        ]:
             dst = folder / (key + ".instrument.json")
             if (
                 not dst.is_symlink()

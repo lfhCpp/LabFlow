@@ -1,6 +1,10 @@
 # 仪器动作与运行授权 / Action contracts
 
-设备服务协议 19 · [型号 Schema](instrument.schema.json) · [示例](examples/ds1054z_read.instrument.json) · [驱动入口](README.md) · [精简 MCP](../CORE.md)
+新增或修改插件后，按[插件交付清单 / Required capability report](DELIVERY.md)向用户报告可读、可控制、缺失功能与实测范围。
+
+设备服务协议 20 · [型号 Schema](instrument.schema.json) · [示例](examples/ds1054z_read.instrument.json) · [驱动入口](README.md) · [精简 MCP](../CORE.md)
+
+[控制与验收清单](CONTROLS.md) · 控制动作使用独立验证快照。跨通道操作必须显式标明影响范围。
 
 ## 给生成插件的 AI
 

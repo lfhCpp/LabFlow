@@ -71,3 +71,38 @@ def command(b, action, kw, confirm):
     else:
         raise ValueError("未知操作")
     return result
+
+
+def _key(action, params):
+    field = action.removeprefix("set_")
+    return f"g{params['group']}_{field}" if "group" in params else field
+
+
+def action_snapshot(dev, p, info, action, params):
+    if dev.state["active"] or dev.state.get("needs_reconnect") or info["firmware"] != "non-DPP":
+        raise PermissionError("Reconnect idle standard firmware")
+    return dev.refresh()["configuration"]
+
+
+def execute(dev, p, action, params, folder, cancel):
+    key = _key(action, params)
+    if cancel.is_set():
+        raise InterruptedError()
+    with dev._mutex:
+        dev._idle()
+        board = dev.require()
+        before = dev.state["configuration"]
+        if before != board.configuration():
+            raise RuntimeError("Device changed")
+        try:
+            board.set_acquisition(
+                key, params.get("group", 0), params["value"], int(p.serial), before[key]
+            )
+        except Exception:
+            dev._state["needs_reconnect"] = True
+            raise
+    return {key: params["value"]}
+
+
+def verify(action, params, before, observed):
+    return observed == dict(before, **{_key(action, params): params["value"]})

@@ -1,11 +1,11 @@
 """One declarative editor for all instruments. Drivers alone supply live controls."""
 
-from labflow.topology import MONITORS
+from labflow.topology import LIBRARY, MONITORS
 from PySide6 import QtWidgets as W
 
 from ..storage import asjson
 from .common import action, label
-from .i18n import model_text, node_name, status_text, ui_text, verification_text
+from .i18n import language, model_text, node_name, status_text, ui_text, verification_text
 from .workspace_ui import DIALOG_STYLE
 
 
@@ -82,7 +82,10 @@ class InstrumentPanel(W.QWidget):
         if self.ops:
             tab = W.QWidget()
             actions = W.QFormLayout(tab)
-            self.tabs.insertTab(0, tab, ui_text("控制"))
+            scroll = W.QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setWidget(tab)
+            self.tabs.insertTab(0, scroll, ui_text("控制"))
             self.tabs.setCurrentIndex(0)
             if self.adapter == "dt5740":
                 from . import present
@@ -91,7 +94,20 @@ class InstrumentPanel(W.QWidget):
                 actions.addRow(self.go)
             self.custom = {}
             if m.operations:
+                selector = W.QComboBox()
+                pages = W.QStackedWidget()
+                actions.addRow(selector)
+                actions.addRow(pages)
+                selector.currentIndexChanged.connect(pages.setCurrentIndex)
                 for key, spec in m.operations.items():
+                    page = W.QWidget()
+                    fields_form = W.QFormLayout(page)
+                    fields_form.setContentsMargins(0, 0, 0, 0)
+                    pages.addWidget(page)
+                    title = spec.label
+                    if " / " in title and m.operations == getattr(LIBRARY.get(m.id), "operations", None):
+                        title = title.split(" / ", 1)[int(language() == "en")]
+                    selector.addItem(title, key)
                     fields = self.custom[key] = {}
                     for arg in spec.parameters:
                         if arg.type in ("boolean", "choice"):
@@ -101,10 +117,14 @@ class InstrumentPanel(W.QWidget):
                             )
                         else:
                             w = W.QLineEdit()
-                            w.setPlaceholderText(arg.type)
+                            w.setPlaceholderText(
+                                f"{arg.minimum:g} … {arg.maximum:g}"
+                                if arg.minimum is not None and arg.maximum is not None
+                                else arg.type
+                            )
                         fields[arg.key] = w
-                        actions.addRow(arg.label + (" *" if arg.required else "") + " " + arg.unit, w)
-                    self.button(actions, key, spec.label)
+                        fields_form.addRow(arg.label + (" *" if arg.required else "") + " " + arg.unit, w)
+                    self.button(fields_form, key, title)
             if self.adapter == "scpi":
                 for key in self.model.queries:
                     self.button(actions, key, key + "   ·   " + self.model.queries[key])
@@ -155,7 +175,14 @@ class InstrumentPanel(W.QWidget):
                 actions.addRow(self.sw)
                 self.button(actions, "capture_events", ui_text("采集 Scope 波形"))
             self.abort = action(ui_text("请求取消"), g.tek.cancel_tek)
-            if self.adapter in ("plugin", "scope", "generator", "visa_scope", "visa_awg", "caen_dig2"):
+            if m.operations or self.adapter in (
+                "plugin",
+                "scope",
+                "generator",
+                "visa_scope",
+                "visa_awg",
+                "caen_dig2",
+            ):
                 actions.addRow(self.abort)
             else:
                 self.abort.hide()
@@ -236,7 +263,7 @@ class InstrumentPanel(W.QWidget):
                 args = self.upload_options()
                 if args is None:
                     return
-            if self.adapter in ("scpi", *MONITORS):
+            if self.adapter in ("scpi", *MONITORS) and op not in self.model.operations:
                 from ..devices.api import call
 
                 key = g.link_id(g.graph.node(self.uid))

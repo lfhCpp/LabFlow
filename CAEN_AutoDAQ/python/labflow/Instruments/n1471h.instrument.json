@@ -2,7 +2,7 @@
   "version": 1,
   "id": "n1471h",
   "name": "CAEN N1471H",
-  "revision": 2,
+  "revision": 3,
   "adapter": "plugin",
   "capabilities": [
     "identify",
@@ -40,7 +40,8 @@
     "https://caen.it/products/n1471h/"
   ],
   "unknowns": [
-    "MON protocol, units and firmware require bench checks / 待实测 MON 命令、单位与固件"
+    "MON protocol, units and firmware require bench checks / 待实测 MON 命令、单位与固件",
+    "missing: No writes until exact SET protocol, ratings and readbacks are confirmed"
   ],
   "n14xx": {
     "channels": 4,

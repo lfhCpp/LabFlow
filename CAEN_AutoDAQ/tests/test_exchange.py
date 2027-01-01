@@ -70,3 +70,23 @@ def test_stored_samples():
     for offset, count in [(-1, 1), (0, 8193), (part["total_points"], 1)]:
         with pytest.raises(ValueError):
             waveform_window(src, 0, "samples", offset, count)
+
+
+def test_driver_delivery():
+    from labflow.driver_request import draft
+
+    def report(key, **changes):
+        doc = read_json(SEEDS / (key + ".instrument.json"))
+        return driver_contract(dict(doc, **changes))["capabilities"]["capability_report"]
+
+    for key in ("n1410", "n1471h"):
+        hv = report(key)
+        assert hv["access"] == "read_only"
+        assert hv["by_effect"] == {"read": ["identify", "monitor"]}
+        assert hv["missing"] and hv["hardware_test"] == "not_assessed"
+    gen = report("generator", unknowns=["missing: sweep", "unknown firmware"])
+    assert gen["access"] == "active" and gen["by_effect"]["output"] == ["burst"]
+    assert gen["missing"] == ["sweep"]
+    assert report("dt5740")["by_effect"]["configure"][0] == "configure"
+    assert driver_contract()["delivery_guide"].endswith("DELIVERY.md")
+    assert "capability_report" in draft("CAEN", "N1419")

@@ -111,6 +111,9 @@ def test_core_desktop(tmp_path, monkeypatch):
             assert (await call("get_capabilities", dict(instrument="dt5740")))["actions"]["configure"][
                 "contract"
             ]["readback"] == "verify"
+            hv = await call("get_capabilities", dict(instrument="n1419"))
+            assert hv["capability_report"]["by_effect"]["output"] == ["hv_hold"]
+            assert hv["actions"]["hv_voltage"]["approval"] == "operator"
             src = os.environ.get("AUTODAQ_REAL_H5")
             if not src:
                 pytest.skip("requires real archive")

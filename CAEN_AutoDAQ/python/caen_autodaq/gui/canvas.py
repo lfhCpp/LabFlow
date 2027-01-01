@@ -1119,6 +1119,8 @@ class Canvas(W.QWidget):
             raise PermissionError(ui_text("插件已停用"))
         if not serial or op not in self.actions(node):
             raise PermissionError(ui_text("请在画布绑定可用仪器并选择支持的操作"))
+        if op in self.graph.catalog[node.kind].operations:
+            return self.tek.tek_request(node, op, params, serial)
         if self.adapter(node) == "dt5740":
             state = self.host.session.status()
             if not state["connected"] or str(state["board"]["serial"]) != serial:

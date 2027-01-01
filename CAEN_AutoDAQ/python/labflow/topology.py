@@ -264,8 +264,12 @@ class Instrument(Record):
         if self.adapter == "plugin":
             if self.interface is not None and self.interface not in LEGACY_INTERFACES:
                 raise ValueError("Unknown UI interface")
-            if self.interface in ("dt5740", "scpi", *MONITORS) and self.operations:
+            if self.interface == "scpi" and self.operations:
                 raise ValueError("Reserved acquisition or read-only interface")
+            if self.interface in ("n14xx", "mhv4", "dt5740", "n1081b") and any(
+                not op.policy or op.policy.readback != "verify" for op in self.operations.values()
+            ):
+                raise ValueError("Explicit verified operations required")
             reserved = {
                 "connect",
                 "disconnect",
