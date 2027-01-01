@@ -1,5 +1,7 @@
 # Python 驱动与波形接口 / Python drivers and waveforms
 
+[依赖检测、安装与离线迁移 / Plugin dependencies](DEPENDENCIES.md) · 新插件须交付同名 `.deps.json`，列明需单独获取的文件及许可。
+
 [插件来源与许可 / Licensing report](LICENSING.md) · 插件交付须列出代码和素材来源、外部依赖、商用及再分发限制。
 
 [端口组、线束、逻辑通道和实验关系 / Multi-channel wiring](WIRING.md)

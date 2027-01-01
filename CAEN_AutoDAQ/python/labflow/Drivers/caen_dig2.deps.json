@@ -1,0 +1,9 @@
+{
+  "python": {
+    "caen-felib": "1.4",
+    "numpy": "2",
+    "typing-extensions": "4.0"
+  },
+  "sdk": "dig2",
+  "version": 1
+}

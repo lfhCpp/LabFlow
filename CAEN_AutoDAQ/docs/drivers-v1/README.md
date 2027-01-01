@@ -1,5 +1,7 @@
 # 04 · 插件接入规范 v1 / Plugin integration
 
+[依赖检测、安装与离线迁移 / Plugin dependencies](DEPENDENCIES.md) · 新插件须交付同名 `.deps.json`，列明需单独获取的文件及许可。
+
 [实验复用 / Reuse](../REUSE.md) · 保持插件声明与本机连接分离。驱动、SDK、授权和实物状态不应写入可复制的节点参数。
 
 [插件来源与许可 / Licensing report](LICENSING.md) · 插件交付须列出代码和素材来源、外部依赖、商用及再分发限制。

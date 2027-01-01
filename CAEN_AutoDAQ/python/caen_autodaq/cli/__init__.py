@@ -24,6 +24,10 @@ def progress(item):
 
 
 def main():
+    if sys.argv[1:2] == ["deps"]:
+        from labflow.dependency_setup import main as deps
+
+        return deps(sys.argv[2:])
     if sys.argv[1:2] == ["agent"]:
         from ..mcp.manual import main as manual
 
@@ -36,6 +40,7 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     for command in ("service", "devices", "device"):
         sub.add_parser(command)
+    sub.add_parser("deps", help="Plugin dependency check, installation and offline migration")
     sub.add_parser("versions")
     mcp_modes = sub.add_parser("mcp").add_mutually_exclusive_group()
     mcp_modes.add_argument(

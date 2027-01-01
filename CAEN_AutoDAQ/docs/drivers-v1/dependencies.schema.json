@@ -1,0 +1,62 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "python": {
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9]{1,6}(\\.[0-9]{1,6}){0,3}$"
+      },
+      "maxProperties": 32,
+      "title": "Python",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+        "maxLength": 80
+      }
+    },
+    "libraries": {
+      "items": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9+_.-]{0,79}$"
+      },
+      "maxItems": 24,
+      "title": "Libraries",
+      "type": "array"
+    },
+    "commands": {
+      "items": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9+_.-]{0,79}$"
+      },
+      "maxItems": 16,
+      "title": "Commands",
+      "type": "array"
+    },
+    "sdk": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "dig2",
+            "dt5740"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Sdk"
+    }
+  },
+  "required": [
+    "version"
+  ],
+  "title": "Requirements",
+  "type": "object"
+}

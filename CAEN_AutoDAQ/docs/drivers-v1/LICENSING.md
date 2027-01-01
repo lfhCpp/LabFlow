@@ -1,5 +1,7 @@
 # 插件来源与许可 / Plugin provenance and licensing
 
+[依赖检测、安装与离线迁移 / Plugin dependencies](DEPENDENCIES.md) · 新插件须交付同名 `.deps.json`，列明需单独获取的文件及许可。
+
 适用于内置、导入、生成和更新的仪器定义、驱动、分析插件、示意图及其示例。配合[能力报告](DELIVERY.md)交付。沿用 v1 JSON，不给型号、实物配置或面板添加未定义字段。
 
 [项目许可](../../LICENSE) · [版权声明](../../NOTICE) · [第三方组件](../../THIRD_PARTY_NOTICES.md) · [商标](../../TRADEMARKS.md) · [使用限制](../../DISCLAIMER.md)

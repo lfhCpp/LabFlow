@@ -1,0 +1,9 @@
+{
+  "python": {
+    "pyusb": "1.3",
+    "pyvisa": "1.15",
+    "pyvisa-py": "0.8",
+    "typing-extensions": "4.0"
+  },
+  "version": 1
+}

@@ -1,0 +1,15 @@
+{
+  "commands": [
+    "g++",
+    "make"
+  ],
+  "libraries": [
+    "libusb-1.0.so.0"
+  ],
+  "python": {
+    "cmake": "3.20",
+    "pybind11": "2.13"
+  },
+  "sdk": "dt5740",
+  "version": 1
+}

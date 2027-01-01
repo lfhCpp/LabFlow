@@ -56,6 +56,8 @@ cd LabFlow
 | `./LabFlow agent agent_handoff` | 读取当前桌面工作台的实验交接信息 |
 | `./LabFlow --help` | 查看命令行选项 |
 
+打开「插件管理 → 插件依赖」，或运行 `./LabFlow deps check dt5740`。支持[依赖检测、自动安装、本地导入和离线迁移](CAEN_AutoDAQ/docs/drivers-v1/DEPENDENCIES.md)。CAEN 原生 SDK 须另行获取。
+
 仅运行采集和分析时可用 `./LabFlow --install-headless` 安装，省去 Qt。常规 `./LabFlow --install` 仍包含桌面界面。
 
 ## 仪器与分析

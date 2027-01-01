@@ -1,0 +1,6 @@
+{
+  "python": {
+    "websockets": "15"
+  },
+  "version": 1
+}

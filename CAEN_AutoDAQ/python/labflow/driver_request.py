@@ -9,6 +9,7 @@ def draft(manufacturer, model, goal=""):
     )
     return (
         "\n按 CAEN_AutoDAQ/docs/drivers-v1/README.md 查厂商官方编程手册。"
+        "按 DEPENDENCIES.md 交付同名 .deps.json，列明安装、离线迁移和许可限制，不附厂商二进制。用 get_capabilities(topic=dependencies,instrument=型号ID) 复查。"
         "查 CATALOG.md，用 get_capabilities(topic=models,query=型号或功能) 分页检索，按需查动作，避免输出整个目录。"
         "参照 WIRING.md 核对多通道端口编号和顺序，必要时提供 port_groups。不要从接线推断硬件同步。"
         "优先复用当前已安装驱动。简单只读查询使用 scpi 定义并核实 *IDN?。"

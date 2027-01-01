@@ -119,11 +119,15 @@ def get_capabilities(
     offset: int = 0,
     limit: int = 12,
 ) -> dict:
-    """Search topic=models by query (name/model/function), offset and limit. Use instrument with detail=summary or actions, then operation for one action including safeguards. Full is the legacy model report. Other topics list operations or return one input schema. Declarations never grant permission."""
+    """Use topic=dependencies with instrument=MODEL or analysis:ID for read-only checks. Search topic=models by query (name/model/function), offset and limit. Use instrument with detail=summary or actions, then operation for one action including safeguards. Full is the legacy model report. Other topics list operations or return one input schema. Declarations never grant permission."""
     from labflow.topology import definition_path, load_definition, search_models
 
     from ..devices.observe import capabilities, capability_report
 
+    if topic == "dependencies":
+        from labflow.dependencies import report
+
+        return report(instrument)
     if instrument or topic == "models":
         folder = root()
         if not folder:
@@ -166,7 +170,7 @@ def get_capabilities(
         return item
     if not topic:
         return dict(
-            topics=[*ROUTES, "plugins", "models", "authorization"],
+            topics=[*ROUTES, "plugins", "models", "authorization", "dependencies"],
             analysis="analyze(operation='plugin', params={name,source,parameters})",
         )
     if topic == "plugins":

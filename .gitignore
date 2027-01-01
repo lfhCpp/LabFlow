@@ -20,3 +20,12 @@
 *.dll
 *.pyc
 __pycache__/
+
+# Local dependencies, CAEN vendor files and private migration kits
+*.whl
+labflow-deps.json
+CAEN*.tgz
+CAEN*.tar.gz
+CAEN*.h
+/sdk/
+/dependency-cache/

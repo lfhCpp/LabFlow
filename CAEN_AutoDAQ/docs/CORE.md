@@ -19,7 +19,7 @@
 | 入口 | 用法 |
 | --- | --- |
 | get_context | 当前画布、目标、条件、设备、状态、授权、待办、缺项和游标。run_id 可能是最近的历史记录，active_run_id 才指向活动运行 |
-| get_capabilities | topic=models 按 query 搜索。instrument 配 detail=summary 或 actions，operation 单查动作。topic 列动作，再带 operation 取输入 Schema。plugins 列分析插件，authorization 列授权结构 |
+| get_capabilities | topic=dependencies 配 instrument=型号 ID 或 analysis:算法 ID 只读检测[插件依赖](drivers-v1/DEPENDENCIES.md)。 topic=models 按 query 搜索。instrument 配 detail=summary 或 actions，operation 单查动作。topic 列动作，再带 operation 取输入 Schema。plugins 列分析插件，authorization 列授权结构 |
 | execute | 画布仪器传 node、revision、action、params。连接、软件 MCP、导入等通用操作使用 topic=execute 所列动作，省略 node 和 revision |
 | get_state | 默认读画布绑定，workspace=true 读全工作区。cursor 取增量，partial 按通道合并，task=true 取最近一次桌面仪器作业 |
 | wait_for_event | 传缓存游标，按 [condition](drivers-v1/SUSTAINED.md) 等待稳定、计数或关断。跨设备告警优先。最长 60 秒。超时不会取消实验 |

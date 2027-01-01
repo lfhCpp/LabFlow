@@ -151,6 +151,14 @@ class Desktop(Projects, W.QMainWindow):
         for error in self.space.errors:
             W.QTreeWidgetItem(items, [error])
         layout.addWidget(items)
+
+        def dependencies():
+            from .dependencies import Manager
+
+            key = next((k for k, item in checks.items() if item is items.currentItem()), "")
+            Manager(dlg, self, key).exec()
+
+        layout.addWidget(action(ui_text("插件依赖"), dependencies))
         layout.addWidget(action(ui_text("重新扫描"), lambda: (dlg.reject(), self.reload_library(True))))
         layout.addWidget(
             action(ui_text("导入仪器 JSON"), lambda: (dlg.reject(), self.canvas.import_dialog()))

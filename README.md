@@ -56,6 +56,8 @@ Press **A** on the canvas to place a model, **Ctrl+D** to duplicate a node or **
 | `./LabFlow agent agent_handoff` | Read the running desktop’s experiment context |
 | `./LabFlow --help` | List CLI commands |
 
+Open **Plugins → Plugin dependencies** or run `./LabFlow deps check dt5740`. See [installation, local import and offline migration](CAEN_AutoDAQ/docs/drivers-v1/DEPENDENCIES.md). Obtain CAEN native SDKs separately.
+
 On a machine dedicated to acquisition and analysis, use `./LabFlow --install-headless` to omit Qt. The regular `./LabFlow --install` includes desktop support.
 
 ## Instruments and analysis
