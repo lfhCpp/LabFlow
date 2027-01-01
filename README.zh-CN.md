@@ -22,7 +22,7 @@ LabFlow 是面向探测器实验的 Ubuntu 桌面工作台。在画布上描述�
 需要 Python 3.11 或更高版本及 venv，推荐 Ubuntu 24.04 桌面版。如缺少系统组件，可执行 `sudo apt install python3-venv libxcb-cursor0 libgl1 fonts-noto-cjk`。
 
 ```bash
-git clone --branch v1.0.0-rc.1 https://github.com/lfhCpp/LabFlow.git
+git clone https://github.com/lfhCpp/LabFlow.git
 cd LabFlow
 ./LabFlow --install
 ./LabFlow

@@ -22,7 +22,7 @@ LabFlow is an Ubuntu desktop workbench for detector experiments. Draw the signal
 Use Python 3.11 or newer with venv. Ubuntu 24.04 Desktop is recommended. To install missing system dependencies, run `sudo apt install python3-venv libxcb-cursor0 libgl1 fonts-noto-cjk`.
 
 ```bash
-git clone --branch v1.0.0-rc.1 https://github.com/lfhCpp/LabFlow.git
+git clone https://github.com/lfhCpp/LabFlow.git
 cd LabFlow
 ./LabFlow --install
 ./LabFlow --lang en
