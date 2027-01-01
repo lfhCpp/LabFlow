@@ -50,8 +50,48 @@ def notify(folder, kind, **data):
         logging.getLogger(__name__).exception("Unable to journal %s", kind)
 
 
+def _sparse(data, previous):
+    """Keep a complete row if the identity, field set or list structure changed."""
+    if any(
+        data.get(k) != previous.get(k) for k in ("instrument", "serial", "origin", "units", "meaning")
+    ):
+        return data
+    values, old = data.get("values"), previous.get("values")
+    if not isinstance(values, dict) or not isinstance(old, dict) or values.keys() != old.keys():
+        return data
+    delta = {k: v for k, v in values.items() if v != old[k]}
+    if "channels" in delta:
+        rows, prior = values["channels"], old["channels"]
+        if not isinstance(rows, list) or not isinstance(prior, list) or len(rows) != len(prior):
+            return data
+        if not all(
+            isinstance(a, dict)
+            and isinstance(b, dict)
+            and a.keys() == b.keys()
+            and "channel" in a
+            and a["channel"] == b["channel"]
+            for a, b in zip(rows, prior, strict=True)
+        ):
+            return data
+        delta["channels"] = [
+            dict(channel=a["channel"], **{k: v for k, v in a.items() if v != b[k]})
+            for a, b in zip(rows, prior, strict=True)
+            if a != b
+        ]
+    return dict(data, values=delta, partial=True)
+
+
 def _page(
-    folder, cursor="", device="", limit=20, events_only=False, run_id="", tail=False, interrupt=False
+    folder,
+    cursor="",
+    device="",
+    limit=20,
+    events_only=False,
+    run_id="",
+    tail=False,
+    interrupt=False,
+    scope=None,
+    changes=False,
 ):
     if type(limit) is not int or not 1 <= limit <= 100:
         raise ValueError("limit must be 1..100")
@@ -103,9 +143,20 @@ def _page(
                     events=[dict(id=idx, at=at, kind=kind, device=key, data=json.loads(raw))],
                     more=idx < high,
                 )
-        if device:
+        if scope is not None:
+            # Include run-wide events and all safety signals, even for unbound devices.
+            ids = sorted(scope | {""})
+            where.append(
+                "(device IN (SELECT value FROM json_each(?)) OR kind IN ("
+                + ",".join("?" for _ in ALERT_KINDS)
+                + "))"
+            )
+            args.extend([json.dumps(ids), *ALERT_KINDS])
+        elif device:
             where.append("device=?")
             args.append(device)
+        if changes:
+            where.append("kind != 'heartbeat'")
         if events_only:
             where.append("kind NOT IN ('sample','changed','heartbeat')")
         rows = []
@@ -118,15 +169,36 @@ def _page(
             )
             size = 0
             for idx, at, kind, key, raw in con.execute(sql, [*args, limit + 1]):
-                if len(rows) >= limit or (size + len(raw) > 65536 and rows):
+                cost = len(raw.encode()) + len(key.encode()) + 128
+                if len(rows) >= limit or (size + cost > (10000 if changes else 65536) and rows):
                     more = True
                     break
-                rows.append(dict(id=idx, at=at, kind=kind, device=key, data=json.loads(raw)))
-                size += len(raw)
+                data = json.loads(raw)
+                if changes and kind == "changed":
+                    prior = con.execute(
+                        "SELECT kind,body FROM events WHERE device=? AND id<? "
+                        "AND kind IN ('connected','disconnected','sample','changed','heartbeat','monitor_failed') "
+                        "ORDER BY id DESC LIMIT 1",
+                        (key, idx),
+                    ).fetchone()
+                    if prior and prior[0] in ("sample", "changed", "heartbeat"):
+                        data = _sparse(data, json.loads(prior[1]))
+                rows.append(dict(id=idx, at=at, kind=kind, device=key, data=data))
+                size += cost
         return dict(cursor=stream + ":" + str(rows[-1]["id"] if more else high), events=rows, more=more)
 
 
-def history(cursor="", device="", limit=20, events_only=False, run_id="", timeout_s=0):
+def history(
+    cursor="",
+    device="",
+    limit=20,
+    events_only=False,
+    run_id="",
+    timeout_s=0,
+    *,
+    scope=None,
+    changes=False,
+):
     folder = root()
     if not folder or not folder.is_dir():
         raise ValueError("Select an experiment root first")
@@ -136,7 +208,7 @@ def history(cursor="", device="", limit=20, events_only=False, run_id="", timeou
     while True:
         if root() != folder:
             raise ValueError("Experiment root changed")
-        page = _page(folder, cursor, device, limit, events_only, run_id)
+        page = _page(folder, cursor, device, limit, events_only, run_id, scope=scope, changes=changes)
         left = deadline - time.monotonic()
         if page["events"] or left <= 0:
             return page
@@ -144,13 +216,13 @@ def history(cursor="", device="", limit=20, events_only=False, run_id="", timeou
         time.sleep(min(0.4, left))
 
 
-def summary():
+def summary(scope=None):
     from caen_autodaq.devices.client import status
 
     from .assisted import digest
     from .devices import catalog
 
-    folder, models, profiles, errors = catalog()
+    folder, models, profiles, errors = catalog(scope)
     # Take the cursor first. A concurrent change may appear twice but cannot be missed.
     history_error = None
     try:
@@ -208,7 +280,20 @@ def summary():
     }
     if board.get("connected"):
         acq["serial"] = board["board"]["serial"]
+    if scope is not None and not any(m.role == "dt5740" for m in models.values()):
+        acq = {k: v for k, v in acq.items() if k in ("active", "needs_reconnect")}
     return dict(
+        supervised_outputs={
+            k: {
+                field: v["output"].get(field)
+                for field in ("id", "phase", "channel", "remaining_s", "last_warning")
+            }
+            for k, v in service["links"].items()
+            if v["root"] == str(folder)
+            and v.get("output")
+            and v["output"].get("phase") != "off"
+            and not out.get(k, {}).get("output")
+        },
         cursor=cursor,
         devices=out,
         alerts={
@@ -228,7 +313,7 @@ def summary():
 ALERT_KINDS = ("protection", "alarm", "monitor_failed", "current_warning", "output_failed")
 
 
-def wait(cursor="", timeout_s=20, device="", include_changes=False, condition=None):
+def wait(cursor="", timeout_s=20, device="", include_changes=False, condition=None, *, scope=None):
     """Local wait only. Never probe devices, run user expressions, or send commands."""
     from caen_autodaq.devices.client import status
 
@@ -261,7 +346,16 @@ def wait(cursor="", timeout_s=20, device="", include_changes=False, condition=No
     while True:
         if root() != folder:
             raise ValueError("Workspace changed")
-        page = _page(folder, cursor, device, 20, not include_changes, interrupt=True)
+        page = _page(
+            folder,
+            cursor,
+            device,
+            20,
+            not include_changes,
+            interrupt=True,
+            scope=scope,
+            changes=scope is not None,
+        )
         if any(e["kind"] in ALERT_KINDS for e in page["events"]):
             return dict(page, reason="alert", matched=False)
         if not kind and page["events"]:

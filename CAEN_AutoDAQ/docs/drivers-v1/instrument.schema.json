@@ -634,6 +634,17 @@
         }
       ],
       "default": null
+    },
+    "search_terms": {
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "pattern": "^[^\\x00-\\x1f<>]+$",
+        "type": "string"
+      },
+      "maxItems": 16,
+      "title": "Search Terms",
+      "type": "array"
     }
   },
   "required": [

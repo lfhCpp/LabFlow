@@ -231,7 +231,7 @@ class Monitoring:
         if before != values or time.monotonic() - t >= 60:
             self.record(
                 folder,
-                "changed" if before else "sample",
+                "heartbeat" if before == values else "changed" if before else "sample",
                 key,
                 serial=marker[2],
                 instrument=model.id,

@@ -69,7 +69,10 @@ def test_describe(tmp_path, monkeypatch):
         core.analyze("__import__", {})
 
 
-def test_core_desktop(tmp_path, monkeypatch):
+@pytest.mark.parametrize("archive", [False, True])
+def test_core_desktop(tmp_path, monkeypatch, archive):
+    if archive and not os.environ.get("AUTODAQ_REAL_H5"):
+        pytest.skip("requires real archive")
     from caen_autodaq.gui import W, Window
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
@@ -119,6 +122,38 @@ def test_core_desktop(tmp_path, monkeypatch):
                 "wait_for_event", dict(cursor=state["cursor"], timeout_s=0, condition={"state": "alert"})
             )
             assert page["reason"] == "timeout" and not page["matched"]
+            if not archive:
+                assert len(window.canvas.snapshot()["library"]) == len({n["kind"] for n in ctx["nodes"]})
+                found = await call("get_capabilities", dict(topic="models", query="hv_enable", limit=1))
+                assert found["total"] == 4 and found["next_offset"] == 1
+                one = await call("get_capabilities", dict(instrument="n1419", operation="hv_enable"))
+                assert one["contract"]["lifecycle"] == "maintained"
+                # Grow only the metadata catalog. No communication plugins or device sessions.
+                folder = window.space.path / "Instruments"
+                entry = read_json(folder / "amp.instrument.json")
+                for i in range(1000):
+                    key = f"passive_{i:04}"
+                    (folder / (key + ".instrument.json")).write_text(json.dumps(dict(entry, id=key)))
+                window.space.reload()
+                assert len(window.space.models) >= 1000
+                again = await call("get_context", {})
+                assert (
+                    again["nodes"] == ctx["nodes"]
+                    and again["state"]["devices"] == ctx["state"]["devices"]
+                )
+                sizes = [
+                    len(json.dumps(c, ensure_ascii=False, separators=(",", ":")).encode())
+                    for c in (ctx, again)
+                ]
+                print("Canvas context bytes before/after:", sizes)
+                assert abs(sizes[0] - sizes[1]) < 100
+                assert "passive_" not in json.dumps(again)
+                # Request the actual import schema, then reassemble via the same stdio session.
+                large = await call("record", dict(operation="driver_contract"))
+                if large.get("oversize"):
+                    part = await call("get_data", dict(operation="result_page", params=large["params"]))
+                    assert part["json_text"].startswith("{") and part["next_offset"]
+                return
             src = os.environ.get("AUTODAQ_REAL_H5")
             if not src:
                 pytest.skip("requires real archive")

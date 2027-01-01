@@ -150,7 +150,7 @@ class Hub:
         return outputs
 
     def profile(self, key):
-        path, models, profiles, errors = catalog()
+        path, models, profiles, errors = catalog({key})
         if key not in profiles:
             raise ValueError("无此实物配置 " + key + " " + " ".join(errors)[:220])
         p = profiles[key]

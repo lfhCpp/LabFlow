@@ -425,11 +425,19 @@ def software_progress() -> dict:
 
 
 @server.tool()
-def discover_connections() -> dict:
-    """Offline only. Get local USB/serial, unverified ARP cache, installed definitions and import schemas."""
-    from labflow.assisted import guidance
+def discover_connections(full: bool = True) -> dict:
+    """Offline USB/serial and unverified ARP cache. full adds installed definitions and schemas."""
+    from labflow.assisted import candidates, guidance
 
-    result = guidance()
+    result = (
+        guidance()
+        if full
+        else dict(
+            resources=candidates(),
+            models="get_capabilities(topic='models', query=...)",
+            schemas="record(operation='driver_contract')",
+        )
+    )
     try:
         result["live"] = request("live_devices", ipc_timeout=2)
     except (OSError, RuntimeError):
@@ -577,13 +585,12 @@ def record_fact(experiment_id: str, text: str) -> dict:
 @server.tool()
 def instrument_capabilities(instrument: str = "") -> dict:
     """Driver actions, model verification, bounds, units and unknowns. Use device_state for physical verification. Empty lists installed models."""
-    from labflow.devices import catalog
-
     from ..devices import api
     from ..devices.observe import capabilities
+    from ..devices.plugins import installed
 
     if instrument:
-        return capabilities(catalog()[1][instrument])
+        return capabilities(installed(instrument)[1])
     return api.models()
 
 

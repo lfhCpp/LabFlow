@@ -178,7 +178,7 @@ class Desktop(Projects, W.QMainWindow):
         self.sync()
         self.note(
             ui_text("已启用 · ")
-            + "、".join(k for k, m in self.canvas.models().items() if m.actions and k not in disabled)
+            + str(sum(bool(m.actions) and k not in disabled for k, m in self.canvas.models().items()))
         )
 
     def note(self, text):
@@ -232,6 +232,20 @@ class Desktop(Projects, W.QMainWindow):
             run = self.space.run
             analysis = tasks.analysis
             record = run or self.space.last
+            if op == "core_scope":
+                self.poll_devices()
+                return dict(
+                    root=str(self.space.path),
+                    revision=self.canvas.revision(),
+                    nodes=[
+                        dict(
+                            kind=n.kind,
+                            serial=self.canvas.bindings.get(n.id),
+                            device=self.canvas.link_id(n),
+                        )
+                        for n in self.canvas.graph.nodes
+                    ],
+                )
             if op == "core_context":
                 from labflow.briefing import brief
                 from labflow.exchange import version

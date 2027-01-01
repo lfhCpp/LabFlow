@@ -13,13 +13,14 @@ from .client import ensure, rpc, status
 def preview_upload(instrument, params):
     from labflow.instruments import Upload
     from labflow.wave_records import prepare_waveform
+    from labflow.workspace import root
 
-    path, library, _, _ = catalog()
-    if (
-        instrument not in library
-        or library[instrument].driver != "visa_bench"
-        or "upload_waveform" not in library[instrument].actions
-    ):
+    from .plugins import installed
+
+    if not root():
+        raise ValueError("Select workspace")
+    path, model = installed(instrument)
+    if model.driver != "visa_bench" or "upload_waveform" not in model.actions:
         raise ValueError("Unknown AWG")
     _, plan = prepare_waveform(Upload.model_validate(params), instrument, path)
     return dict(plan, hardware_access=False)
@@ -40,10 +41,10 @@ def models():
     }
 
 
-def inventory():
+def inventory(keys=None):
     state = status()
     try:
-        path, models, profiles, errors = catalog()
+        path, models, profiles, errors = catalog(keys)
     except ValueError as exc:
         path = None
         profiles = {}
@@ -73,14 +74,14 @@ def inventory():
 
 
 def describe(key):
-    data = inventory()
+    data = inventory({key})
     if key not in data["devices"]:
         raise ValueError("找不到设备 " + key + " " + " ".join(data["errors"]))
     return data["devices"][key]
 
 
 def connection_plan(key):
-    _, models, profiles, errors = catalog()
+    _, models, profiles, errors = catalog({key})
     if key not in profiles:
         raise ValueError("未找到设备 " + key + " " + " ".join(errors))
     p = profiles[key]

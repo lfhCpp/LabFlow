@@ -14,6 +14,7 @@
 |---|---|
 | version、revision | 格式版本固定为 1。定义初版为 1，后续更改递增 revision。 |
 | id、name、note | id 建议小写字母、数字、下划线，最长 64 字符，必须等于文件名前缀。name 为面板显示名。note 为选填说明。 |
+| search_terms | 可选的中英文检索词，最多 16 条，每条 1–64 字符。见[目录检索规范](../drivers-v1/CATALOG.md)。 |
 | sources、unknowns | 至少一个可追溯来源，例如说明书版本和页码。unknowns 用字符串数组列出未核实信息。 |
 | idn | 可选，仅用于 scpi。包含 manufacturer 和 model 两个字符串，逐字匹配去掉首尾空白的身份回复前两项。 |
 | ports | 0 至 128 项。仅识别身份、接线未知时使用空数组并在 unknowns 注明。每项 name 在本型号内唯一，direction 取相对仪器的 in 或 out。signal 取 analog、charge、trigger、power、clock、other、data。note 记录已核实的阻抗、极性和选件限制。无法表示的双向口列入 unknowns。 |
@@ -32,7 +33,7 @@
 
 ## 安装和更新
 
-1. 选择实验根目录，首次初始化会复制 8 个内置定义到 Instruments，已有文件不覆盖。Library.json 记录目录已初始化。
-2. 放入 [自制前放](custom_csa.instrument.json) 或 [信号源](tek_afg31000.instrument.json)。空闲时约 1.4 秒自动检查一层目录。只读普通文件，每份最多 128000 字节，整个库按紧凑 JSON 计约 1 MB。插件管理可强制重新扫描，查看错误。建议先以临时扩展名写完再改名。
+1. 选择实验根目录，首次初始化会复制内置定义到 Instruments，已有文件不覆盖。Library.json 记录目录已初始化。
+2. 放入 [自制前放](custom_csa.instrument.json) 或 [信号源](tek_afg31000.instrument.json)。空闲时约 1.4 秒自动检查一层目录。只读普通文件，每份最多 128000 字节，目录按文件增量索引，不设全库总字节数上限。插件管理可强制重新扫描，查看错误。建议先以临时扩展名写完再改名。
 3. 拖入、双击、填写参数并保存。项目记录新加入型号的定义副本。更新仪器文件后，已有节点保留旧定义，不静默改变端口。定义不一致时核对后在新画布重新放置。运行中扫描推迟到结束后。
 4. 校验 [JSON Schema](instrument.schema.json) 后仍须核对文件名、重复键、端口重名、参数范围和硬件兼容性。兼容旧版简化 JSON 的手动导入会补本地标识及来源。未选择根目录时，手动添加只随项目保存。

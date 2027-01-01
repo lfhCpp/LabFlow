@@ -156,26 +156,42 @@ class DeviceProfile(Record):
         raise ValueError("型号与通信协议不兼容，SCPI 必须填写实际型号，CAEN 须使用数字序列号")
 
 
-def catalog():
+def catalog(keys=None, *, bindings=None):
     path = root()
     if not path or not path.is_dir():
         raise ValueError("请先在 LabFlow 选择实验根目录，或使用 labflow devices root PATH")
-    models, errors = scan(path / "Instruments")
+    from .topology import definition_path, load_definition
+
+    scoped = keys is not None
+    models, errors = ({}, []) if scoped else scan(path / "Instruments")
     folder = path / "Devices"
     profiles = {}
-    for f in sorted(folder.glob("*.device.json")):
+    if scoped and not bindings:
+        if any(not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", key) for key in keys):
+            raise ValueError("Invalid device ID")
+        files = (folder / (key + ".device.json") for key in sorted(keys))
+    else:
+        files = sorted(folder.glob("*.device.json"))
+    for f in files:
         try:
             if f.is_symlink() or not f.is_file() or f.stat().st_size > 16384:
                 raise ValueError("无效文件")
             p = DeviceProfile.model_validate(read_json(f))
             if f.name != p.id + ".device.json":
                 raise ValueError("文件名必须匹配 id")
+            if scoped and p.id not in keys and (p.instrument, p.serial) not in (bindings or ()):
+                continue
+            if scoped and p.instrument not in models:
+                models[p.instrument] = load_definition(
+                    definition_path(path / "Instruments", p.instrument)
+                )
             if p.instrument not in models:
                 raise ValueError("未安装型号 " + p.instrument)
             p.validate_driver(models[p.instrument].role)
             profiles[p.id] = p
         except Exception as e:
-            errors.append(f.name + " · " + str(e)[:240])
+            if not scoped or f.name.removesuffix(".device.json") in keys:
+                errors.append(f.name + " · " + str(e)[:240])
     return path, models, profiles, errors
 
 

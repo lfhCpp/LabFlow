@@ -668,7 +668,6 @@ class Canvas(W.QWidget):
         ]
         return dict(
             self.graph.snapshot(),
-            library={k: m.model_dump() for k, m in self.models().items()},
             workspace=self.host.space.info(),
             missing_parameters=missing,
             context_version=1,

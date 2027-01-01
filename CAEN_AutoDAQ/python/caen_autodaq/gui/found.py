@@ -175,7 +175,7 @@ class Found:
         if not ok:
             return
         p = eligible[key]
-        if key in api.status()["links"] or catalog()[2].get(key) != p:
+        if key in api.status()["links"] or catalog({key})[2].get(key) != p:
             raise ValueError(ui_text("新驱动已安装。请先断开并刷新，再手动切换仪器定义并保存。"))
         store(p.model_copy(update=dict(instrument=obj.id)), replace=True)
         assisted.remember(key)

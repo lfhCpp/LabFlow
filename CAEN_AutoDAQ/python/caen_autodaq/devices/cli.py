@@ -22,6 +22,10 @@ def main(argv):
     elif argv[0] == "devices":
         for name in ("list", "status", "discover", "models"):
             sub.add_parser(name)
+        search = sub.add_parser("search")
+        search.add_argument("query", nargs="?", default="")
+        search.add_argument("--offset", type=int, default=0)
+        search.add_argument("--limit", type=int, default=12)
         sub.add_parser("drivers")
         sub.add_parser("summary")
         release = sub.add_parser("release-output")
@@ -125,6 +129,13 @@ def main(argv):
                             result[k] = dict(error=str(exc))
         elif v == "preview-upload":
             result = api.preview_upload(a.instrument, a.params)
+        elif v == "search":
+            from labflow.topology import search_models
+            from labflow.workspace import root
+
+            if not root():
+                raise ValueError("Select workspace")
+            result = search_models(root() / "Instruments", a.query, a.offset, a.limit)
         elif v == "models":
             result = api.models()
         elif v == "list":

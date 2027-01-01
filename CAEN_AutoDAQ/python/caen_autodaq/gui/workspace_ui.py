@@ -307,7 +307,7 @@ def layout(p, library):
     )
     search = strip(col, "search", 53)
     p.search = W.QLineEdit()
-    p.search.setPlaceholderText(ui_text("搜索名称或型号"))
+    p.search.setPlaceholderText(ui_text("搜索名称、型号或功能"))
     p.search.addAction(icon("search", "#78869b"), W.QLineEdit.LeadingPosition)
     p.search.setClearButtonEnabled(True)
     search.addWidget(p.search)
@@ -435,6 +435,8 @@ class LogTime(G.QSyntaxHighlighter):
 
 
 def library_items(p):
+    from labflow.topology import keywords
+
     selected = p.lib.currentItem()
     last = selected.data(Qt.UserRole) if selected else None
     p.lib.clear()
@@ -469,7 +471,7 @@ def library_items(p):
             item.setData(Qt.UserRole, key)
             item.setData(
                 Qt.UserRole + 1,
-                (model_text(m, m.name) + " " + m.name + " " + key + " " + (m.role or "")).casefold(),
+                (model_text(m, m.name) + " " + key).casefold() + " " + keywords(m),
             )
             item.setSizeHint(C.QSize(165, 36))
             item.setToolTip(
@@ -490,7 +492,7 @@ def filter_items(p):
             head = item
             item.setHidden(True)
         else:
-            match = query in item.data(Qt.UserRole + 1)
+            match = all(part in item.data(Qt.UserRole + 1) for part in query.split())
             item.setHidden(not match)
             if match and head:
                 head.setHidden(False)

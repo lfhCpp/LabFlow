@@ -3,6 +3,9 @@
 import hashlib
 import json
 import math
+import re
+import stat
+from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 from uuid import uuid4
@@ -210,6 +213,7 @@ class Monitor(Record):
 
 
 class Instrument(Record):
+    search_terms: list[Name] = Field(default_factory=list, max_length=16, exclude_if=lambda x: not x)
     monitor: Monitor | None = Field(default=None, exclude_if=lambda v: v is None)
     interface: Key | None = Field(default=None, exclude_if=lambda v: v is None)
 
@@ -370,28 +374,113 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=pairs)
 
 
-def scan(folder):
-    models = {}
-    errors = []
-    size = 0
+def definition_path(folder, key):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", key):
+        raise ValueError("Invalid instrument ID")
+    return folder / (key + ".instrument.json")
+
+
+def file_stamp(path):
+    s = path.lstat()
+    if not stat.S_ISREG(s.st_mode) or s.st_size > 128000:
+        raise ValueError("需要小于 128 KB 的普通文件")
+    return s.st_dev, s.st_ino, s.st_ctime_ns, s.st_mtime_ns, s.st_size
+
+
+def load_definition(path, stamp=None):
+    # Live device checks always validate the current file, independent of the index.
+    stamp = stamp or file_stamp(path)
+    model = Instrument.model_validate(read_json(path))
+    if file_stamp(path) != stamp:
+        raise ValueError("Definition changed during read")
+    if not model.id or path.name != model.id + ".instrument.json":
+        raise ValueError("文件名与 id 不匹配")
+    if not model.sources or not all(model.sources):
+        raise ValueError("缺少来源 sources")
+    return model
+
+
+# Localized interface names for discovery only. Never infer an action or trust from text.
+_INTERFACE_NAMES = {
+    "scope": "oscilloscope 示波器",
+    "visa_scope": "oscilloscope 示波器",
+    "generator": "signal generator 信号发生器",
+    "visa_awg": "signal generator 信号发生器",
+    "dt5740": "digitizer 采集卡",
+    "caen_dig2": "digitizer 采集卡",
+    "n14xx": "high voltage 高压电源",
+    "mhv4": "high voltage 高压电源",
+}
+
+
+def keywords(m):
+    terms = [
+        m.id,
+        m.name,
+        m.driver,
+        m.role,
+        _INTERFACE_NAMES.get(m.role),
+        *m.search_terms,
+        *m.actions,
+        *m.capabilities,
+        *(op.label for op in m.operations.values()),
+    ]
+    if m.idn:
+        terms.extend([m.idn.manufacturer, m.idn.model])
+    return " ".join(t for t in terms if t).casefold()
+
+
+@lru_cache(maxsize=4096)
+def _indexed(path, stamp):
+    model = load_definition(path, stamp)
+    return model, keywords(model)
+
+
+def index_entries(folder, errors):
     for path in sorted(folder.glob("*.instrument.json")):
         try:
-            if path.is_symlink() or not path.is_file() or path.stat().st_size > 128000:
-                raise ValueError("需要小于 128 KB 的普通文件")
-            raw = read_json(path)
-            model = Instrument.model_validate(raw)
-            if not model.id or path.name != model.id + ".instrument.json":
-                raise ValueError("文件名与 id 不匹配")
-            if not model.sources or not all(model.sources):
-                raise ValueError("缺少来源 sources")
-            cost = len(model.model_dump_json().encode())
-            if size + cost > 1000000:
-                raise ValueError("仪器库过大")
-            size += cost
-            models[model.id] = model
+            entry = _indexed(path.absolute(), file_stamp(path))
         except Exception as exc:
             errors.append(path.name + " · " + str(exc)[:160])
+        else:
+            yield entry
+
+
+def scan(folder, *, force=False):
+    if force:
+        _indexed.cache_clear()
+    errors = []
+    models = {m.id: m.model_copy(deep=True) for m, _ in index_entries(folder, errors)}
     return models, errors
+
+
+def search_models(folder, query="", offset=0, limit=12):
+    if (
+        type(offset) is not int
+        or offset < 0
+        or type(limit) is not int
+        or not 1 <= limit <= 50
+        or len(query) > 128
+    ):
+        raise ValueError("Use offset >= 0, limit 1..50, query <= 128 characters")
+    terms = query.casefold().split()
+    errors, items = [], []
+    total = 0
+    for m, text in index_entries(folder, errors):
+        if not all(term in text for term in terms):
+            continue
+        if offset <= total < offset + limit:
+            items.append(
+                dict(id=m.id, name=m.name, interface=m.role, actions=len(m.actions), revision=m.revision)
+            )
+        total += 1
+    return dict(
+        items=items,
+        total=total,
+        next_offset=offset + limit if total > offset + limit else None,
+        errors=errors[:3],
+        error_count=len(errors),
+    )
 
 
 SEEDS = Path(__file__).with_name("Instruments")
@@ -564,7 +653,7 @@ class Layout(Record):
             layout=self.model_dump(),
             warnings=self.warnings,
             revision=self.revision,
-            library={k: v.model_dump() for k, v in LIBRARY.items()},
+            library={k: self.catalog[k].model_dump() for k in sorted({n.kind for n in self.nodes})},
             unconnected=[n.id for n in self.nodes if n.id not in connected],
             physical_wiring_verified=False,
         )

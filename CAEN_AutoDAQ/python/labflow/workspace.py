@@ -286,7 +286,7 @@ class Workspace:
             return False
         folder = self.path / "Instruments"
         sig = sorted(
-            (p.relative_to(self.path).as_posix(), s.st_mtime_ns, s.st_size)
+            (p.relative_to(self.path).as_posix(), s.st_ino, s.st_ctime_ns, s.st_mtime_ns, s.st_size)
             for p in [
                 *folder.glob("*.instrument.json"),
                 *(self.path / "Drivers").glob("*.py"),
@@ -294,9 +294,10 @@ class Workspace:
             ]
             if (s := p.lstat())
         )
+        sig = hashlib.sha256(json.dumps(sig).encode()).hexdigest()
         if not force and self.signature == sig:
             return False
-        self.models, self.errors = scan(folder)
+        self.models, self.errors = scan(folder, force=force)
         self.signature = sig
         return True
 

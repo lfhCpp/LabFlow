@@ -1,5 +1,7 @@
 # LabFlow 设备监测接入规范 v1 / Monitoring contract
 
+[仪器检索、实验范围与返回预算 / Catalog and scope](CATALOG.md)
+
 [持续输出、条件等待和电流告警 / Maintained outputs and alerts](SUSTAINED.md)
 
 新增或修改插件后，按[插件交付清单 / Required capability report](DELIVERY.md)向用户报告可读、可控制、缺失功能与实测范围。

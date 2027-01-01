@@ -10,6 +10,7 @@ TOOLS = "get_lab_state get_state_changes get_device_history wait_for_event agent
 def main(argv):
     if argv and argv[0] == "core":
         from . import core
+        from .budget import CLI
 
         names = [
             "get_context",
@@ -38,14 +39,14 @@ def main(argv):
         args = json.loads(
             sys.stdin.read(131073) if argv[2:] == ["-"] else argv[2] if len(argv) > 2 else "{}"
         )
-        result = validate_call(getattr(core, argv[1]), config={"strict": True})(**args)
-        print(
-            json.dumps(
-                asyncio.run(result) if inspect.isawaitable(result) else result,
-                ensure_ascii=False,
-                allow_nan=False,
-            )
-        )
+        token = CLI.set(True)
+        try:
+            result = validate_call(getattr(core, argv[1]), config={"strict": True})(**args)
+            if inspect.isawaitable(result):
+                result = asyncio.run(result)
+        finally:
+            CLI.reset(token)
+        print(json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")))
         return 0
     if not argv:
         print(json.dumps(TOOLS))

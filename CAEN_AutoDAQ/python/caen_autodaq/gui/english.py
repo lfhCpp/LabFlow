@@ -876,7 +876,7 @@ EN = {
     "导出所选定义…": "Export selected definition…",
     "自定义仪器…": "Custom instrument…",
     "软件或 MCP 服务…": "Software or MCP service…",
-    "搜索名称或型号": "Search name or model",
+    "搜索名称、型号或功能": "Search name, model or action",
     "创建自定义仪器": "Create custom instrument",
     "自定义": "Custom",
     "重命名 · F2": "Rename · F2",

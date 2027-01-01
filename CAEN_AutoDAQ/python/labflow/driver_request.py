@@ -9,6 +9,7 @@ def draft(manufacturer, model, goal=""):
     )
     return (
         "\n按 CAEN_AutoDAQ/docs/drivers-v1/README.md 查厂商官方编程手册。"
+        "查 CATALOG.md，用 get_capabilities(topic=models,query=型号或功能) 分页检索，按需查动作，避免输出整个目录。"
         "优先复用当前已安装驱动。简单只读查询使用 scpi 定义并核实 *IDN?。"
         "复杂协议或带参数动作按同目录 PLUGINS.md 生成 plugin 定义和独立 Python 驱动。未指定功能时按仪器主要用途核对读写能力，电源须核对设压、限流、升降速率、输出开关和回读。只生成有明确依据及验证路径的动作。"
         "参照 MONITORING.md 区分实测、设置、状态和原始回复。仅对确认无副作用的可重复读声明 monitor。不能回读时标明 unsupported，未知则不启用。面板遵循 PANELS.md。"

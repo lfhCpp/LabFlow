@@ -18,12 +18,12 @@ def installed(key):
     folder = selected_root()
     if folder is None:
         return SEEDS.parent, LIBRARY[key]
-    from labflow.topology import scan
+    from labflow.topology import definition_path, load_definition
 
-    models, _ = scan(folder / "Instruments")
-    if key not in models:
-        raise ValueError("Missing instrument definition: " + key)
-    return folder, models[key]
+    try:
+        return folder, load_definition(definition_path(folder / "Instruments", key))
+    except FileNotFoundError as exc:
+        raise ValueError("Missing instrument definition: " + key) from exc
 
 
 def resolve(key):

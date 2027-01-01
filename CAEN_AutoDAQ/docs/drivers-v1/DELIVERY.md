@@ -1,5 +1,7 @@
 # 插件交付清单 / Plugin delivery checklist
 
+[仪器检索、实验范围与返回预算 / Catalog and scope](CATALOG.md)
+
 [持续输出、条件等待和电流告警 / Maintained outputs and alerts](SUSTAINED.md)
 
 每次新增、修改、复用或导入插件时，AI 必须向实验人员单独交付能力清单。先说实验目标能否实现，核心缺口放在第一行。即使没有指定功能，也要按仪器主要用途核对手册。仅有接线图、识别、监测或可编辑参数时，不得宣称已实现远程调节。保留纯 JSON 文件，在对话中另附报告。失败或部分完成也要报告。
