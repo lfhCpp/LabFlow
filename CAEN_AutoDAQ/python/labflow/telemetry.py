@@ -50,7 +50,9 @@ def notify(folder, kind, **data):
         logging.getLogger(__name__).exception("Unable to journal %s", kind)
 
 
-def _page(folder, cursor="", device="", limit=20, events_only=False, run_id="", tail=False):
+def _page(
+    folder, cursor="", device="", limit=20, events_only=False, run_id="", tail=False, interrupt=False
+):
     if type(limit) is not int or not 1 <= limit <= 100:
         raise ValueError("limit must be 1..100")
     db = location(folder)
@@ -86,6 +88,21 @@ def _page(folder, cursor="", device="", limit=20, events_only=False, run_id="", 
                 raise ValueError("Unknown run in monitoring history")
             where.append("id BETWEEN ? AND ?")
             args.extend([edges["run_started"], edges.get("run_finished", high)])
+        if interrupt:
+            # Surface the earliest pending alarm even behind a large backlog.
+            alarm = con.execute(
+                "SELECT id,at,kind,device,body FROM events WHERE id>? AND kind IN ("
+                + ",".join("?" for _ in ALERT_KINDS)
+                + ") ORDER BY id LIMIT 1",
+                [start, *ALERT_KINDS],
+            ).fetchone()
+            if alarm:
+                idx, at, kind, key, raw = alarm
+                return dict(
+                    cursor=f"{stream}:{idx}",
+                    events=[dict(id=idx, at=at, kind=kind, device=key, data=json.loads(raw))],
+                    more=idx < high,
+                )
         if device:
             where.append("device=?")
             args.append(device)
@@ -160,7 +177,12 @@ def summary():
         ):
             row["state"] = "profile_changed"
             continue
-        row.update(state=link["state"], monitor=link.get("monitor", {}))
+        row.update(
+            state=link["state"],
+            monitor=link.get("monitor", {}),
+            output=link.get("output"),
+            alert=link.get("alert"),
+        )
         if link["state"] != "ready" or not spec:
             continue
         if spec.source == "acquisition":
@@ -189,6 +211,11 @@ def summary():
     return dict(
         cursor=cursor,
         devices=out,
+        alerts={
+            k: v["alert"]
+            for k, v in service["links"].items()
+            if v.get("alert") and v["root"] == str(folder)
+        },
         acquisition=acq,
         service_running=service["running"],
         protocol=service.get("protocol"),
@@ -196,3 +223,92 @@ def summary():
         guarded=bool(service.get("guard_error") or service.get("unconfirmed")),
         history_error=history_error or service.get("history_error"),
     )
+
+
+ALERT_KINDS = ("protection", "alarm", "monitor_failed", "current_warning", "output_failed")
+
+
+def wait(cursor="", timeout_s=20, device="", include_changes=False, condition=None):
+    """Local wait only. Never probe devices, run user expressions, or send commands."""
+    from caen_autodaq.devices.client import status
+
+    folder = root()
+    if not folder or not folder.is_dir() or type(timeout_s) is not int or not 0 <= timeout_s <= 60:
+        raise ValueError("Select workspace and timeout 0..60 seconds")
+    kind = None
+    if condition is not None:
+        if not isinstance(condition, dict):
+            raise ValueError("Condition must be an object")
+        kind = condition.get("state")
+        if kind in ("stable", "off"):
+            if (
+                set(condition) != {"state", "output_id"}
+                or not device
+                or not isinstance(condition["output_id"], str)
+                or not condition["output_id"]
+            ):
+                raise ValueError("Supply device and output_id")
+        elif kind == "events":
+            if (
+                set(condition) != {"state", "minimum"}
+                or type(condition["minimum"]) is not int
+                or condition["minimum"] < 1
+            ):
+                raise ValueError("Specify a positive acquisition count")
+        elif condition != {"state": "alert"}:
+            raise ValueError("Unknown wait condition")
+    deadline = time.monotonic() + timeout_s
+    while True:
+        if root() != folder:
+            raise ValueError("Workspace changed")
+        page = _page(folder, cursor, device, 20, not include_changes, interrupt=True)
+        if any(e["kind"] in ALERT_KINDS for e in page["events"]):
+            return dict(page, reason="alert", matched=False)
+        if not kind and page["events"]:
+            return dict(page, reason="event")
+        cursor = page["cursor"]
+        if kind:
+            svc = status()
+            links = {k: v for k, v in svc["links"].items() if v["root"] == str(folder)}
+            alerts = {k: v["alert"] for k, v in links.items() if v.get("alert")}
+            if alerts or svc.get("guard_error") or svc.get("unconfirmed") or svc.get("history_error"):
+                return dict(page, matched=False, reason="alert", alerts=alerts)
+            if kind in ("stable", "off"):
+                link = links.get(device, {})
+                row = link.get("output") or {}
+                if row.get("id") != condition["output_id"] or row.get("phase") == "unknown":
+                    return dict(page, matched=False, reason="output_unavailable")
+                if row["phase"] == "off":
+                    return dict(page, matched=kind == "off", reason="off", output=row)
+                if row["phase"] == "stable" and kind == "stable":
+                    from .panels import current_observation
+
+                    if current_observation(link):
+                        return dict(page, matched=True, reason="stable", output=row)
+            elif kind == "events":
+                board = svc["caen"]
+                if device and (
+                    links.get(device, {}).get("driver") != "dt5740"
+                    or links[device]["serial"] != str((board.get("board") or {}).get("serial"))
+                ):
+                    return dict(page, matched=False, reason="device_unavailable")
+                count = board.get("events", 0)
+                if (
+                    not board.get("connected")
+                    or board.get("needs_reconnect")
+                    or board.get("stage") == "failed"
+                ):
+                    return dict(page, matched=False, reason="board_unavailable")
+                if count >= condition["minimum"] or not board.get("active"):
+                    return dict(
+                        page,
+                        matched=count >= condition["minimum"],
+                        reason="events" if count >= condition["minimum"] else "stopped",
+                        count=count,
+                        unit=board.get("event_unit"),
+                    )
+        left = deadline - time.monotonic()
+        if left <= 0:
+            return dict(page, matched=False, reason="timeout")
+        if not page["more"]:
+            time.sleep(min(0.35, left))

@@ -84,6 +84,9 @@ class N14Spec(Record):
 
 
 class ActionPolicy(Record):
+    lifecycle: Literal["single", "maintained"] = Field(
+        default="single", exclude_if=lambda x: x == "single"
+    )
     effect: Literal["read", "capture", "configure", "output"]
     settling_s: float | None = Field(default=None, ge=0, le=300)
     readback: Literal["snapshot", "verify", "unavailable"]
@@ -93,6 +96,8 @@ class ActionPolicy(Record):
 
     @model_validator(mode="after")
     def valid(self):
+        if self.lifecycle == "maintained" and (self.effect != "output" or self.settling_s):
+            raise ValueError("Maintained outputs need output policy and live stability checks")
         if not self.conditions or (self.effect in ("configure", "output") and self.readback != "verify"):
             raise ValueError("Changing operations require explicit conditions and verification")
         if self.recovery == "off" and self.readback != "verify":
@@ -111,6 +116,21 @@ class Operation(Record):
     def unique(self):
         if len({p.key for p in self.parameters}) != len(self.parameters):
             raise ValueError("Duplicate operation parameter")
+        if self.policy and self.policy.lifecycle == "maintained":
+            args = {p.key: p for p in self.parameters}
+            for key in ("seconds", "stable_s"):
+                x = args.get(key)
+                if (
+                    not x
+                    or not x.required
+                    or x.type != "integer"
+                    or x.unit != "s"
+                    or x.minimum is None
+                    or x.minimum < 1
+                    or x.maximum is None
+                    or x.maximum > 3600
+                ):
+                    raise ValueError("Require bounded duration and stability in seconds")
         if self.policy and self.policy.effect in ("configure", "output"):
             for p in self.parameters:
                 if p.type == "text" or (
@@ -126,6 +146,12 @@ class Operation(Record):
         for p in self.parameters:
             if p.required or p.key in params:
                 p.check(params.get(p.key))
+        if (
+            self.policy
+            and self.policy.lifecycle == "maintained"
+            and params["seconds"] <= params["stable_s"]
+        ):
+            raise ValueError("Output duration must exceed stability interval")
         return params
 
 
@@ -261,6 +287,13 @@ class Instrument(Record):
                 - {"events", "rows", "stage", "seconds", "mean_rate", "event_unit"}
             ):
                 raise ValueError("Invalid acquisition fields")
+        if any(op.policy and op.policy.lifecycle == "maintained" for op in self.operations.values()):
+            if (
+                not self.monitor
+                or not self.monitor.interval_s
+                or self.monitor.source not in ("settings", "telemetry")
+            ):
+                raise ValueError("Maintained output requires automatic monitoring")
         if self.adapter == "plugin":
             if self.interface is not None and self.interface not in LEGACY_INTERFACES:
                 raise ValueError("Unknown UI interface")

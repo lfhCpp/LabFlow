@@ -1,5 +1,7 @@
 # LabFlow 精简 MCP / Compact MCP
 
+协议 21 的 get_state 返回 devices[id].output 和 alerts。使用 stop 的 release_output 提前结束，核对同一次输出的 off 回执。见[插件协议 / Maintained outputs](drivers-v1/SUSTAINED.md)。
+
 新增或修改插件后，按[插件交付清单 / Required capability report](drivers-v1/DELIVERY.md)向用户报告可读、可控制、缺失功能与实测范围。
 
 在 Ubuntu 中运行 `./LabFlow` 打开画布。客户端使用 `./LabFlow mcp` 或 `bash CAEN_AutoDAQ/scripts/labflow mcp --compact` 启动独立 stdio 服务。默认只读，需操作时由操作者启用 AUTODAQ_PERMISSION=supervised 和桌面监督。旧客户端可选 `./LabFlow mcp --full` 或原有 `--portable`。直接使用 Python 模块或底层脚本时，省略选项保留旧入口。切换模式后重新连接客户端。
@@ -14,7 +16,7 @@
 | get_capabilities | 空参数列主题。instrument 传型号 ID。topic 列动作，再带 operation 取输入 Schema。plugins 列分析插件，authorization 列授权结构 |
 | execute | 画布仪器传 node、revision、action、params。连接、软件 MCP、导入等通用操作使用 topic=execute 所列动作，省略 node 和 revision |
 | get_state | 不带参数读取缓存，cursor 取增量，task=true 取最近一次桌面仪器作业 |
-| wait_for_event | 传缓存游标，等待异常、任务或运行变化。最长 60 秒。超时不会取消实验 |
+| wait_for_event | 传缓存游标，按 [condition](drivers-v1/SUSTAINED.md) 等待稳定、计数或关断。跨设备告警优先。最长 60 秒。超时不会取消实验 |
 | get_history | 按设备、运行和 cursor 翻阅本地事件。按现场序列号及时间核对 |
 | get_data | topic=data。用 describe_archive 核实数据，waveform_window 或 trace_window 分段读取，run_files 查运行清单 |
 | analyze | topic=analyze。plugin 用于单波形，run_analysis 用于桌面托管研究。提交前生成并保存 request_id，重连先查 analysis_status |

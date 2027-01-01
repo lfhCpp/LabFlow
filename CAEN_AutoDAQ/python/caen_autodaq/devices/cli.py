@@ -24,6 +24,9 @@ def main(argv):
             sub.add_parser(name)
         sub.add_parser("drivers")
         sub.add_parser("summary")
+        release = sub.add_parser("release-output")
+        release.add_argument("device")
+        release.add_argument("output_id")
         for name in ("changes", "history", "wait"):
             query = sub.add_parser(name)
             query.add_argument("--cursor", default="")
@@ -32,6 +35,7 @@ def main(argv):
             query.add_argument("--run-id", default="")
             if name == "wait":
                 query.add_argument("--seconds", type=int, default=20)
+                query.add_argument("--condition", type=json.loads)
         ta = sub.add_parser("trust-analysis")
         ta.add_argument("instrument")
         ta.add_argument("--sha256", required=True)
@@ -65,7 +69,15 @@ def main(argv):
             from labflow.telemetry import summary
 
             result = summary()
+        elif v == "release-output":
+            result = api.release_output(a.device, a.output_id)
+        elif v == "wait" and not a.run_id:
+            from labflow.telemetry import wait
+
+            result = wait(a.cursor, a.seconds, a.device, False, a.condition)
         elif v in ("changes", "history", "wait"):
+            if getattr(a, "condition", None):
+                raise ValueError("Live conditions cannot use archived run IDs")
             from labflow.telemetry import history
 
             result = history(a.cursor, a.device, a.limit, v == "wait", a.run_id, getattr(a, "seconds", 0))

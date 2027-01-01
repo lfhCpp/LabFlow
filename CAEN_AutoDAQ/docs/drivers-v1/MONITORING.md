@@ -1,5 +1,7 @@
 # LabFlow 设备监测接入规范 v1 / Monitoring contract
 
+[持续输出、条件等待和电流告警 / Maintained outputs and alerts](SUSTAINED.md)
+
 新增或修改插件后，按[插件交付清单 / Required capability report](DELIVERY.md)向用户报告可读、可控制、缺失功能与实测范围。
 
 设备服务协议 18 · [型号 Schema](instrument.schema.json) · [实物 Schema](device.schema.json) · [显示协议](PANELS.md) · [N1419](../../python/labflow/Instruments/n1419.instrument.json) · [MHV-4](../../python/labflow/Instruments/mhv4.instrument.json)

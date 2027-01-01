@@ -132,7 +132,7 @@ def action_snapshot(dev, p, info, action, params):
     if action == "hv_off":
         return dict(channel=ch, off=_off(dev, ch))
     lim = p.bias_limits.get(str(ch))
-    extra = {"temperature": dev("RTC", ch)} if action == "hv_hold" else {}
+    extra = {"temperature": dev("RTC", ch)} if action in ("hv_hold", "hv_enable") else {}
     return dict(
         **extra,
         channel=ch,
@@ -189,7 +189,7 @@ def execute(dev, p, action, params, folder, cancel):
 def verify(action, params, before, observed):
     if action == "hv_off":
         return observed["off"]
-    if action in ("hv_settings", "hv_hold"):
+    if action in ("hv_settings", "hv_hold", "hv_enable"):
         return before == observed
     if action == "hv_ramp":
         return observed == dict(before, speed=params["speed"])
@@ -218,36 +218,61 @@ def _hold(dev, p, ch, s, lim, params, cancel):
         or s["preset_v"] / s["speed"] > 15
         or s["preset_v"] != params["voltage_v"]
         or s["current_ua"] != params["current_ua"]
-        or not 1 <= params["seconds"] <= 30
+        or not 1 <= params["seconds"] <= (3600 if hasattr(cancel, "arm") else 30)
         or cancel.is_set()
     ):
         raise PermissionError(
             "Check preset, current, hardware limit, ramp and temperature compensation OFF"
         )
+    maintained = hasattr(cancel, "arm")
+    if maintained:
+        cancel.arm()
     _armed = ch
     dev("ON", ch)
     start = time.monotonic()
     stable = None
     while True:
         if cancel.wait(0.2):
+            if maintained:
+                cleanup(dev, p, "hv_hold")
+                return dict(channel=ch, reason=cancel.reason)
             raise InterruptedError()
         raw = dev("RU", ch)
         match = re.fullmatch(r"(?:ON\s*[:=]?\s*(.+)|(.+?)\s+ON)", raw, re.I)
         if not match:
             raise RuntimeError("Missing explicit ON status")
         volts = abs(_number(match[1] or match[2], "V"))
-        amps = abs(_number(dev("RI", ch), "nA|uA"))
+        raw_i = dev("RI", ch)
+        amps = abs(_number(raw_i, "nA|uA"))
+        if maintained and amps >= s["current_ua"]:
+            cancel.trip("overcurrent", current_ua=amps, limit_ua=s["current_ua"], voltage_v=volts)
+            raise RuntimeError("Current reached hardware setpoint")
         live = action_snapshot(dev, p, None, "hv_hold", params)
         if volts > s["limit_v"] or amps >= s["current_ua"] or live != dict(s, off=False):
+            if maintained:
+                cancel.trip(
+                    "overcurrent" if amps >= s["current_ua"] else "hv_fault",
+                    current_ua=amps,
+                    limit_ua=s["current_ua"],
+                    voltage_v=volts,
+                )
             raise RuntimeError("Unexpected MHV-4 reading or settings changed")
         now = time.monotonic()
-        if abs(volts - s["preset_v"]) <= 0.5 and volts > 0:
+        settled = abs(volts - s["preset_v"]) <= 0.5 and volts > 0
+        if maintained:
+            values = dict(
+                channels=[
+                    dict(channel=ch, voltage_raw=raw, current_raw=raw_i, polarity_raw=s["polarity"])
+                ]
+            )
+            cancel.sample(values, settled, voltage_v=volts, current_ua=amps)
+        if settled:
             if stable is None:
                 stable = now
-            if now - stable >= params["seconds"]:
+            if not maintained and now - stable >= params["seconds"]:
                 cleanup(dev, p, "hv_hold")
                 return dict(channel=ch, measured_v=volts, measured_ua=amps, hold_s=now - stable)
-        elif stable is not None or now - start > 20:
+        elif (not maintained and stable is not None) or now - start > 20:
             raise RuntimeError("Voltage not stable")
 
 
@@ -260,3 +285,22 @@ def cleanup(dev, p, action):
 
 def verify_off(action, after):
     return after["off"] is True
+
+
+def sustain(dev, p, action, params, folder, guard):
+    if action != "hv_enable":
+        raise ValueError("Unknown maintained action")
+    return execute(dev, p, "hv_hold", params, folder, guard)
+
+
+def check_limits(p, values):
+    for row in values.get("channels", []):
+        ch = row["channel"]
+        lim = p.bias_limits.get(str(ch))
+        if lim:
+            try:
+                current = abs(_number(row["current_raw"], "nA|uA"))
+            except OSError:
+                return dict(reason="current_unit_unknown", channel=ch)
+            if current >= lim.current_ua:
+                return dict(reason="overcurrent", channel=ch, current_ua=current, limit_ua=lim.current_ua)

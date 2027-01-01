@@ -2,7 +2,7 @@
   "version": 1,
   "id": "dg1000z",
   "name": "RIGOL DG1000Z",
-  "revision": 2,
+  "revision": 3,
   "adapter": "plugin",
   "capabilities": [
     "identify",
@@ -26,7 +26,7 @@
   "note": "VISA · USBTMC / VXI-11",
   "unknowns": [
     "Check physical channel count and firmware / 核对实物通道数及固件，待实机验收",
-    "missing: No continuous unattended output, arbitrary playback or modulation setup"
+    "missing: No unattended output, arbitrary playback or modulation setup"
   ],
   "driver": "visa_bench",
   "interface": "visa_awg",
@@ -164,6 +164,46 @@
         "readback": "verify",
         "recovery": "off",
         "retry": "never"
+      }
+    },
+    "signal_enable": {
+      "label": "持续输出 / Monitored output",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 1,
+          "maximum": 2,
+          "required": true
+        },
+        {
+          "key": "seconds",
+          "type": "integer",
+          "label": "最长时限 / Max duration",
+          "unit": "s",
+          "minimum": 2,
+          "maximum": 3600,
+          "required": true
+        },
+        {
+          "key": "stable_s",
+          "label": "稳定时长 / Stability",
+          "type": "integer",
+          "required": true,
+          "minimum": 1,
+          "maximum": 120,
+          "unit": "s"
+        }
+      ],
+      "policy": {
+        "effect": "output",
+        "conditions": "Confirm physical 50 ohm load, Vpp and disabled coupling. Disconnect external trigger. Manually shut down on failure. Set maximum seconds. Stop early by output ID. A protection trip stops acquisition. 设定最长时限，异常时停止采集并尝试关断。",
+        "readback": "verify",
+        "recovery": "off",
+        "retry": "never",
+        "lifecycle": "maintained"
       }
     }
   }

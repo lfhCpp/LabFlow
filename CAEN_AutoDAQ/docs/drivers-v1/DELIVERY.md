@@ -1,5 +1,7 @@
 # 插件交付清单 / Plugin delivery checklist
 
+[持续输出、条件等待和电流告警 / Maintained outputs and alerts](SUSTAINED.md)
+
 每次新增、修改、复用或导入插件时，AI 必须向实验人员单独交付能力清单。先说实验目标能否实现，核心缺口放在第一行。即使没有指定功能，也要按仪器主要用途核对手册。仅有接线图、识别、监测或可编辑参数时，不得宣称已实现远程调节。保留纯 JSON 文件，在对话中另附报告。失败或部分完成也要报告。
 
 | 用户要做什么 | 厂商依据 | 插件实现 | 实际可用条件 | 验证与缺口 |
@@ -14,7 +16,7 @@
 
 ## 示例 / Example
 
-N1419 目前不能在高压保持期间通过同一服务另行发起采集。厂商 [UM2619 rev. 5](https://www2.ph.ed.ac.uk/~td/DSSD/Information/N1419_rev5.pdf#page=34) 支持 USB 远程设压。LabFlow 当前 identify 核验身份，monitor 读取四路电压、电流、极性、状态及板级联锁、告警。已加入单通道设压、限流、升降速率、限时输出和关断，仍需实机验证。见[逐项报告](CONTROLS.md)。
+N1419 的 hv_enable 可在稳定后配合其他设备采集。交付时说明稳定判据、时限、告警与保护区别及失联处理。厂商 [UM2619 rev. 5](https://www2.ph.ed.ac.uk/~td/DSSD/Information/N1419_rev5.pdf#page=34) 支持 USB 远程设压。LabFlow 当前 identify 核验身份，monitor 读取四路电压、电流、极性、状态及板级联锁、告警。已加入单通道设压、限流、升降速率、限时输出和关断，仍需实机验证。见[逐项报告](CONTROLS.md)。
 
 ## English
 

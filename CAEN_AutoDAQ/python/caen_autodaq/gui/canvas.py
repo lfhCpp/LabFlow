@@ -566,8 +566,13 @@ class Canvas(W.QWidget):
             link = self.host.service_state.get("links", {}).get(self.link_id(n), {})
             from labflow.panels import current_observation
 
-            alarm = link.get("monitor", {}).get("alarm") and current_observation(link)
-            card.state.setText(status_text(status) + (" · ALARM" if alarm else ""))
+            alarm = link.get("alert") or (
+                link.get("monitor", {}).get("alarm") and current_observation(link)
+            )
+            out = link.get("output") or {}
+            phase = out.get("phase", "")
+            suffix = " · ALARM" if alarm else (" · " + phase.upper() if phase else "")
+            card.state.setText(status_text(status) + suffix)
             card.state.setBrush(
                 G.QColor(
                     "#ba3030"

@@ -123,6 +123,14 @@ class Monitoring:
         if alarm != before and (alarm or before):
             self.hub.note(key + (" · ALARM" if alarm else " · Alarm register zero"))
             self.event(key, "alarm" if alarm else "alarm_cleared", register=values[flag])
+        if alarm and not before:
+            self.hub.alert(key, "instrument_alarm", register=values[flag])
+        if origin != "output":
+            hook = getattr(self.hub.handles[key][3].module, "check_limits", None)
+            if hook and not link.get("alert"):
+                warning = hook(self.hub.handles[key][0], values)
+                if warning:
+                    self.hub.alert(key, **warning)
         self.change(key, values, at, origin, spec)
 
     def change(self, key, values, at, origin, spec):
@@ -176,6 +184,8 @@ class Monitoring:
                     observation=None,
                     monitor=dict(link["monitor"], enabled=False, reason=reason),
                 )
+                if p.bias_limits:
+                    hub.alert(key, "monitor_failed", error=reason)
                 self.event(key, "monitor_failed", reason=reason)
                 hub.note(key + " · Monitor failed · " + reason)
             finally:
@@ -237,6 +247,11 @@ class Monitoring:
         with ThreadPoolExecutor(max_workers=4, thread_name_prefix="readback") as pool:
             while not self.stop.wait(0.25):
                 try:
+                    from .outputs import Output
+
+                    for token in self.hub.tasks.copy().values():
+                        if isinstance(token, Output):
+                            token.check_deadline(time.monotonic())
                     self.acquisition()
                     for lease, future in list(tasks.items()):
                         if future.done():
@@ -245,13 +260,18 @@ class Monitoring:
                     for k, v in self.hub.links.copy().items():
                         info = v.get("monitor", {})
                         if (
-                            not info.get("enabled")
+                            k in self.hub.tasks
+                            or not info.get("enabled")
                             or info["source"] == "acquisition"
                             or v["state"] != "ready"
                         ):
                             continue
                         lease = v["lease"]
-                        if lease not in tasks and time.monotonic() >= self.due.get(lease, 0):
+                        if (
+                            not self.lock(k).locked()
+                            and lease not in tasks
+                            and time.monotonic() >= self.due.get(lease, 0)
+                        ):
                             tasks[lease] = pool.submit(self.poll, k, lease)
                 except Exception as exc:
                     if not self.error:

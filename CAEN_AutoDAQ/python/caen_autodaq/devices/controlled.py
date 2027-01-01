@@ -52,6 +52,8 @@ def reviewed(
                     raise RuntimeError("Original settings not restored")
                 if policy and policy.recovery == "off" and module.verify_off(action, after) is not True:
                     raise RuntimeError("Output shutdown unverified")
+                if policy and policy.lifecycle == "maintained":
+                    cancel.off_verified = True
                 if policy is None:
                     confirmed()
             if policy is not None:

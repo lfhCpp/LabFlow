@@ -2,7 +2,7 @@
   "version": 1,
   "id": "mhv4",
   "name": "mesytec MHV-4",
-  "revision": 2,
+  "revision": 3,
   "adapter": "plugin",
   "capabilities": [
     "identify",
@@ -298,6 +298,80 @@
         "readback": "verify",
         "recovery": "off",
         "retry": "never"
+      }
+    },
+    "hv_enable": {
+      "label": "持续输出 / Monitored output",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 0,
+          "maximum": 3,
+          "required": true
+        },
+        {
+          "key": "voltage_v",
+          "type": "number",
+          "label": "voltage_v",
+          "unit": "V",
+          "minimum": 0.1,
+          "maximum": 800,
+          "required": true
+        },
+        {
+          "key": "current_ua",
+          "type": "number",
+          "label": "current_ua",
+          "unit": "µA",
+          "minimum": 0.001,
+          "maximum": 20,
+          "required": true
+        },
+        {
+          "key": "seconds",
+          "type": "integer",
+          "label": "最长时限 / Max duration",
+          "unit": "s",
+          "minimum": 2,
+          "maximum": 3600,
+          "required": true
+        },
+        {
+          "key": "stable_s",
+          "label": "稳定时长 / Stability",
+          "type": "integer",
+          "required": true,
+          "minimum": 1,
+          "maximum": 120,
+          "unit": "s"
+        },
+        {
+          "key": "warn_delta_ua",
+          "label": "电流变化提醒 / Advisory ΔI",
+          "type": "number",
+          "minimum": 0.001,
+          "maximum": 3000,
+          "unit": "µA"
+        },
+        {
+          "key": "warn_seconds",
+          "label": "提醒持续时间 / Advisory duration",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120,
+          "unit": "s"
+        }
+      ],
+      "policy": {
+        "effect": "output",
+        "conditions": "Only after on-site verification of RU OFF/ON, units, RTC OFF, independent external protection and shutdown. Remain at panel. 手动保护和现场值守，须先核对回包。 Set maximum seconds. Stop early by output ID. A protection trip stops acquisition. 设定最长时限，异常时停止采集并尝试关断。",
+        "readback": "verify",
+        "recovery": "off",
+        "retry": "never",
+        "lifecycle": "maintained"
       }
     }
   }

@@ -183,36 +183,71 @@ def execute(dev, p, action, params, folder, cancel):
         or s["VSET"] / s["RUP"] > 15
         or params["voltage_v"] != s["VSET"]
         or params["current_ua"] != s["ISET"]
-        or not 1 <= params["seconds"] <= 30
+        or not 1 <= params["seconds"] <= (3600 if hasattr(cancel, "arm") else 30)
     ):
         raise PermissionError("Check setpoints and bounded ramp times")
+    maintained = hasattr(cancel, "arm")
+    if maintained:
+        cancel.arm()
     _armed = ch
     _write(dev, p, ch, "ON")
     start = time.monotonic()
     stable = None
     while True:
         if cancel.wait(0.2):
+            if maintained:
+                cleanup(dev, p, action)
+                return dict(channel=ch, reason=cancel.reason)
             raise InterruptedError("Cancelled")
         u = abs(_query(dev, p, ch, "VMON"))
         current = abs(_query(dev, p, ch, "IMON"))
+        if maintained and current >= s["ISET"]:
+            cancel.trip("overcurrent", current_ua=current, limit_ua=s["ISET"], voltage_v=u)
+            raise RuntimeError("Current reached hardware setpoint")
         live = action_snapshot(dev, p, None, action, params)
         now = time.monotonic()
         if live["STAT"] not in (1, 3) or dict(live, STAT=0) != s or u > vmax or current >= s["ISET"]:
+            if maintained:
+                cancel.trip(
+                    "overcurrent" if current >= s["ISET"] else "hv_fault",
+                    current_ua=current,
+                    limit_ua=s["ISET"],
+                    voltage_v=u,
+                    status=live["STAT"],
+                    alarm=live["alarm"],
+                    interlock=live["interlock"],
+                )
             raise RuntimeError("Unexpected status, voltage, current or changed settings")
-        if live["STAT"] == 1 and u > 0 and abs(u - s["VSET"]) <= 0.5:
+        settled = live["STAT"] == 1 and u > 0 and abs(u - s["VSET"]) <= 0.5
+        if maintained:
+            values = dict(
+                alarm=live["alarm"],
+                interlock=live["interlock"],
+                channels=[
+                    dict(
+                        channel=ch,
+                        VMON_V=str(u),
+                        IMON_uA=str(current),
+                        polarity=live["POL"],
+                        status=str(int(live["STAT"])),
+                    )
+                ],
+            )
+            cancel.sample(values, settled, voltage_v=u, current_ua=current)
+        if settled:
             if stable is None:
                 stable = now
-            if now - stable >= params["seconds"]:
+            if not maintained and now - stable >= params["seconds"]:
                 cleanup(dev, p, action)
                 return dict(channel=ch, measured_v=u, measured_ua=current, hold_s=now - stable)
-        elif stable is not None or now - start > 20:
+        elif (not maintained and stable is not None) or now - start > 20:
             raise RuntimeError("Voltage not stable")
 
 
 def verify(action, params, before, observed):
     if action == "hv_off":
         return observed["STAT"] == 0
-    if action == "hv_hold":
+    if action in ("hv_hold", "hv_enable"):
         return observed == before and observed["STAT"] == 0
     if action == "hv_settings":
         return before == observed
@@ -228,3 +263,29 @@ def cleanup(dev, p, action):
 
 def verify_off(action, after):
     return after["STAT"] == 0
+
+
+def sustain(dev, p, action, params, folder, guard):
+    if action != "hv_enable":
+        raise ValueError("Unknown maintained action")
+    return execute(dev, p, "hv_hold", params, folder, guard)
+
+
+def check_limits(p, values):
+    for row in values.get("channels", []):
+        ch = row["channel"]
+        lim = p.bias_limits.get(str(ch))
+        if not lim and not int(row["status"]) & 8:
+            continue
+        current = abs(float(row["IMON_uA"]))
+        volts = abs(float(row["VMON_V"]))
+        if int(row["status"]) & 8 or (lim and current >= lim.current_ua):
+            return dict(
+                reason="overcurrent",
+                channel=ch,
+                current_ua=current,
+                limit_ua=lim.current_ua if lim else None,
+                voltage_v=volts,
+            )
+        if volts > lim.voltage_v or row["polarity"] != lim.polarity:
+            return dict(reason="bias_limit", channel=ch, voltage_v=volts, limit_v=lim.voltage_v)

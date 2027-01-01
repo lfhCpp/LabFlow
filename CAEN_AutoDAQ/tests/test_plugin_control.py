@@ -15,7 +15,7 @@ from labflow.topology import LIBRARY, SEEDS
 def test_bias_operations(key):
     model = LIBRARY[key]
     plugin, _ = plugins.load_reviewed(SEEDS.parent, model)
-    assert capability_report(model)["by_effect"]["output"] == ["hv_hold"]
+    assert capability_report(model)["by_effect"]["output"] == ["hv_hold", "hv_enable"]
     assert model.operations["hv_hold"].policy.recovery == "off"
     assert callable(plugin.cleanup) and callable(plugin.verify_off)
     for name, op in model.operations.items():

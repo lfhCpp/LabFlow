@@ -1,5 +1,7 @@
 # CAEN & mesytec | 接入与验收 · Integration and acceptance
 
+[持续输出、条件等待和电流告警 / Maintained outputs and alerts](SUSTAINED.md)
+
 新增或修改插件后，按[插件交付清单 / Required capability report](DELIVERY.md)向用户报告可读、可控制、缺失功能与实测范围。
 
 [自动监测、无回读设备和实验历史 / Background monitoring](MONITORING.md)
@@ -40,7 +42,7 @@ N1081B 使用明文 ws，仅在可信隔离网络使用。密码只放在运行�
 
 ## English
 
-Run `./LabFlow` on Ubuntu. Opening an existing experiment root adds missing new definitions once and preserves local files. Use service protocol 20 or later. Stop an older service only after finishing jobs and disconnecting devices. Drag the exact model onto the canvas. Expand to wire individual ports. For monitored models, choose the model in Connections, save a manual profile, connect, bind the node and double-click it. Enable supervision for **Read status**. Never use SCPI discovery for these models.
+Run `./LabFlow` on Ubuntu. Opening an existing experiment root adds missing new definitions once and preserves local files. Use service protocol 21 or later. Stop an older service only after finishing jobs and disconnecting devices. Drag the exact model onto the canvas. Expand to wire individual ports. For monitored models, choose the model in Connections, save a manual profile, connect, bind the node and double-click it. Enable supervision for **Read status**. Never use SCPI discovery for these models.
 
 - **N1410, N1419, N1470, N1471, N1471H** require four channels, an exact uppercase model, numeric serial, optional firmware, top-level board_address (0–31), serial USB VCP, 8N1, CRLF and the panel baud rate. Returns voltage (V), current (µA), polarity, status, interlock and alarms via MON. All five use the n14xx driver. Keep the exact model ID in the device profile.
 - **MHV-4** requires the USB descriptor serial, 9600 8N1 and an operator-verified terminator. CR is a starting assumption. Leave firmware blank. Identity is USB-only. The driver expects echo and preserves raw RU, RI and RP replies per channel. No bus master support.

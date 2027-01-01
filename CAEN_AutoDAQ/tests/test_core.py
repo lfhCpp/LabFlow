@@ -112,8 +112,13 @@ def test_core_desktop(tmp_path, monkeypatch):
                 "contract"
             ]["readback"] == "verify"
             hv = await call("get_capabilities", dict(instrument="n1419"))
-            assert hv["capability_report"]["by_effect"]["output"] == ["hv_hold"]
+            assert hv["capability_report"]["by_effect"]["output"] == ["hv_hold", "hv_enable"]
             assert hv["actions"]["hv_voltage"]["approval"] == "operator"
+            state = await call("get_state", {})
+            page = await call(
+                "wait_for_event", dict(cursor=state["cursor"], timeout_s=0, condition={"state": "alert"})
+            )
+            assert page["reason"] == "timeout" and not page["matched"]
             src = os.environ.get("AUTODAQ_REAL_H5")
             if not src:
                 pytest.skip("requires real archive")

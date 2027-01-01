@@ -101,6 +101,20 @@ _PRE_CONTROL_DRIVERS = {
 }
 
 
+_PRE_SUSTAIN = {
+    "n1419": "d46e42d837d520029b831f3d558740a0ada408229a13b6a8ad72b66bd454bebb",
+    "n1470": "0704b406d913a5848d75b8cc8fc9a0362820603b5258d4104f969b2009446d54",
+    "n1471": "9aa975f848fc837057d6731f60de5525181c58b8b5212a58b0308b953adbd323",
+    "mhv4": "9a41557c2e75ca1ee950fef232737480e72af187adb1dc2048f2b805c121a68d",
+    "dg1000z": "975ccc4f79fb6325e27f5d2d2cbd072c4b2bb4b0318e0cd7aa35d434dae60bcc",
+}
+_PRE_SUSTAIN_DRIVERS = {
+    "caen_n14xx.py": "8e2545b81dfbf0883a077eab9950d8e48f3fb84fa3ffc2ecd70ad85e185c4916",
+    "mesytec_mhv4.py": "fb5209dd2639e8e6d22ae73c34dc5019c46a748829cf6481ed1153e9250fcb1f",
+    "visa_bench.py": "f7cd3205f1d8fa88e8ecb54925df606ed2c8e86eda4de3496c968dc2e4ffb852",
+}
+
+
 def seed_drivers(path, previous):
     folder = path / "Drivers"
     if folder.is_symlink():
@@ -116,7 +130,8 @@ def seed_drivers(path, previous):
             not dst.is_symlink()
             and dst.is_file()
             and dst.stat().st_size <= 256000
-            and hashlib.sha256(dst.read_bytes()).hexdigest() == _PRE_CONTROL_DRIVERS.get(src.name)
+            and hashlib.sha256(dst.read_bytes()).hexdigest()
+            in (_PRE_CONTROL_DRIVERS.get(src.name), _PRE_SUSTAIN_DRIVERS.get(src.name))
         ):
             temp = dst.with_name(dst.name + "." + uuid4().hex + ".tmp")
             with temp.open("xb") as f:
@@ -246,6 +261,7 @@ class Workspace:
             *_PRE_PLUGIN.items(),
             *_PRE_MONITOR.items(),
             *_PRE_CONTROL.items(),
+            *_PRE_SUSTAIN.items(),
         ]:
             dst = folder / (key + ".instrument.json")
             if (

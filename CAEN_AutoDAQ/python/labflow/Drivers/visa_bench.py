@@ -421,6 +421,8 @@ def _commands(p, info, action, a):
 
 
 def action_snapshot(dev, p, info, action, params):
+    if action == "signal_enable":
+        action = "signal_hold"
     cmds = _commands(p, info, action, params)
     values = tek._read(dev, cmds)
     if INTERFACE in ("generator", "visa_awg") and action != "signal_off":
@@ -491,6 +493,8 @@ def execute(dev, p, action, params, folder, cancel):
                 or not abs(float(vals[s + "VOLT:OFFS"])) + float(vals[s + "VOLT"]) / 2 <= 0.5
             ):
                 raise PermissionError("Require bounded basic waveform in continuous mode")
+            if hasattr(cancel, "arm"):
+                cancel.arm()
             _armed = next(iter(targets))
     for key, value in targets.items():
         tek._check_cancel(cancel)
@@ -498,14 +502,27 @@ def execute(dev, p, action, params, folder, cancel):
         if not _matches(dev.query(key + "?").strip().upper(), value):
             raise RuntimeError("Readback mismatch: " + key)
     if action == "signal_hold":
-        if cancel.wait(params["seconds"]):
+        if hasattr(cancel, "sample"):
+            while not cancel.wait(0.5):
+                actual = action_snapshot(dev, p, info, action, params)["actual"]
+                if not _matches(actual[_armed], 1) or any(
+                    actual[k] != v for k, v in vals.items() if k != _armed
+                ):
+                    raise RuntimeError("Signal generator output or settings changed")
+                cancel.sample(
+                    settings(dev, p, info),
+                    True,
+                    frequency_hz=float(actual[s + "FREQ"]),
+                    vpp=float(actual[s + "VOLT"]),
+                )
+        elif cancel.wait(params["seconds"]):
             raise InterruptedError()
         cleanup(dev, p, action)
     return dict(applied=targets)
 
 
 def verify(action, params, before, observed):
-    if action == "signal_hold":
+    if action in ("signal_hold", "signal_enable"):
         return observed == before and verify_off(action, observed)
     return all(_matches(observed["actual"][k], v) for k, v in before["expected"].items()) and all(
         observed["actual"][k] == v for k, v in before["actual"].items() if k not in before["expected"]
@@ -521,3 +538,9 @@ def cleanup(dev, p, action):
 
 def verify_off(action, after):
     return all(after["actual"][k] in ("0", "OFF") for k in after["expected"])
+
+
+def sustain(dev, p, action, params, folder, guard):
+    if action != "signal_enable" or p.instrument != "dg1000z":
+        raise ValueError("Unknown maintained action")
+    return execute(dev, p, "signal_hold", params, folder, guard)

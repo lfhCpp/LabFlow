@@ -94,6 +94,14 @@ def link(key, connect, plan=None):
         plan = plan or connection_plan(key)
 
         state = ensure()
+        if (
+            any(
+                op.get("policy", {}).get("lifecycle") == "maintained"
+                for op in plan["model"].get("operations", {}).values()
+            )
+            and state.get("protocol", 0) < 21
+        ):
+            raise RuntimeError("Restart idle service for monitored outputs (protocol 21)")
         if plan["model"].get("operations") and state.get("protocol", 0) < 20:
             raise RuntimeError("Restart idle device service for supervised controls (protocol 20)")
         if plan["model"].get("monitor") and state.get("protocol", 0) < 18:
@@ -145,3 +153,13 @@ def call(key, action, params=None):
 def identify_endpoint(cfg):
     ensure()
     return rpc("identify_endpoint", connection=cfg.model_dump(), timeout=45)
+
+
+def release_output(device: str, output_id: str):
+    """Only request early termination of the exact output already approved for shutdown."""
+    from labflow.workspace import root
+
+    link = status()["links"].get(device)
+    if not link or link["root"] != str(root()) or (link.get("output") or {}).get("id") != output_id:
+        raise PermissionError("Workspace or monitored output changed")
+    return rpc("release_output", key=device, output_id=output_id, timeout=2)

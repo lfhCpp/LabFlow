@@ -713,6 +713,12 @@ class Desktop(Projects, W.QMainWindow):
         self.sync()
 
     def closeEvent(self, e):
+        if any(
+            (v.get("output") or {}).get("phase") in ("stable", "settling", "stopping")
+            for v in self.service_state["links"].values()
+        ):
+            self.note(ui_text("请先关断持续输出并核对回读"))
+            return e.ignore()
         if self.space.run:
             self.note(ui_text("请先结束本次记录"))
             return e.ignore()

@@ -21,6 +21,7 @@ from ..storage import asjson, now
 from . import n14xx, plugins
 from .client import endpoint
 from .monitoring import Monitoring
+from .outputs import Output
 from .transports import transport
 
 
@@ -59,7 +60,7 @@ class Hub:
         self.handles = {}
         self.grant = None
         self.gate = threading.Lock()
-        self.task = None
+        self.tasks = {}
         self.quitting = False
         self.events = []
         self.boot = uuid4().hex
@@ -99,7 +100,7 @@ class Hub:
             }
         return dict(
             running=True,
-            protocol=20,
+            protocol=21,
             history_error=self.monitor.error,
             pid=os.getpid(),
             instance=self.boot,
@@ -107,9 +108,46 @@ class Hub:
             caen=board,
             acquisitions=acquisitions,
             busy=self.gate.locked(),
-            task=self.task[0] if self.task else None,
+            task=next(iter(self.tasks.copy()), None),
+            tasks=list(self.tasks.copy()),
             events=self.events,
         )
+
+    def alert(self, key, reason, **fields):
+        info = dict(at=now(), reason=reason, severity="critical", **fields)
+        self.links[key] = dict(self.links[key], alert=info)
+        self.note(f"ALARM · {key} · {reason} · check hardware / 核对现场")
+        self.interrupt_capture()
+        self.monitor.event(key, "protection", **info)
+
+    def interrupt_capture(self):
+        self.grant = None
+        for task in self.tasks.copy().values():
+            if getattr(task, "capture", False):
+                task.set()
+        board = self.board.device
+        if board and board.state.get("active"):
+            board.cancel.set()
+
+    def check_capture(self):
+        from labflow.panels import current_observation
+
+        outputs = set()
+        for key, link in self.links.copy().items():
+            if link.get("alert") or link.get("monitor", {}).get("alarm"):
+                raise PermissionError("Review alarm on " + key)
+            token = self.tasks.get(key)
+            if getattr(token, "single_output", False):
+                raise PermissionError("Wait for single output to finish: " + key)
+            if isinstance(token, Output):
+                outputs.add(token.id)
+                if (
+                    token.is_set()
+                    or not current_observation(link)
+                    or (link.get("output") or {}).get("phase") != "stable"
+                ):
+                    raise PermissionError("Wait for stable output: " + key)
+        return outputs
 
     def profile(self, key):
         path, models, profiles, errors = catalog()
@@ -194,11 +232,27 @@ class Hub:
             result = self.board.status()
         else:
             board = self.board.checked()
-            result = self.board.module.command(board, action, kw, confirm)
+            if action == "start":
+                expected = self.check_capture()
+
+                def approve(plan):
+                    return (
+                        callable(confirm) and confirm(plan) is True and self.check_capture() == expected
+                    )
+
+                result = self.board.module.command(board, action, kw, approve)
+                try:
+                    if self.check_capture() != expected:
+                        raise RuntimeError("Output changed during acquisition start")
+                except Exception:
+                    board.stop()
+                    raise
+            else:
+                result = self.board.module.command(board, action, kw, confirm)
         self.note("CAEN · " + action)
         return result
 
-    def perform(self, key, action, params, base, confirm):
+    def perform(self, key, action, params, base, confirm, output=None):
         p, m, folder, dev, _ = self.handles[key]
         if folder and self.profile(key) != (p, m, folder):
             raise ValueError("配置变化，需断开并重连")
@@ -212,6 +266,19 @@ class Hub:
             raise PermissionError("请通过监督面板操作")
         if self.links[key]["state"] == "unknown":
             raise RuntimeError("状态未知，请检查设备，断开后重连")
+        capture = action in ("capture", "capture_frame", "capture_events") or (
+            action in m.operations
+            and m.operations[action].policy
+            and m.operations[action].policy.effect == "capture"
+        )
+        op = m.operations.get(action)
+        single_output = not output and (
+            action == "burst" or bool(op and op.policy and op.policy.effect == "output")
+        )
+        if capture:
+            self.check_capture()
+        if single_output and self.board.state.get("active"):
+            raise PermissionError("Stop acquisition before single output")
         self.links[key] = dict(self.links[key], state="busy", operation=action)
         try:
             info = dev.identity(p)
@@ -256,17 +323,49 @@ class Hub:
                 else:
                     spec = params
                 self.links[key] = dict(self.links[key], observation=None, panel_capture=None, last={})
-                token = threading.Event()
-                self.task = (key, token)
+                token = output or threading.Event()
+                if output:
+                    if (
+                        self.links[key].get("alert")
+                        or self.board.state.get("active")
+                        or any(getattr(t, "capture", False) for t in self.tasks.copy().values())
+                    ):
+                        raise PermissionError(
+                            "Resolve alarms and stop acquisition before enabling output"
+                        )
+                    if not self.links[key]["monitor"]["enabled"]:
+                        raise PermissionError("Enable monitoring before maintained output")
+                    output.ttl = m.monitor.ttl_s
+                token.single_output = single_output
+                self.tasks[key] = token
+                if single_output and any(
+                    getattr(t, "capture", False) for t in self.tasks.copy().values()
+                ):
+                    raise PermissionError("Stop capture before single output")
+                if capture:
+                    token.capture = True
+                    self.check_capture()
 
                 def approve(plan):
                     if not callable(confirm) or confirm(plan) is not True:
                         return False
+                    if capture:
+                        self.check_capture()
+                    if (output or single_output) and (
+                        self.board.state.get("active")
+                        or any(v.get("alert") for v in self.links.copy().values())
+                    ):
+                        raise PermissionError("Acquisition active or alarm during review")
                     if folder and self.profile(key) != (p, m, folder):
                         raise PermissionError("Device profile or limits changed during review")
                     return True
 
                 result = dev.run(p, info, action, spec, base, approve, token)
+                if output:
+                    off = dict(id=output.id, phase="off", at=now(), reason=output.reason or "completed")
+                    self.links[key] = dict(self.links[key], output=off, observation=None)
+                    self.monitor.event(key, "output_off", output=off)
+                    self.note(key + " · OFF verified / 已回读关断")
             if m.role == "n14xx":
                 result = dict(
                     result,
@@ -293,14 +392,29 @@ class Hub:
             self.note(key + " · " + action + " 完成")
             return result
         except Exception as e:
+            if output and output.end is not None:
+                output.trip(type(e).__name__)
+                self.monitor.event(
+                    key, "output_failed", output_id=output.id, off_verified=output.off_verified
+                )
+                self.links[key] = dict(
+                    self.links[key],
+                    output=dict(
+                        id=output.id,
+                        phase="off" if output.off_verified else "unknown",
+                        at=now(),
+                        reason="fault",
+                    ),
+                    observation=None,
+                )
             self.links[key] = dict(self.links[key], state="unknown", error=str(e)[:300])
             self.monitor.event(key, "task_failed", action=action, reason=type(e).__name__)
             self.note(key + " · 操作未完成，请核对现场")
             raise
         finally:
-            self.task = None
+            self.tasks.pop(key, None)
 
-    def dispatch(self, msg, confirm):
+    def dispatch(self, msg, confirm, output=None):
         op = msg.pop("op")
         if op == "status":
             return self.snapshot()
@@ -351,24 +465,56 @@ class Hub:
         if op == "caen" and msg.get("action") == "stop":
             self.note("CAEN · 请求停止")
             return self.board.stop()
-        if op == "cancel":
-            task = self.task
-            if not task or task[0] != msg["key"]:
+        key = msg.get("key")
+        if op in ("cancel", "release_output"):
+            token = self.tasks.get(key)
+            if op == "release_output":
+                if not isinstance(token, Output) or token.id != msg.get("output_id"):
+                    raise ValueError("Output no longer active or ID changed")
+                token.release("requested")
+                return dict(release_requested=True, output_id=token.id)
+            if not token:
                 raise ValueError("无此任务")
-            task[1].set()
+            if isinstance(token, Output):
+                token.release("cancelled")
+            else:
+                token.set()
             return {"cancel_requested": True}
-        if not self.gate.acquire(blocking=False):
-            raise RuntimeError("设备服务正执行操作，请稍后查询状态")
+        handle = self.handles.get(key)
+        independent = (
+            op in ("call", "readback", "screenshot", "accept_n14xx")
+            and handle
+            and handle[1].role != "dt5740"
+        )
+        if op in ("call", "readback", "screenshot", "accept_n14xx") and not handle:
+            raise ValueError("Device not connected")
+        if op == "call" and handle:
+            spec = handle[1].operations.get(msg["action"])
+            maintained = bool(spec and spec.policy and spec.policy.lifecycle == "maintained")
+            if maintained and not output:
+                if not independent or not msg.get("lease"):
+                    raise PermissionError("A leased device is required")
+                return Output(self, key, msg.get("params", {})).start(dict(msg, op=op), confirm)
+            if bool(output) != maintained:
+                raise PermissionError("Changed lifecycle")
+        # Only registry changes and the shared acquisition backend require the global gate.
+        if not independent and not self.gate.acquire(blocking=False):
+            raise RuntimeError("Device registry or DAQ busy")
         slot = None
         try:
-            key = msg.get("key")
-            if key in self.handles:
+            if key and (handle or key in self.handles):
+                if isinstance(self.tasks.get(key), Output):
+                    raise RuntimeError("Output active. Use release_output.")
                 candidate = self.monitor.lock(key)
                 if not candidate.acquire(timeout=3):
-                    raise RuntimeError("Monitoring read in progress. Retry when complete.")
+                    raise RuntimeError("Instrument busy")
                 slot = candidate
+                if handle is not self.handles.get(key):
+                    raise RuntimeError("Device lease changed")
             if self.quitting:
                 raise RuntimeError("服务正在退出")
+            if op == "budget_start" or (op == "caen" and msg.get("action") == "start"):
+                self.check_capture()
             if op in ("grant", "budget_start", "budget_configure"):
                 from . import permit
 
@@ -505,13 +651,14 @@ class Hub:
                 ):
                     raise ValueError("绑定已失效")
                 return self.perform(
-                    key, msg["action"], msg.get("params", {}), msg.get("base", "data"), confirm
+                    key, msg["action"], msg.get("params", {}), msg.get("base", "data"), confirm, output
                 )
             raise ValueError("unknown operation")
         finally:
             if slot:
                 slot.release()
-            self.gate.release()
+            if not independent:
+                self.gate.release()
 
 
 class Handler(socketserver.StreamRequestHandler):

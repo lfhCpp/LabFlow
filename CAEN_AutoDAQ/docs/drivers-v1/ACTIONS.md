@@ -1,5 +1,7 @@
 # 仪器动作与运行授权 / Action contracts
 
+[持续输出、条件等待和电流告警 / Maintained outputs and alerts](SUSTAINED.md)
+
 新增或修改插件后，按[插件交付清单 / Required capability report](DELIVERY.md)向用户报告可读、可控制、缺失功能与实测范围。
 
 设备服务协议 20 · [型号 Schema](instrument.schema.json) · [示例](examples/ds1054z_read.instrument.json) · [驱动入口](README.md) · [精简 MCP](../CORE.md)

@@ -354,6 +354,16 @@ def get_tek_task() -> dict:
 
 
 @server.tool()
+def release_output(device: str, output_id: str) -> dict:
+    """End a previously approved maintained output early. Check the matching off receipt."""
+    if os.environ.get("AUTODAQ_PERMISSION") != "supervised":
+        raise PermissionError("MCP read-only")
+    from ..devices import api
+
+    return api.release_output(device, output_id)
+
+
+@server.tool()
 def cancel_tek_task() -> dict:
     """Request cancellation of the active Tek task. Verify shutdown locally."""
     return change("cancel_tek")
@@ -492,14 +502,18 @@ def get_device_history(device: str = "", run_id: str = "", cursor: str = "", lim
 
 @server.tool()
 async def wait_for_event(
-    cursor: str, timeout_s: int = 20, device: str = "", include_changes: bool = False
+    cursor: str = "",
+    timeout_s: int = 20,
+    device: str = "",
+    include_changes: bool = False,
+    condition: dict | None = None,
 ) -> dict:
-    """Wait up to 60 seconds for alerts, connection and task events. Pass a summary cursor. Optional readings, no device commands."""
+    """Wait up to 60s with a fresh get_state cursor. Optional condition {state:stable|off, output_id} with device, {state:events, minimum} for DT5740 raw counts, or {state:alert}. Cross-device alerts interrupt waits. Check reason and matched. No hardware calls."""
     import asyncio
 
-    from labflow.telemetry import history
+    from labflow.telemetry import wait
 
-    return await asyncio.to_thread(history, cursor, device, 20, not include_changes, "", timeout_s)
+    return await asyncio.to_thread(wait, cursor, timeout_s, device, include_changes, condition)
 
 
 @server.tool()

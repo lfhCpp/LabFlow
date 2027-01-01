@@ -26,7 +26,7 @@ ROUTES = {
     "record": "create_run set_step update_progress record_checkpoint record_fact publish_result finish_run request_wiring_review run_history control_run continue_record",
     "inspect": "driver_contract trace_signal_path review_interruption get_experiment_context experiment_tasks agent_handoff preview_waveform_upload discover_connections connection_progress",
     "execute": "device_connection read_instrument software_action software_progress get_screen_capture edit_experiment focus_experiment_item prepare_connection propose_import",
-    "stop": "stop_acquisition cancel_tek_task cancel_analysis",
+    "stop": "stop_acquisition cancel_tek_task cancel_analysis release_output",
 }
 
 
@@ -164,7 +164,7 @@ def record(operation: str, params: dict | None = None) -> dict:
 
 @server.tool()
 def stop(operation: str, params: dict | None = None) -> dict:
-    """stop_acquisition, cancel_tek_task, cancel_analysis or run (run_id). Check actual stop receipt afterwards."""
+    """stop_acquisition, cancel_tek_task, cancel_analysis, run (run_id) or release_output (device,output_id). Verify off via wait_for_event."""
     if operation == "run":
         return route("record", "control_run", dict(**(params or {}), control="stop"))
     return route("stop", operation, params)

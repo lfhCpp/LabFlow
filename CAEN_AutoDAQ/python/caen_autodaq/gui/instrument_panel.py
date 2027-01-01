@@ -174,6 +174,9 @@ class InstrumentPanel(W.QWidget):
                 self.sw = W.QCheckBox(ui_text("逐事件软件触发"))
                 actions.addRow(self.sw)
                 self.button(actions, "capture_events", ui_text("采集 Scope 波形"))
+            self.release = action(ui_text("提前结束输出"), self.release_output)
+            actions.insertRow(0, self.release)
+            self.release.hide()
             self.abort = action(ui_text("请求取消"), g.tek.cancel_tek)
             if m.operations or self.adapter in (
                 "plugin",
@@ -379,6 +382,16 @@ class InstrumentPanel(W.QWidget):
         ):
             self.desktop.note(ui_text("请等待当前任务完成"))
 
+    def release_output(self):
+        from ..devices.api import release_output
+
+        try:
+            key, uid = self.release_target
+            release_output(key, uid)
+            self.desktop.note(ui_text("已请求关断，请等待回读"))
+        except Exception as exc:
+            self.desktop.note(str(exc))
+
     def apply(self):
         try:
             g = self.desktop.canvas
@@ -525,7 +538,8 @@ class InstrumentPanel(W.QWidget):
                     self.displayed = link
                     self.readings.clearContents()
                     rows = (latest or {}).get("settings", {}).get("channels", [])
-                    for row, values in enumerate(rows):
+                    for values in rows:
+                        row = values["channel"]
                         for col, k in enumerate(self.columns):
                             item = W.QTableWidgetItem(str(values.get(k, "—")))
                             item.setToolTip(item.text())
@@ -539,6 +553,17 @@ class InstrumentPanel(W.QWidget):
                             error=link.get("error"),
                         )
                     )
+            out = (link or {}).get("output") or {}
+            running = out.get("phase") in ("stable", "settling", "stopping")
+            self.release.setVisible(running)
+            if running:
+                self.release_target = (g.link_id(n), out["id"])
+                for b in self.buttons.values():
+                    b.setEnabled(False)
+                if hasattr(self, "refresh_status"):
+                    self.refresh_status.setEnabled(False)
+            if out or (link or {}).get("alert"):
+                text = asjson(dict(output=out, alert=link.get("alert"))) + "\n" + text
             if text != self.details.toPlainText():
                 self.details.setPlainText(text)
         return True

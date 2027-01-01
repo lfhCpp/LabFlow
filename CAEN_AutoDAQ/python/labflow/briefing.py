@@ -27,7 +27,15 @@ def brief(snapshot, state):
         issue("service", "采集卡状态待现场核对")
     if board.get("active"):
         issue("activity", "采集正在进行，避免重复启动")
-    if svc.get("task") or svc.get("busy"):
+    working = (
+        any(
+            (svc.get("links", {}).get(k, {}).get("output") or {}).get("phase") != "stable"
+            for k in svc.get("tasks", [])
+        )
+        if "tasks" in svc
+        else svc.get("task")
+    )
+    if working or svc.get("busy"):
         issue("activity", "设备服务正在执行任务")
     if interrupted:
         issue("interrupted", "上一条记录意外中断，先检查设备和原始文件")
@@ -108,7 +116,7 @@ def brief(snapshot, state):
     analysis = state.get("analysis") or {}
     if state.get("service_error") or board.get("needs_reconnect") or board.get("stage") == "unknown":
         hint = "先核实实物状态和输出，勿自动重试或解除异常"
-    elif board.get("active") or svc.get("task") or svc.get("busy"):
+    elif board.get("active") or working or svc.get("busy"):
         hint = "检查当前任务状态、停止条件与是否需要人工干预"
     elif interrupted:
         hint = "用 review_interruption 复核旧记录，接续前需人工确认"

@@ -652,8 +652,11 @@ class Tasks(W.QFrame):
                 svc = self.host.service_state
                 try:
                     self.canvas.tek.cancel_tek()
-                    if svc.get("task"):
-                        rpc("cancel", key=svc["task"], timeout=2)
+                    for key in svc.get("tasks", [svc["task"]] if svc.get("task") else []):
+                        try:
+                            rpc("cancel", key=key, timeout=2)
+                        except (OSError, RuntimeError) as exc:
+                            self.host.note(str(exc))
                 finally:
                     if self.host.active or svc.get("caen", {}).get("active"):
                         self.host.session.stop()

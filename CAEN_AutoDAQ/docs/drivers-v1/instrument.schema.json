@@ -433,6 +433,15 @@
             }
           ],
           "title": "Conditions"
+        },
+        "lifecycle": {
+          "default": "single",
+          "enum": [
+            "single",
+            "maintained"
+          ],
+          "title": "Lifecycle",
+          "type": "string"
         }
       },
       "required": [

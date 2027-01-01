@@ -112,6 +112,8 @@ def load_reviewed(root, m):
             policy = op.policy
             if not policy:
                 continue
+            if policy.lifecycle == "maintained":
+                hooks.append("sustain")
             if policy.readback == "verify":
                 hooks.append("verify")
             if policy.recovery in ("restore", "off"):
@@ -229,7 +231,17 @@ class Session:
             policy=policy,
             module=self.module,
         ) as folder:
-            result = self.module.execute(self.dev, p, action, dict(spec), folder, cancel)
+            if policy and policy.lifecycle == "maintained":
+                try:
+                    result = self.module.sustain(self.dev, p, action, dict(spec), folder, cancel)
+                    if not cancel.is_set() or cancel.triggered:
+                        raise RuntimeError("Unconfirmed maintained output termination")
+                except Exception as exc:
+                    if cancel.end is not None:
+                        cancel.trip(str(exc)[:160])
+                    raise
+            else:
+                result = self.module.execute(self.dev, p, action, dict(spec), folder, cancel)
             if not isinstance(result, dict) or len(json.dumps(result, allow_nan=False)) > 32768:
                 raise ValueError("Return a small JSON object, store data on disk")
             return dict(

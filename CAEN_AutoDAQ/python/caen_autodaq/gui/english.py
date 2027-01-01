@@ -1,6 +1,9 @@
 """English UI catalog. Keep placeholders in source order."""
 
 EN = {
+    "提前结束输出": "End output early",
+    "已请求关断，请等待回读": "Shutdown requested. Wait for readback.",
+    "请先关断持续输出并核对回读": "End maintained outputs and verify shutdown first.",
     "允许限定范围内的阈值写入和采集": "Approve bounded threshold writes and acquisition",
     "整包停止，可能超额。结束后保留末次配置。": "Stops on packet boundaries. Limits can overshoot. Final settings persist.",
     "自动监测": "Monitoring",
