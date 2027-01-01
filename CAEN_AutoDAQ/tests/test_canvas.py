@@ -52,6 +52,29 @@ def test_canvas_desktop(tmp_path, monkeypatch):
     view = panel.view
     qt = C.Qt
 
+    from caen_autodaq.gui import workspace_ui as ui
+
+    groups = {h.data(qt.UserRole + 2): (h, items) for h, items in panel.lib.sections}
+    assert all(i.isHidden() for _, items in groups.values() for i in items)
+    header, digitizers = groups["daq"]
+    QTest.mouseClick(panel.lib.viewport(), qt.LeftButton, pos=panel.lib.visualItemRect(header).center())
+    assert all(not i.isHidden() for i in digitizers)
+    assert ui.saved_groups() == {"daq"}
+    panel.search.setText("n1471h")
+    assert header.isHidden()
+    power, devices = groups["hv"]
+    assert [i.data(qt.UserRole) for i in devices if not i.isHidden()] == ["n1471h"]
+    QTest.mouseClick(panel.lib.viewport(), qt.LeftButton, pos=panel.lib.visualItemRect(power).center())
+    assert all(i.isHidden() for i in devices)
+    panel.search.clear()
+    assert not header.isHidden() and not digitizers[0].isHidden() and devices[0].isHidden()
+    assert ui.saved_groups() == {"daq"}
+    panel.refresh()
+    ui.reveal_model(panel, "n1471h")
+    assert (
+        not panel.lib.currentItem().isHidden() and panel.lib.currentItem().data(qt.UserRole) == "n1471h"
+    )
+
     def drag(a, b):
         QTest.mousePress(view.viewport(), qt.LeftButton, pos=view.mapFromScene(a))
         QTest.mouseMove(view.viewport(), view.mapFromScene(b), 15)

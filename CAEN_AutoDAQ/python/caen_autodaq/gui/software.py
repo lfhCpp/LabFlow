@@ -52,9 +52,6 @@ def register(canvas):
         canvas.add_model(obj.model_dump())
         if mode == "mcp":
             software.endpoint(obj.id, target.text().strip())
-        for i in range(canvas.lib.count()):
-            if canvas.lib.item(i).data(C.Qt.UserRole) == obj.id:
-                canvas.lib.setCurrentRow(i)
     except Exception as exc:
         canvas.message(exc)
 

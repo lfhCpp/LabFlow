@@ -348,7 +348,20 @@ class Folded(Card):
 
 
 class Library(W.QListWidget):
+    def keyPressEvent(self, event):
+        item = self.currentItem()
+        if (
+            item
+            and not item.data(Qt.UserRole)
+            and event.key() in (Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter)
+        ):
+            self.toggle(item)
+            return
+        super().keyPressEvent(event)
+
     def startDrag(self, actions):
+        if not self.currentItem() or not self.currentItem().data(Qt.UserRole):
+            return
         mime = C.QMimeData()
         mime.setData("application/x-labflow", self.currentItem().data(Qt.UserRole).encode())
         drag = G.QDrag(self)
@@ -1105,12 +1118,10 @@ class Canvas(W.QWidget):
                 raise ValueError(ui_text("同名仪器已存在"))
             save(path, model.model_dump())
             self.host.reload_library(True)
-            return key
-        key = self.apply("import", **model.model_dump())
+        else:
+            key = self.apply("import", **model.model_dump())
         if key:
-            for i in range(self.lib.count()):
-                if self.lib.item(i).data(Qt.UserRole) == key:
-                    self.lib.setCurrentRow(i)
+            ui.reveal_model(self, key)
         return key
 
     def import_dialog(self):

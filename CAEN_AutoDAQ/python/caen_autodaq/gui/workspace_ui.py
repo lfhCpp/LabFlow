@@ -46,6 +46,8 @@ PATHS = {
     "plug": "M8 2v6m8-6v6M5 8h14v3a7 7 0 0 1-14 0zM12 18v4",
     "settings": "M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 4h4v4H8zM14 10h4v4h-4zM6 16h4v4H6z",
     "side": "M3 4h18v16H3z M15 4v16",
+    "folded": "M9 6l6 6-6 6",
+    "opened": "M6 9l6 6 6-6",
     "library": "M3 3v18M8 3v18M13 4l6-1 3 17-6 1z",
     "edit": "M4 16 17 3l4 4-13 13-5 1z M14 6l4 4",
     "trash": "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
@@ -74,6 +76,8 @@ def icon(key, color=INK):
 def model_icon(key, m):
     if m.role in ("n14xx", "mhv4"):
         return "supply"
+    if m.role in ("caen_dig2", "visa_awg", "visa_scope"):
+        return {"caen_dig2": "dt5740", "visa_awg": "generator", "visa_scope": "scope"}[m.role]
     if key == "mpr16":
         return "amp"
     return key if key in PATHS else "amp" if key == "csa" else m.role or "module"
@@ -313,10 +317,15 @@ def layout(p, library):
     search.addWidget(p.search)
     p.lib = library()
     p.lib.setDragEnabled(True)
+    p.lib.open_groups = saved_groups()
+    p.lib.search_closed = set()
+    p.lib.sections = []
+    p.lib.itemClicked.connect(lambda i: toggle_group(p, i))
+    p.lib.toggle = lambda i: toggle_group(p, i)
     p.lib.setIconSize(C.QSize(19, 19))
     p.lib.itemDoubleClicked.connect(lambda i: p.add(i.data(Qt.UserRole)) if i.data(Qt.UserRole) else None)
     col.addWidget(p.lib, 1)
-    p.search.textChanged.connect(lambda: filter_items(p))
+    p.search.textChanged.connect(lambda: filter_items(p, reset=True))
 
     def add_result():
         for i in range(p.lib.count()):
@@ -437,36 +446,94 @@ class LogTime(G.QSyntaxHighlighter):
             self.setFormat(0, 8, G.QColor("#8490a2"))
 
 
+# Stable group IDs are local UI preferences, independent of the experiment and display language.
+LIBRARY_GROUPS = {
+    "daq": ("采集卡", ("dt5740", "caen_dig2")),
+    "hv": ("电源与高压", ("n14xx", "mhv4", "supply")),
+    "scope": ("示波器", ("scope", "visa_scope")),
+    "generator": ("信号发生器", ("generator", "visa_awg")),
+    "logic": ("逻辑与时序", ("n1081b", "logic")),
+    "signal": ("信号链", ()),
+    "other": ("其他仪器", ()),
+    "apps": ("软件与服务", ("software", "mcp")),
+}
+
+
+def library_group(m):
+    for group, (_, roles) in LIBRARY_GROUPS.items():
+        if (m.role or m.id) in roles:
+            return group
+    return "other" if m.actions else "signal"
+
+
+def saved_groups():
+    from labflow.topology import read_json
+    from labflow.workspace import settings
+
+    try:
+        values = read_json(settings().with_name("Library.json"))["expanded"]
+        return {k for k in LIBRARY_GROUPS if k in values} if isinstance(values, list) else set()
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+
+
+def toggle_group(p, item):
+    from labflow.workspace import save, settings
+
+    group = item.data(Qt.UserRole + 2)
+    if not group:
+        return
+    if p.search.text().strip():
+        p.lib.search_closed.symmetric_difference_update([group])
+    else:
+        p.lib.open_groups.symmetric_difference_update([group])
+        try:
+            path = settings().with_name("Library.json")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            save(path, {"expanded": sorted(p.lib.open_groups)})
+        except OSError:
+            pass  # The current session still works with read-only preferences.
+    filter_items(p)
+
+
+def reveal_model(p, key):
+    p.search.clear()
+    for head, children in p.lib.sections:
+        for item in children:
+            if item.data(Qt.UserRole) == key:
+                if item.isHidden():
+                    toggle_group(p, head)
+                p.lib.setCurrentItem(item)
+                p.lib.scrollToItem(item)
+                return
+
+
 def library_items(p):
     from labflow.topology import keywords
 
     selected = p.lib.currentItem()
     last = selected.data(Qt.UserRole) if selected else None
     p.lib.clear()
-    groups = {ui_text("仪器"): [], ui_text("信号链"): [], ui_text("软件与服务"): []}
+    p.lib.sections = []
+    groups = {k: [] for k in LIBRARY_GROUPS}
     for key, m in p.models().items():
-        if m.id in p.host.disabled:
-            continue
-        group = (
-            ui_text("软件与服务")
-            if m.role in ("software", "mcp")
-            else ui_text("仪器")
-            if m.actions or key == "supply"
-            else ui_text("信号链")
-        )
-        groups[group].append((key, m))
+        if m.id not in p.host.disabled:
+            groups[library_group(m)].append((key, m))
     for group, items in groups.items():
         if not items:
             continue
-        h = W.QListWidgetItem(group)
-        h.setFlags(Qt.NoItemFlags)
-        h.setSizeHint(C.QSize(160, 32))
-        h.setForeground(G.QColor("#75839a"))
+        h = W.QListWidgetItem()
+        h.setFlags(Qt.ItemIsEnabled)
+        h.setData(Qt.UserRole + 2, group)
+        h.setSizeHint(C.QSize(160, 36))
+        h.setForeground(G.QColor("#45556b"))
         font = p.lib.font()
-        font.setPixelSize(12)
+        font.setPixelSize(13)
         font.setBold(True)
         h.setFont(font)
         p.lib.addItem(h)
+        children = []
+        p.lib.sections.append((h, children))
         for key, m in items:
             item = W.QListWidgetItem(
                 icon(model_icon(key, m), BLUE if m.actions else INK), model_text(m, m.name)
@@ -480,25 +547,31 @@ def library_items(p):
             item.setToolTip(
                 model_text(m, m.name) + "\n" + (model_text(m, m.note) or ui_text("拖入画布或双击添加"))
             )
+            children.append(item)
             p.lib.addItem(item)
             if key == last:
                 p.lib.setCurrentItem(item)
     filter_items(p)
 
 
-def filter_items(p):
-    query = p.search.text().strip().casefold()
-    head = None
-    for i in range(p.lib.count()):
-        item = p.lib.item(i)
-        if not item.data(Qt.UserRole):
-            head = item
-            item.setHidden(True)
-        else:
-            match = all(part in item.data(Qt.UserRole + 1) for part in query.split())
-            item.setHidden(not match)
-            if match and head:
-                head.setHidden(False)
+def filter_items(p, reset=False):
+    terms = p.search.text().casefold().split()
+    if reset:
+        p.lib.search_closed.clear()
+    for head, children in p.lib.sections:
+        group = head.data(Qt.UserRole + 2)
+        expanded = group not in p.lib.search_closed if terms else group in p.lib.open_groups
+        name = ui_text(LIBRARY_GROUPS[group][0])
+        count = 0
+        for item in children:
+            match = all(t in name.casefold() or t in item.data(Qt.UserRole + 1) for t in terms)
+            count += match
+            item.setHidden(not (expanded and match))
+        head.setHidden(not count)
+        head.setText(f"{name}   {count}")
+        head.setIcon(icon("opened" if expanded else "folded", "#62738b"))
+    if reset:
+        p.lib.scrollToTop()
 
 
 def inspect(p, colors, signals):
