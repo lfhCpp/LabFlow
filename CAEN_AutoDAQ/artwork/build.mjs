@@ -11,7 +11,6 @@ const steel = "#c8d1d7",
   white = "#ffffff",
   muted = "#556576",
   lcd = "#0b1925",
-  red = "#c72e39",
   navy = "#182e4e",
   yellow = "#f8c43b",
   blue = "#1686b0";
@@ -20,7 +19,7 @@ const colors = {
   metal: ["#586574", "#d6dfe5", "#fff", "#acb9c4", "#435361"],
   case: ["#899ba8", "#f1f4f5", "#e4eaee", "#c1cdd5"],
   black: ["#526070", "#1d2832", "#101820", "#354354"],
-  red: ["#e74a48", "#d6343d", "#ae1929"],
+  slate: ["#426579", "#305367", "#1c3548"],
   gold: ["#815624", "#f9d76c", "#fff9c8", "#dcab36", "#94651b"],
   glass: ["#182e40", "#0a1621", "#101e29"],
   dial: ["#e7edf0", "#788694", "#1c2836"],
@@ -272,18 +271,15 @@ function bench(model) {
   start(model, 1000, 650);
   const k = m.id,
     gen = ["generator", "dg1000z"].includes(k),
-    tek = ["scope", "generator"].includes(k),
-    rig = k.startsWith("d"),
-    brand = tek ? "Tektronix" : rig ? "RIGOL" : "KEYSIGHT";
-  const accent = tek ? "#136394" : rig ? "#f9c342" : "#da2848";
+    tek = ["scope", "generator"].includes(k);
+  const accent = "#227884";
   box(5, 17, 990, 613, paint("black"), 43);
   box(19, 21, 962, 594, paint("case"), 32, steel, 3);
-  box(28, 31, 944, 576, tek ? light : rig ? "#e0e4e4" : "#d0d6db", 25);
+  box(28, 31, 944, 576, light, 25);
   box(14, 71, 20, 497, paint("black"), 7);
   box(966, 71, 20, 497, paint("black"), 7);
-  label(143, 74, brand, 32, rig ? ink : accent);
   label(
-    430,
+    265,
     74,
     m.name.replace("Tek ", "").replace("RIGOL ", "").replace("Keysight ", ""),
     26,
@@ -419,11 +415,11 @@ function high(model) {
   label(136, 36, "FRONT", 23, muted);
   label(409, 36, "REAR", 23, muted);
   for (let x of [33, 309]) {
-    box(x, 58, 203, 1082, paint("red"), 6, ink, 4);
+    box(x, 58, 203, 1082, paint("slate"), 6, ink, 4);
     for (let y of [88, 1106]) screw(x + 101, y, 18);
   }
   box(34, 59, 201, 92, navy, 4);
-  label(135, 99, "CAEN", 29, white);
+  label(135, 99, "HV", 24, white);
   label(135, 134, m.id.toUpperCase(), 25, white);
   lcdBox(56, 178, 156, 106);
   label(134, 215, "HV", 26, "#cce1ed");
@@ -483,9 +479,9 @@ function digitizer(model) {
   start(model, 1000, 1330);
   let faceX = vx ? 247 : 0;
   if (vx) {
-    box(21, 16, 201, 1259, paint("red"), 5, navy, 4);
+    box(21, 16, 201, 1259, paint("slate"), 5, navy, 4);
     box(22, 17, 199, 95, navy);
-    label(122, 60, "CAEN", 30, white);
+    label(122, 60, "ADC", 25, white);
     label(122, 93, m.id.toUpperCase(), 23, white);
     box(55, 130, 92, 76, ink, 6, steel, 6);
     for (let i = 0; i < 2; i++) box(58, 240 + 75 * i, 57, 55, ink, 3, muted, 4);
@@ -498,8 +494,8 @@ function digitizer(model) {
     screw(120, 1237, 17);
   } else {
     box(16, 22, 966, 335, paint("black"), 46, ink, 4);
-    box(42, 50, 915, 276, paint("red"), 22, ink, 5);
-    label(147, 103, "CAEN", 44, white);
+    box(42, 50, 915, 276, paint("slate"), 22, ink, 5);
+    label(211, 103, "DIGITIZER", 32, white);
     label(744, 103, m.id.toUpperCase(), 38, white);
     line(81, 126, 916, 126, white, 2);
     if (old) {
@@ -581,9 +577,9 @@ function digitizer(model) {
 }
 function logic(model) {
   start(model, 660, 1170);
-  box(26, 13, 608, 1139, paint("red"), 12, navy, 5);
+  box(26, 13, 608, 1139, paint("slate"), 12, navy, 5);
   box(27, 14, 606, 109, navy);
-  label(147, 79, "CAEN", 43, white);
+  label(147, 79, "LOGIC", 36, white);
   label(471, 78, "N1081B", 39, white);
   lcdBox(100, 158, 460, 174);
   label(331, 202, "LOGIC   /   SECTIONS READ", 22, light);
@@ -616,7 +612,7 @@ function preamp(model) {
   start(model, 930, 1120);
   box(26, 26, 878, 397, paint("case"), 15, ink, 4);
   box(32, 32, 866, 100, navy, 8);
-  label(176, 97, "mesytec", 46, white);
+  label(176, 97, "PREAMP", 38, white);
   label(758, 95, "MPR-16", 42, white);
   for (let x of [55, 875]) for (let y of [152, 390]) screw(x, y);
   header(103, 174, 309, 66, 17);

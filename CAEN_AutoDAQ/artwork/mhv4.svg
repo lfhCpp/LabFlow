@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1680" height="3240" viewBox="0 0 840 1620"><defs>
-<linearGradient id="gold" x2="0.35" y2="1"><stop offset="0" stop-color="#cca408"/><stop offset="0.25" stop-color="#fbe22d"/><stop offset="0.5" stop-color="#ffe930"/><stop offset="0.75" stop-color="#f9de16"/><stop offset="1" stop-color="#d4b407"/></linearGradient>
+<linearGradient id="gold" x2="0.35" y2="1"><stop offset="0" stop-color="#8094a2"/><stop offset="0.25" stop-color="#bbcdd6"/><stop offset="0.5" stop-color="#dce9ed"/><stop offset="0.75" stop-color="#bfced8"/><stop offset="1" stop-color="#8197a5"/></linearGradient>
 <linearGradient id="plate" ><stop offset="0" stop-color="#a6b0b9"/><stop offset="0.25" stop-color="#dfe5e8"/><stop offset="0.5" stop-color="#e8edee"/><stop offset="0.75" stop-color="#e0e5e8"/><stop offset="1" stop-color="#c4cdd4"/></linearGradient>
 <linearGradient id="rim" x2="0.35" y2="1"><stop offset="0" stop-color="#5c6972"/><stop offset="0.16666666666666666" stop-color="#e8ecee"/><stop offset="0.3333333333333333" stop-color="#faffff"/><stop offset="0.5" stop-color="#a8b3ba"/><stop offset="0.6666666666666666" stop-color="#57646d"/><stop offset="0.8333333333333334" stop-color="#dce5ea"/><stop offset="1" stop-color="#7c8992"/></linearGradient>
 <linearGradient id="metal" x2="0.35" y2="1"><stop offset="0" stop-color="#64717b"/><stop offset="0.25" stop-color="#ced8df"/><stop offset="0.5" stop-color="#ffffff"/><stop offset="0.75" stop-color="#a1adb4"/><stop offset="1" stop-color="#56606b"/></linearGradient>
@@ -392,7 +392,7 @@
 <rect x="-10.08" y="-1.68" width="20.16" height="3.36" rx="1" fill="#4a4742" stroke="none" stroke-width="1"/>
 <rect x="-1.68" y="-10.08" width="3.36" height="20.16" rx="1" fill="#494843" stroke="none" stroke-width="1"/>
 </g>
-<text x="116" y="1393" font-size="26" font-weight="700" fill="#16222c" font-style="italic">mesytec</text>
+<text x="116" y="1393" font-size="26" font-weight="700" fill="#16222c" >HV</text>
 <path d="M128 1489L230 1387V1489Z" fill="#202128"/>
 <circle cx="116" cy="1467" r="33" fill="#716939" stroke="none" stroke-width="1"/>
 <circle cx="116" cy="1465" r="32" fill="url(#rim)" stroke="#fff6bd" stroke-width="1"/>

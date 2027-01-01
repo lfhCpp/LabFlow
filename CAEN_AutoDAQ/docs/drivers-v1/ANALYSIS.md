@@ -1,5 +1,7 @@
 # 波形与分析插件 / Waveform analysis plugins v1
 
+[插件来源与许可 / Licensing report](LICENSING.md) · 插件交付须列出代码和素材来源、外部依赖、商用及再分发限制。
+
 新增或修改插件后，按[插件交付清单 / Required capability report](DELIVERY.md)向用户报告可读、可控制、缺失功能与实测范围。
 
 [精简 MCP](../CORE.md) · [动作与授权](ACTIONS.md) · [分析插件](ANALYSIS.md) · [数据源 Schema](source.schema.json)

@@ -1,5 +1,7 @@
 # Python 驱动与波形接口 / Python drivers and waveforms
 
+[插件来源与许可 / Licensing report](LICENSING.md) · 插件交付须列出代码和素材来源、外部依赖、商用及再分发限制。
+
 [端口组、线束、逻辑通道和实验关系 / Multi-channel wiring](WIRING.md)
 
 [仪器检索、实验范围与返回预算 / Catalog and scope](CATALOG.md)

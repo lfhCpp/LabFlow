@@ -72,3 +72,9 @@ cd LabFlow
 公开仓库不含厂商二进制文件、本机实物配置和实验数据。
 
 [实验工作台](CAEN_AutoDAQ/README.md) · [驱动规范](CAEN_AutoDAQ/docs/drivers-v1/README.md) · [CAEN 接入](CAEN_AutoDAQ/docs/HARDWARE_INTEGRATION_GUIDE.md) · [Agent 交接](CAEN_AutoDAQ/docs/PLANNING.md) · [数据格式](CAEN_AutoDAQ/docs/STORAGE.md)
+
+## 版权、许可与使用限制
+
+Copyright 2026–2027 LabFlow contributors。除另有说明外，项目原创代码、文档和示意图使用 [Apache License 2.0](LICENSE)。LabFlow 独立开发，仪器名称仅用于说明兼容目标，未声称得到厂商认证或背书。第三方插件、SDK 和固件各自适用其许可。仓库不含厂商 SDK。连接实物前请核对现场验收和独立保护。
+
+[版权声明](NOTICE) · [第三方许可](THIRD_PARTY_NOTICES.md) · [商标与示意图](TRADEMARKS.md) · [免责声明](DISCLAIMER.md) · [插件来源审查](CAEN_AutoDAQ/docs/drivers-v1/LICENSING.md)

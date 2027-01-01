@@ -72,3 +72,9 @@ Use [the ten MCP tools](CAEN_AutoDAQ/docs/CORE.md) with the [client configuratio
 The repository excludes vendor binaries, local device profiles and experimental data. Detailed guides are currently in Chinese.
 
 [Workbench](CAEN_AutoDAQ/README.md) · [Driver specification](CAEN_AutoDAQ/docs/drivers-v1/README.md) · [CAEN hardware](CAEN_AutoDAQ/docs/HARDWARE_INTEGRATION_GUIDE.md) · [Agent handoff](CAEN_AutoDAQ/docs/PLANNING.md) · [Data format](CAEN_AutoDAQ/docs/STORAGE.md)
+
+## Copyright, licensing and limitations
+
+Copyright 2026–2027 LabFlow contributors. Original code, documentation and illustrations are under the [Apache License 2.0](LICENSE) unless identified separately. LabFlow is independent. Model names identify compatibility targets. No vendor certification or endorsement is claimed. Third-party plugins, SDKs and firmware retain their own terms. Vendor SDKs are not bundled. Check field acceptance and independent protection before operating hardware.
+
+[Notice](NOTICE) · [Third-party terms](THIRD_PARTY_NOTICES.md) · [Trademarks and illustrations](TRADEMARKS.md) · [Disclaimer](DISCLAIMER.md) · [Plugin provenance](CAEN_AutoDAQ/docs/drivers-v1/LICENSING.md)

@@ -1,5 +1,7 @@
 # LabFlow 实物示意图协议 v1 / Instrument illustration contract
 
+[插件来源与许可 / Licensing report](LICENSING.md) · 插件交付须列出代码和素材来源、外部依赖、商用及再分发限制。 面板使用原创简图和普通型号文字，禁止厂商 Logo。Use original drawings without vendor logos.
+
 新增或修改插件后，按[插件交付清单 / Required capability report](DELIVERY.md)向用户报告可读、可控制、缺失功能与实测范围。
 
 [自动监测、无回读设备和实验历史 / Background monitoring](MONITORING.md)
