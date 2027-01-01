@@ -176,6 +176,7 @@ def driver_contract(instrument=None, device=None):
         schema="labflow.driver.v1",
         installed=False,
         connected=False,
+        wiring_guide="docs/drivers-v1/WIRING.md",
         catalog_guide="docs/drivers-v1/CATALOG.md",
         delivery_guide="docs/drivers-v1/DELIVERY.md",
         delivery="Report core gaps first, then reads, controls, limits, approvals, readback and test evidence. Schema validation does not test the driver.",

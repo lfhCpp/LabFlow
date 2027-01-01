@@ -645,6 +645,25 @@
       "maxItems": 16,
       "title": "Search Terms",
       "type": "array"
+    },
+    "port_groups": {
+      "maxProperties": 128,
+      "patternProperties": {
+        "^[A-Za-z0-9_-]{1,64}$": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f<>]+$",
+            "type": "string"
+          },
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 128,
+          "uniqueItems": true
+        }
+      },
+      "title": "Port Groups",
+      "type": "object"
     }
   },
   "required": [

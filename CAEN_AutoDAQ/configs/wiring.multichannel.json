@@ -1,0 +1,379 @@
+{
+  "name": "硅条读出 · 32 路接线示例",
+  "nodes": [
+    {
+      "id": "pre1",
+      "kind": "mpr16",
+      "name": "MPR-16 · 1",
+      "x": 0.0,
+      "y": 0.0
+    },
+    {
+      "id": "pre2",
+      "kind": "mpr16",
+      "name": "MPR-16 · 2",
+      "x": 0.0,
+      "y": 295.0
+    },
+    {
+      "id": "daq1",
+      "kind": "dt5740",
+      "name": "DT5740 · 1",
+      "x": 445.0,
+      "y": 0.0
+    },
+    {
+      "id": "daq2",
+      "kind": "dt5740",
+      "name": "DT5740 · 2",
+      "x": 445.0,
+      "y": 295.0
+    }
+  ],
+  "cables": [
+    {
+      "bundle": "bank1",
+      "logical": "0",
+      "id": "wire0",
+      "source": "pre1",
+      "output": "OUT1",
+      "target": "daq1",
+      "input": "CH0",
+      "name": "Strip 0–15"
+    },
+    {
+      "bundle": "bank1",
+      "logical": "1",
+      "id": "wire1",
+      "source": "pre1",
+      "output": "OUT2",
+      "target": "daq1",
+      "input": "CH1",
+      "name": "Strip 0–15"
+    },
+    {
+      "bundle": "bank1",
+      "logical": "2",
+      "id": "wire2",
+      "source": "pre1",
+      "output": "OUT3",
+      "target": "daq1",
+      "input": "CH2",
+      "name": "Strip 0–15"
+    },
+    {
+      "bundle": "bank1",
+      "logical": "3",
+      "id": "wire3",
+      "source": "pre1",
+      "output": "OUT4",
+      "target": "daq1",
+      "input": "CH3",
+      "name": "Strip 0–15"
+    },
+    {
+      "bundle": "bank1",
+      "logical": "4",
+      "id": "wire4",
+      "source": "pre1",
+      "output": "OUT5",
+      "target": "daq1",
+      "input": "CH4",
+      "name": "Strip 0–15"
+    },
+    {
+      "bundle": "bank1",
+      "logical": "5",
+      "id": "wire5",
+      "source": "pre1",
+      "output": "OUT6",
+      "target": "daq1",
+      "input": "CH5",
+      "name": "Strip 0–15"
+    },
+    {
+      "bundle": "bank1",
+      "logical": "6",
+      "id": "wire6",
+      "source": "pre1",
+      "output": "OUT7",
+      "target": "daq1",
+      "input": "CH6",
+      "name": "Strip 0–15"
+    },
+    {
+      "bundle": "bank1",
+      "logical": "7",
+      "id": "wire7",
+      "source": "pre1",
+      "output": "OUT8",
+      "target": "daq1",
+      "input": "CH7",
+      "name": "Strip 0–15"
+    },
+    {
+      "bundle": "bank1",
+      "logical": "8",
+      "id": "wire8",
+      "source": "pre1",
+      "output": "OUT9",
+      "target": "daq1",
+      "input": "CH8",
+      "name": "Strip 0–15"
+    },
+    {
+      "bundle": "bank1",
+      "logical": "9",
+      "id": "wire9",
+      "source": "pre1",
+      "output": "OUT10",
+      "target": "daq1",
+      "input": "CH9",
+      "name": "Strip 0–15"
+    },
+    {
+      "bundle": "bank1",
+      "logical": "10",
+      "id": "wire10",
+      "source": "pre1",
+      "output": "OUT11",
+      "target": "daq1",
+      "input": "CH10",
+      "name": "Strip 0–15"
+    },
+    {
+      "bundle": "bank1",
+      "logical": "11",
+      "id": "wire11",
+      "source": "pre1",
+      "output": "OUT12",
+      "target": "daq1",
+      "input": "CH11",
+      "name": "Strip 0–15"
+    },
+    {
+      "bundle": "bank1",
+      "logical": "12",
+      "id": "wire12",
+      "source": "pre1",
+      "output": "OUT13",
+      "target": "daq1",
+      "input": "CH12",
+      "name": "Strip 0–15"
+    },
+    {
+      "bundle": "bank1",
+      "logical": "13",
+      "id": "wire13",
+      "source": "pre1",
+      "output": "OUT14",
+      "target": "daq1",
+      "input": "CH13",
+      "name": "Strip 0–15"
+    },
+    {
+      "bundle": "bank1",
+      "logical": "14",
+      "id": "wire14",
+      "source": "pre1",
+      "output": "OUT15",
+      "target": "daq1",
+      "input": "CH14",
+      "name": "Strip 0–15"
+    },
+    {
+      "bundle": "bank1",
+      "logical": "15",
+      "id": "wire15",
+      "source": "pre1",
+      "output": "OUT16",
+      "target": "daq1",
+      "input": "CH15",
+      "name": "Strip 0–15"
+    },
+    {
+      "bundle": "bank2",
+      "logical": "16",
+      "id": "wire16",
+      "source": "pre2",
+      "output": "OUT1",
+      "target": "daq2",
+      "input": "CH0",
+      "name": "Strip 16–31"
+    },
+    {
+      "bundle": "bank2",
+      "logical": "17",
+      "id": "wire17",
+      "source": "pre2",
+      "output": "OUT2",
+      "target": "daq2",
+      "input": "CH1",
+      "name": "Strip 16–31"
+    },
+    {
+      "bundle": "bank2",
+      "logical": "18",
+      "id": "wire18",
+      "source": "pre2",
+      "output": "OUT3",
+      "target": "daq2",
+      "input": "CH2",
+      "name": "Strip 16–31"
+    },
+    {
+      "bundle": "bank2",
+      "logical": "19",
+      "id": "wire19",
+      "source": "pre2",
+      "output": "OUT4",
+      "target": "daq2",
+      "input": "CH3",
+      "name": "Strip 16–31"
+    },
+    {
+      "bundle": "bank2",
+      "logical": "20",
+      "id": "wire20",
+      "source": "pre2",
+      "output": "OUT5",
+      "target": "daq2",
+      "input": "CH4",
+      "name": "Strip 16–31"
+    },
+    {
+      "bundle": "bank2",
+      "logical": "21",
+      "id": "wire21",
+      "source": "pre2",
+      "output": "OUT6",
+      "target": "daq2",
+      "input": "CH5",
+      "name": "Strip 16–31"
+    },
+    {
+      "bundle": "bank2",
+      "logical": "22",
+      "id": "wire22",
+      "source": "pre2",
+      "output": "OUT7",
+      "target": "daq2",
+      "input": "CH6",
+      "name": "Strip 16–31"
+    },
+    {
+      "bundle": "bank2",
+      "logical": "23",
+      "id": "wire23",
+      "source": "pre2",
+      "output": "OUT8",
+      "target": "daq2",
+      "input": "CH7",
+      "name": "Strip 16–31"
+    },
+    {
+      "bundle": "bank2",
+      "logical": "24",
+      "id": "wire24",
+      "source": "pre2",
+      "output": "OUT9",
+      "target": "daq2",
+      "input": "CH8",
+      "name": "Strip 16–31"
+    },
+    {
+      "bundle": "bank2",
+      "logical": "25",
+      "id": "wire25",
+      "source": "pre2",
+      "output": "OUT10",
+      "target": "daq2",
+      "input": "CH9",
+      "name": "Strip 16–31"
+    },
+    {
+      "bundle": "bank2",
+      "logical": "26",
+      "id": "wire26",
+      "source": "pre2",
+      "output": "OUT11",
+      "target": "daq2",
+      "input": "CH10",
+      "name": "Strip 16–31"
+    },
+    {
+      "bundle": "bank2",
+      "logical": "27",
+      "id": "wire27",
+      "source": "pre2",
+      "output": "OUT12",
+      "target": "daq2",
+      "input": "CH11",
+      "name": "Strip 16–31"
+    },
+    {
+      "bundle": "bank2",
+      "logical": "28",
+      "id": "wire28",
+      "source": "pre2",
+      "output": "OUT13",
+      "target": "daq2",
+      "input": "CH12",
+      "name": "Strip 16–31"
+    },
+    {
+      "bundle": "bank2",
+      "logical": "29",
+      "id": "wire29",
+      "source": "pre2",
+      "output": "OUT14",
+      "target": "daq2",
+      "input": "CH13",
+      "name": "Strip 16–31"
+    },
+    {
+      "bundle": "bank2",
+      "logical": "30",
+      "id": "wire30",
+      "source": "pre2",
+      "output": "OUT15",
+      "target": "daq2",
+      "input": "CH14",
+      "name": "Strip 16–31"
+    },
+    {
+      "bundle": "bank2",
+      "logical": "31",
+      "id": "wire31",
+      "source": "pre2",
+      "output": "OUT16",
+      "target": "daq2",
+      "input": "CH15",
+      "name": "Strip 16–31"
+    }
+  ],
+  "groups": [
+    {
+      "id": "preamps",
+      "name": "前放阵列",
+      "members": [
+        "pre1",
+        "pre2"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "id": "timing",
+      "type": "synchronized",
+      "members": [
+        "daq1",
+        "daq2"
+      ],
+      "name": "公共时钟与触发",
+      "note": "仅示例。请核对实物与固件，未验证同步。",
+      "clock": "common",
+      "trigger": "common"
+    }
+  ]
+}

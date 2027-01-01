@@ -97,7 +97,14 @@ class WiringReview(W.QDialog):
                     label(cable["target"], cable["input"]),
                     " · ".join(
                         filter(
-                            None, [cable["name"], cable["note"], *map(warning_text, cable["warnings"])]
+                            None,
+                            [
+                                cable["name"],
+                                cable.get("logical"),
+                                "×" if cable.get("excluded") else "",
+                                cable["note"],
+                                *map(warning_text, cable["warnings"]),
+                            ],
                         )
                     ),
                 ]

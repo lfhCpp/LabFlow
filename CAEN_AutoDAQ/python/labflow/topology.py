@@ -213,6 +213,10 @@ class Monitor(Record):
 
 
 class Instrument(Record):
+    port_groups: dict[Key, list[Name]] = Field(
+        default_factory=dict, max_length=128, exclude_if=lambda x: not x
+    )
+
     search_terms: list[Name] = Field(default_factory=list, max_length=16, exclude_if=lambda x: not x)
     monitor: Monitor | None = Field(default=None, exclude_if=lambda v: v is None)
     interface: Key | None = Field(default=None, exclude_if=lambda v: v is None)
@@ -341,6 +345,9 @@ class Instrument(Record):
             raise ValueError("参数重复")
         if self.capabilities and not self.adapter:
             raise ValueError("动作需要适配器")
+        for pins in self.port_groups.values():
+            if not pins or len(pins) != len(set(pins)) or set(pins) - {p.name for p in self.ports}:
+                raise ValueError("Port group needs unique, existing port names")
         if len({p.name for p in self.ports}) != len(self.ports):
             raise ValueError("端口名重复")
         return self
@@ -507,7 +514,37 @@ class Node(Record):
     note: Note = ""
 
 
+class DeviceGroup(Record):
+    id: Key
+    name: Name
+    members: list[Key] = Field(min_length=2, max_length=128)
+    collapsed: bool = True
+
+
+class Relation(Record):
+    id: Key
+    type: Literal["synchronized", "monitor_only", "manual", "note"]
+    members: list[Key] = Field(min_length=1, max_length=128)
+    name: Name
+    note: Note = ""
+    clock: Literal["unknown", "common", "independent"] = "unknown"
+    trigger: Literal["unknown", "common", "independent"] = "unknown"
+    source: Literal["declared"] = "declared"
+
+    @model_validator(mode="after")
+    def check(self):
+        if self.type == "synchronized":
+            if len(self.members) < 2:
+                raise ValueError("Select at least two nodes for synchronization")
+        elif self.clock != "unknown" or self.trigger != "unknown":
+            raise ValueError("Only a sync declaration can specify clock and trigger")
+        return self
+
+
 class Cable(Record):
+    bundle: Key | None = Field(default=None, exclude_if=lambda x: x is None)
+    logical: Name | None = Field(default=None, exclude_if=lambda x: x is None)
+    excluded: bool = Field(default=False, exclude_if=lambda x: not x)
     id: Key
     source: Key
     output: Name
@@ -525,7 +562,17 @@ class Layout(Record):
     name: Name = "未命名实验"
     custom: dict[Key, Instrument] = Field(default_factory=dict, max_length=64)
     nodes: list[Node] = Field(default_factory=list, max_length=128)
-    cables: list[Cable] = Field(default_factory=list, max_length=512)
+    cables: list[Cable] = Field(default_factory=list, max_length=4096)
+    groups: list[DeviceGroup] = Field(default_factory=list, max_length=64, exclude_if=lambda x: not x)
+    relations: list[Relation] = Field(default_factory=list, max_length=256, exclude_if=lambda x: not x)
+
+    @property
+    def bundles(self):
+        result = {}
+        for w in self.cables:
+            if w.bundle:
+                result.setdefault(w.bundle, []).append(w)
+        return result
 
     @property
     def catalog(self):
@@ -547,7 +594,22 @@ class Layout(Record):
     def validate_graph(self):
         if self.custom.keys() & LIBRARY.keys():
             raise ValueError("不能覆盖内置设备")
-        ids = [item.id for item in self.nodes + self.cables]
+        nodes = {n.id for n in self.nodes}
+        occupied = set()
+        for item in self.groups + self.relations:
+            members = set(item.members)
+            if len(members) != len(item.members) or members - nodes:
+                raise ValueError("Invalid or repeated member")
+            if isinstance(item, DeviceGroup):
+                if occupied & members:
+                    raise ValueError("A node can only belong to one visual group")
+                occupied.update(members)
+        bundles = self.bundles
+        if any(len({(w.source, w.target) for w in rows}) != 1 for rows in bundles.values()):
+            raise ValueError("A bundle must connect a single pair of nodes")
+        ids = [item.id for item in self.nodes + self.cables + self.groups + self.relations] + list(
+            bundles
+        )
         if len(ids) != len(set(ids)):
             raise ValueError("重复 ID")
         if any(n.kind not in self.catalog for n in self.nodes):
@@ -561,9 +623,10 @@ class Layout(Record):
                 if k not in fields:
                     raise ValueError("未知参数 " + k)
                 fields[k].check(v)
+        ports = {n.id: {p.name for p in self.catalog[n.kind].ports} for n in self.nodes}
         for w in self.cables:
-            self.port(w.source, w.output)
-            self.port(w.target, w.input)
+            if w.output not in ports.get(w.source, ()) or w.input not in ports.get(w.target, ()):
+                raise ValueError(f"Unknown endpoint: {w.source}.{w.output} → {w.target}.{w.input}")
         if len(self.model_dump_json().encode()) > 1_500_000:
             raise ValueError("项目过大")
         return self
@@ -572,8 +635,9 @@ class Layout(Record):
     def warnings(self):
         issues = {}
         used = {}
+        ports = {(n.id, p.name): p for n in self.nodes for p in self.catalog[n.kind].ports}
         for w in self.cables:
-            a, b = self.port(w.source, w.output), self.port(w.target, w.input)
+            a, b = ports[w.source, w.output], ports[w.target, w.input]
             warn = []
             if w.source == w.target:
                 warn.append("同一设备回接")
@@ -621,7 +685,23 @@ class Layout(Record):
             uid = values["id"]
             self.node(uid)
             next(n for n in data["nodes"] if n["id"] == uid)["values"] = values["values"]
+        elif op == "bundle":
+            from .wiring import replace_bundle
+
+            uid = replace_bundle(self, data, uid, **values)
+        elif op in ("group", "relation"):
+            items = data.setdefault(op + "s", [])
+            if "id" in values:
+                uid = values.pop("id")
+                old = next((v for v in items if v["id"] == uid), None)
+                if old is None:
+                    raise ValueError("Unknown group or relation")
+                old.update(values)
+            else:
+                items.append(dict(values, id=uid))
         elif op == "wire":
+            if "bundle" in values:
+                raise ValueError("Use bundle for multi-channel connections")
             data["cables"].append(dict(values, id=uid))
         elif op == "import":
             data["custom"][uid] = values
@@ -629,15 +709,34 @@ class Layout(Record):
             data["name"] = values["name"]
         elif op in ("update", "remove"):
             uid = values.pop("id")
-            for group in ("nodes", "cables"):
-                obj = next((x for x in data[group] if x["id"] == uid), None)
+            if op == "remove" and uid in self.bundles:
+                data["cables"] = [w for w in data["cables"] if w.get("bundle") != uid]
+                return Layout.model_validate(data), uid
+            for group in ("nodes", "cables", "groups", "relations"):
+                obj = next((x for x in data.get(group, []) if x["id"] == uid), None)
                 if obj is None:
                     continue
                 if op == "remove":
                     data[group].remove(obj)
-                    data["cables"] = [w for w in data["cables"] if uid not in (w["source"], w["target"])]
+                    if group == "nodes":
+                        data["cables"] = [
+                            w for w in data["cables"] if uid not in (w["source"], w["target"])
+                        ]
+                        for kind in ("groups", "relations"):
+                            for row in data.get(kind, []):
+                                row["members"] = [k for k in row["members"] if k != uid]
+                            data[kind] = [
+                                row
+                                for row in data.get(kind, [])
+                                if len(row["members"])
+                                >= (2 if kind == "groups" or row.get("type") == "synchronized" else 1)
+                            ]
                 else:
-                    if set(values) - {"name", "note", "x", "y"}:
+                    if set(values) - (
+                        {"name", "note", "logical", "excluded"}
+                        if group == "cables"
+                        else {"name", "note", "x", "y"}
+                    ):
                         raise ValueError("只可修改名称、备注或位置")
                     obj.update(values)
                 break

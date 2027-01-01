@@ -246,9 +246,16 @@ class Desktop(Projects, W.QMainWindow):
                         for n in self.canvas.graph.nodes
                     ],
                 )
+            if op == "channel_map":
+                from labflow.wiring import mapping
+
+                return dict(
+                    revision=self.canvas.revision(), **mapping(self.canvas.graph, **msg["filters"])
+                )
             if op == "core_context":
                 from labflow.briefing import brief
                 from labflow.exchange import version
+                from labflow.wiring import overview
 
                 self.poll_devices()
                 snapshot = self.canvas.snapshot()
@@ -262,7 +269,8 @@ class Desktop(Projects, W.QMainWindow):
                     supervised=self.supervised.isChecked(),
                     authorization=tasks.public_permit(),
                     missing_parameters=snapshot["missing_parameters"],
-                    warnings=snapshot["warnings"],
+                    warnings=dict(list(snapshot["warnings"].items())[:20]),
+                    warning_count=len(snapshot["warnings"]),
                     nodes=[
                         dict(
                             id=n.id,
@@ -274,12 +282,24 @@ class Desktop(Projects, W.QMainWindow):
                         )
                         for n in self.canvas.graph.nodes
                     ],
-                    cables=snapshot["layout"]["cables"],
+                    cables=[w for w in snapshot["layout"]["cables"] if not w.get("bundle")],
+                    **overview(self.canvas.graph),
                     task=snapshot["tek_task"],
                 )
                 result.pop("devices", None)
                 result.pop("connections", None)
-                result["wiring_review"] = state["wiring_review"]
+                review = state["wiring_review"]
+                if review and review.get("operator_observation") and self.canvas.graph.bundles:
+                    from collections import Counter
+
+                    detail = review["operator_observation"]
+                    review = dict(
+                        review,
+                        operator_observation=dict(
+                            detail, cables=dict(Counter(detail["cables"].values()))
+                        ),
+                    )
+                result["wiring_review"] = review
                 return result
             if op == "run_permission":
                 if msg["revoke"]:

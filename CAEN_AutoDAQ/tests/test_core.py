@@ -110,6 +110,21 @@ def test_core_desktop(tmp_path, monkeypatch, archive):
             ctx = await call("get_context", {})
             assert ctx["desktop"] and len(ctx["cables"]) == 5 and len(ctx["nodes"]) == 6
             assert ctx["permission"] == "read-only" and ctx["authorization"] is None
+            wiring = await call("record", dict(operation="channel_map", params=dict(node="daq")))
+            assert wiring["revision"] == ctx["revision"] and wiring["port_groups"]["CH"][0] == "CH0"
+            assert (
+                await client.call_tool(
+                    "execute",
+                    dict(
+                        action="edit_experiment",
+                        params=dict(
+                            revision=ctx["revision"],
+                            operation="group",
+                            params=dict(name="test", members=["det", "daq"]),
+                        ),
+                    ),
+                )
+            ).isError
             assert (await client.call_tool("record", dict(operation="authorize", params={}))).isError
             assert (await call("get_capabilities", dict(instrument="dt5740")))["actions"]["configure"][
                 "contract"

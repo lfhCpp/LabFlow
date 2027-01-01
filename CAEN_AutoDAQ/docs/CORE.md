@@ -1,5 +1,7 @@
 # LabFlow 精简 MCP / Compact MCP
 
+[端口组、线束、逻辑通道和实验关系 / Multi-channel wiring](drivers-v1/WIRING.md)
+
 [仪器检索、状态增量和大结果分页 / Catalog, scope and response budget](drivers-v1/CATALOG.md)
 
 协议 21 的 get_state 返回 devices[id].output 和 alerts。使用 stop 的 release_output 提前结束，核对同一次输出的 off 回执。见[插件协议 / Maintained outputs](drivers-v1/SUSTAINED.md)。

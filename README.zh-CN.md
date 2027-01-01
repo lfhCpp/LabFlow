@@ -42,6 +42,7 @@ cd LabFlow
 ## 仪器与分析
 
 - 画布与离线分析无需 CAEN SDK。用 CAEN DT5740 实物采集需要安装官方 Linux SDK 并编译 C++ 扩展，采集前应核实固件兼容性。
+- 可直接打开 [32 路接线示例](CAEN_AutoDAQ/configs/wiring.multichannel.json)。[接线与分组](CAEN_AutoDAQ/docs/drivers-v1/WIRING.md) 支持端口组、CSV 映射和同步关系声明。
 - [搜索仪器与按需读取](CAEN_AutoDAQ/docs/drivers-v1/CATALOG.md)。用 `./LabFlow devices search hv_enable` 查支持该动作的型号。精简 MCP 默认只返回画布相关状态，保留跨设备告警。
 - [自动监测与实验历史](CAEN_AutoDAQ/docs/drivers-v1/MONITORING.md)。设备服务在后台读取已连接设备的受支持字段，无需运行 AI。用 `./LabFlow devices summary` 或 MCP `get_lab_state` 查询。
 - [实物示意图与状态反馈](CAEN_AutoDAQ/docs/drivers-v1/PANELS.md)。放大到 125% 可在图上接线、查看最近读数。把图片和清单放入 `Panels/<id>/` 即可扩展，无需改驱动。

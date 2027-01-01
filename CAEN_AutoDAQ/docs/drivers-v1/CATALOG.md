@@ -1,5 +1,7 @@
 # 仪器检索与实验范围 / Catalog and experiment scope
 
+[端口组、线束、逻辑通道和实验关系 / Multi-channel wiring](WIRING.md)
+
 适用于精简 MCP 与 `./LabFlow agent core`。沿用 10 个工具和设备服务协议 21。升级后重启桌面和 MCP 客户端。旧版完整 MCP、`devices models` 和 `devices summary` 仍可显式查看全库或全工作区。
 
 ## 先找型号，再读动作

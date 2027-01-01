@@ -344,6 +344,9 @@ def layout(p, library):
     line.addWidget(button("save", ui_text("保存 · Ctrl+S"), p.save))
     p.undo_btn = button("undo", ui_text("撤销 · Ctrl+Z"), p.undo)
     line.addWidget(p.undo_btn)
+    from .wiring_ui import toolbar
+
+    line.addWidget(toolbar(p))
     line.addWidget(button("target", ui_text("实验目标"), host.edit_context))
     line.addSpacing(9)
     line.addWidget(button("minus", ui_text("缩小"), lambda: p.view.zoom(0.8)))
@@ -502,12 +505,14 @@ def inspect(p, colors, signals):
     uid = p.selected()
     n = next((n for n in p.graph.nodes if n.id == uid), None)
     w = next((w for w in p.graph.cables if w.id == uid), None)
+    group = next((r for r in p.graph.groups if r.id == uid), None)
+    bundle = p.graph.bundles.get(uid)
     p.desc.setToolTip("")
     p.inspect_title.setText(
         ui_text("模块属性") if n else ui_text("连线属性") if w else ui_text("实验概览")
     )
     for b in (p.edit_btn, p.delete_btn):
-        b.setVisible(bool(n or w))
+        b.setVisible(bool(n or w or group or bundle))
     p.commands.setVisible(bool(n))
     p.bind.setVisible(bool(n and p.actions(n)))
     p.bind.setText(ui_text("解除绑定") if uid in p.bindings else ui_text("绑定设备"))
@@ -532,7 +537,20 @@ def inspect(p, colors, signals):
     def table(s):
         return '<table width="100%" cellspacing="0" cellpadding="4">' + s + "</table>"
 
-    if n:
+    if bundle:
+        html = head(bundle[0].name or f"×{len(bundle)}") + table(
+            "".join(
+                row(x.logical or "—", x.output + " → " + x.input + (" ×" if x.excluded else ""))
+                for x in bundle
+            )
+        )
+    elif group:
+        html = head(group.name) + table(
+            "".join(
+                row(p.graph.node(k).name, status_text(p.status(p.graph.node(k)))) for k in group.members
+            )
+        )
+    elif n:
         m = p.graph.catalog[n.kind]
         html = head(node_name(n, m))
         details = row(ui_text("型号"), model_text(m, m.name)) if n.name != m.name else ""
@@ -557,6 +575,14 @@ def inspect(p, colors, signals):
             row(ui_text("起点"), p.graph.node(w.source).name + " · " + w.output)
             + row(ui_text("终点"), p.graph.node(w.target).name + " · " + w.input)
         )
+        if w.logical or w.excluded:
+            from .wiring_ui import t
+
+            html += (
+                sub(t("逻辑通道", "Logical ID"))
+                + escape(w.logical or "—")
+                + (t(" · 排除", " · Excluded") if w.excluded else "")
+            )
         if w.id in p.graph.warnings:
             html += sub(ui_text("请核对接线")) + escape(
                 ", ".join(warning_text(v) for v in p.graph.warnings[w.id])
@@ -573,6 +599,15 @@ def inspect(p, colors, signals):
                 for k, v in signals.items()
             )
         )
+    for rel in p.graph.relations:
+        if not uid or uid in rel.members or (group and set(group.members) & set(rel.members)):
+            html += sub(rel.name) + " · ".join(escape(p.graph.node(k).name) for k in rel.members)
+            html += "<br>" + escape(
+                rel.type
+                + (" · CLK " + rel.clock + " · TRG " + rel.trigger if rel.type == "synchronized" else "")
+                + " "
+                + rel.note
+            )
     if getattr(p, "_last_html", None) != html:
         p.desc.setHtml(html)
         p._last_html = html

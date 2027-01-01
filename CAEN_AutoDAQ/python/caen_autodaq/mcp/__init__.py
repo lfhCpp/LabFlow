@@ -336,7 +336,7 @@ def focus_experiment_item(node: str) -> dict:
 
 @server.tool()
 def edit_experiment(revision: str, operation: str, params: dict) -> dict:
-    """One supervised GUI edit. context {goal,valid_event,limits,stop} or parameters {id,values} replace all fields. Use get_experiment revision. add {kind,x,y,name?}, wire {source,output,target,input}, update {id,name?,note?,x?,y?}, title {name}, remove {id}. IDs identify nodes, port names identify endpoints."""
+    """Supervised canvas edits only. Use current revision. add {kind,x,y,name?}, wire {source,output,target,input}, update {id,name?,note?,x?,y?}, title {name}, remove {id}, context {goal,valid_event,limits,stop}, parameters {id,values}. bundle {source,target,outputs,inputs,reverse?,logical_start?} takes arrays or bank[start:stop], alternatively rows [{output,input,logical?,excluded?}] or csv_text. group {name,members,collapsed?}, relation {name,type:synchronized|monitor_only|manual|note,members,clock?,trigger?,note?} with common|independent|unknown. Supply id to replace a bundle or patch a group/relation. batch {steps:[{operation,params}]} up to 64. Declarations do not configure or verify hardware."""
     return change("edit_experiment", revision=revision, operation=operation, params=params)
 
 
@@ -692,6 +692,16 @@ def preflight_study(path: str, protocol: dict, validation_path: str | None = Non
     from labflow.readiness import preflight_study as inspect_plan
 
     return inspect_plan(path, protocol, validation_path)
+
+
+@server.tool()
+def channel_map(
+    node: str = "", bundle: str = "", logical: str = "", offset: int = 0, limit: int = 32
+) -> dict:
+    """Declared wiring rows (limit 1..64) and revision. Use node for port groups, bundle for individual wires or logical for exact labels across stages. No inferred internal routing or verified synchronization."""
+    return request(
+        "channel_map", filters=dict(node=node, bundle=bundle, logical=logical, offset=offset, limit=limit)
+    )
 
 
 @server.tool()

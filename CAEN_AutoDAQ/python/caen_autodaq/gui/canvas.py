@@ -4,11 +4,13 @@ import hashlib
 from pathlib import Path
 
 from labflow.topology import MONITORS, Instrument, Layout, read_json
+from labflow.wiring import banks
 from PySide6 import QtCore as C
 from PySide6 import QtGui as G
 from PySide6 import QtWidgets as W
 
 from ..storage import asjson
+from . import wiring_ui as wiring
 from . import workspace_ui as ui
 from .i18n import experiment_name, model_text, node_name, status_text, ui_text, warning_text
 
@@ -39,10 +41,10 @@ SIGNALS = dict(
 )
 
 
-def path(a, b):
+def path(a, b, bend=0):
     d = max(50, min(220, abs(b.x() - a.x()) * 0.55))
     line = G.QPainterPath(a)
-    line.cubicTo(a + C.QPointF(d, 0), b - C.QPointF(d, 0), b)
+    line.cubicTo(a + C.QPointF(d, bend), b + C.QPointF(-d, bend), b)
     return line
 
 
@@ -66,6 +68,7 @@ class PortItem(W.QGraphicsEllipseItem):
         self.setPos(x, y)
         self.key = card.uid, p.name
         self.port = p
+        self.bank = None
         self.setBrush(G.QColor(COLORS[p.signal]))
         self.setPen(G.QPen(G.QColor("white"), 2))
         self.setCursor(Qt.CrossCursor)
@@ -138,8 +141,23 @@ class Card(W.QGraphicsPathItem):
                 start += 16
         count = [0, 0]
         width = 226
-        used = {w.output for w in view.panel.graph.cables if w.source == n.id}
-        used.update(w.input for w in view.panel.graph.cables if w.target == n.id)
+        used = {w.output for w in view.visible if w.source == n.id}
+        used.update(w.input for w in view.visible if w.target == n.id)
+        if not self.photo:
+            pins_by_name = {p.name: p for p in model.ports}
+            for label, labels in banks(model).items():
+                pin = pins_by_name[labels[0]]
+                right = int(pin.direction == "out")
+                y = start + count[right] * 25
+                count[right] += 1
+                anchor = PortItem(self, pin, width if right else 0, y)
+                anchor.bank = label
+                view.bank_anchors[n.id, label] = anchor
+                anchor.setRect(-7, -5, 14, 10)
+                anchor.setToolTip(label + " · " + ", ".join(labels))
+                name = text(self, f"{label}  ×{len(labels)}", 14, y - 10, 96, ui.BLUE, 12, True)
+                if right:
+                    name.setX(width - 14 - name.boundingRect().width())
         compact = len(model.ports) > 8 and n.id not in view.panel.expanded
         for p in model.ports:
             right = int(p.direction == "out")
@@ -289,6 +307,46 @@ class CableItem(W.QGraphicsPathItem):
         return stroke.createStroke(self.path())
 
 
+class Folded(Card):
+    def __init__(self, view, group):
+        W.QGraphicsPathItem.__init__(self)
+        self.uid = group.id
+        self.view = view
+        self.photo = False
+        self.setFlags(
+            self.GraphicsItemFlag.ItemIsMovable
+            | self.GraphicsItemFlag.ItemIsSelectable
+            | self.GraphicsItemFlag.ItemSendsGeometryChanges
+        )
+        self.setCursor(Qt.OpenHandCursor)
+        nodes = [view.panel.graph.node(i) for i in group.members]
+        self.origin = C.QPointF(min(n.x for n in nodes), min(n.y for n in nodes))
+        self.setPos(self.origin)
+        self.setBrush(G.QColor("#eef4fe"))
+        box = G.QPainterPath()
+        box.addRoundedRect(0, 0, 226, 92, 8, 8)
+        self.setPath(box)
+        text(self, group.name, 14, 10, 200, ui.BLUE, 15, True)
+        text(
+            self,
+            wiring.t("组合", "Group")
+            + f"  ×{len(nodes)}    ·    "
+            + wiring.t("双击展开", "Double-click to expand"),
+            14,
+            36,
+            200,
+            size=11,
+        )
+        self.state = text(self, "", 14, 60, 200, size=12)
+        self.setToolTip("\n".join(n.name for n in nodes))
+        self.ready = True
+
+    def mouseDoubleClickEvent(self, event):
+        panel, key = self.view.panel, self.uid
+        C.QTimer.singleShot(0, panel, lambda: panel.apply("group", id=key, collapsed=False))
+        event.accept()
+
+
 class Library(W.QListWidget):
     def startDrag(self, actions):
         mime = C.QMimeData()
@@ -403,7 +461,20 @@ class View(W.QGraphicsView):
             self.temp.setZValue(-2)
             e.accept()
             return
+        if e.button() == Qt.LeftButton and e.modifiers() & Qt.ShiftModifier and not item:
+            self.setDragMode(self.DragMode.RubberBandDrag)
         super().mousePressEvent(e)
+
+    def mouseDoubleClickEvent(self, e):
+        item = self.hit(e)
+        if isinstance(item, CableCaption):
+            item = item.parentItem()
+        if isinstance(item, CableItem) and item.bundle:
+            key = item.bundle
+            C.QTimer.singleShot(0, self.panel, lambda: wiring.bundle(self.panel, key))
+            e.accept()
+            return
+        super().mouseDoubleClickEvent(e)
 
     def mouseMoveEvent(self, e):
         if self.pending:
@@ -420,13 +491,19 @@ class View(W.QGraphicsView):
             if isinstance(b, PortItem):
                 if a.port.direction == "in":
                     a, b = b, a
-                self.panel.apply(
-                    "wire", source=a.key[0], output=a.key[1], target=b.key[0], input=b.key[1]
-                )
+                if a.bank or b.bank:
+                    ends = ((a.key[0], a.bank), (b.key[0], b.bank))
+                    C.QTimer.singleShot(0, self.panel, lambda: wiring.bundle(self.panel, endpoints=ends))
+                else:
+                    self.panel.apply(
+                        "wire", source=a.key[0], output=a.key[1], target=b.key[0], input=b.key[1]
+                    )
             else:
                 self.panel.message(ui_text("请将连线拖到端口圆点上"))
             return
         super().mouseReleaseEvent(e)
+        if self.dragMode() == self.DragMode.RubberBandDrag:
+            self.setDragMode(self.DragMode.ScrollHandDrag)
 
     def keyPressEvent(self, e):
         if e.key() == Qt.Key_Delete:
@@ -439,47 +516,128 @@ class View(W.QGraphicsView):
         self.scene().clear()
         self.cards = {}
         self.ports = {}
+        self.bank_anchors = {}
         self.wires = {}
         g = self.panel.graph
+        bundles = g.bundles
+        self.hidden = {k: r.id for r in g.groups if r.collapsed for k in r.members}
+        self.visible = [
+            w
+            for w in g.cables
+            if (not w.bundle or w.bundle in self.panel.open_bundles or bundles[w.bundle][0].id == w.id)
+            and not (w.source in self.hidden and self.hidden[w.source] == self.hidden.get(w.target))
+        ]
         for n in g.nodes:
-            self.cards[n.id] = card = Card(self, n, g.catalog[n.kind])
-            self.scene().addItem(card)
+            if n.id not in self.hidden:
+                self.cards[n.id] = card = Card(self, n, g.catalog[n.kind])
+                self.scene().addItem(card)
+        self.frames = []
+        for group in g.groups:
+            if group.collapsed:
+                self.cards[group.id] = card = Folded(self, group)
+                self.scene().addItem(card)
+        for group in [r for r in g.groups if not r.collapsed] + [
+            r for r in g.relations if r.type == "synchronized"
+        ]:
+            sync = hasattr(group, "type")
+            color = "#277d73" if sync else ui.BLUE
+            frame = self.scene().addRect(C.QRectF(), G.QPen(G.QColor(color), 1.4, Qt.DashLine))
+            frame.setZValue(-3)
+            frame.setAcceptedMouseButtons(Qt.NoButton)
+            caption = text(
+                frame,
+                (wiring.t("同步声明 · ", "SYNC declaration · ") if sync else "") + group.name,
+                9,
+                4,
+                300,
+                color,
+                12,
+                True,
+            )
+            self.frames.append((frame, group, caption))
         warnings = g.warnings
-        for w in g.cables:
-            self.wires[w.id] = wire = CableItem(w, COLORS[g.port(w.source, w.output).signal])
-            if self.cards[w.source].photo or self.cards[w.target].photo:
-                wire.setZValue(1)
-            if g.port(w.source, w.output).signal == "data":
+        for w in self.visible:
+            closed = w.bundle and w.bundle not in self.panel.open_bundles
+            rows = bundles[w.bundle] if closed else [w]
+            color = COLORS[g.port(w.source, w.output).signal]
+            self.wires[w.id] = wire = CableItem(w, color)
+            wire.bundle = w.bundle
+            wire.ends = {}
+            if closed:
+                for key, attr in ((w.source, "output"), (w.target, "input")):
+                    pins = {getattr(row, attr) for row in rows}
+                    groups = banks(g.catalog[g.node(key).kind])
+                    for label, labels in groups.items():
+                        if pins.issubset(labels) and (key, label) in self.bank_anchors:
+                            wire.ends[key, attr] = self.bank_anchors[key, label]
+                            break
+                wire.uid = w.bundle
+                self.wires[w.bundle] = wire
+                wire.caption.setText(f"{w.name[:16]} ×{len(rows)}")
+                wire.setPen(G.QPen(G.QColor(color), 5))
+                wire.setToolTip("\n".join(f"{v.output} → {v.input}" for v in rows))
+            elif g.port(w.source, w.output).signal == "data":
                 wire.setPen(G.QPen(G.QColor("#258941"), 2, Qt.DashLine))
-            if w.id in warnings:
-                wire.setPen(G.QPen(G.QColor("#c47813"), 3, Qt.DashLine))
-                wire.setToolTip("⚠ " + " · ".join(warnings[w.id]))
+            if any(self.cards[self.hidden.get(k, k)].photo for k in (w.source, w.target)):
+                wire.setZValue(1)
+            issues = {err for v in rows for err in warnings.get(v.id, [])}
+            if issues:
+                wire.setPen(G.QPen(G.QColor("#c47813"), 5 if closed else 3, Qt.DashLine))
+                wire.setToolTip("⚠ " + " · ".join(sorted(issues)))
             self.scene().addItem(wire)
         self.lines()
         self.panel.sync()
 
     def lines(self):
-        for w in self.panel.graph.cables:
+        def position(edge, key, pin, right):
+            anchor = edge.ends.get((key, "output" if right else "input"))
+            if anchor:
+                return anchor.scenePos()
+            if key in self.hidden:
+                return self.cards[self.hidden[key]].mapToScene(C.QPointF(226 if right else 0, 47))
+            return self.ports[key, pin].scenePos()
+
+        for frame, group, caption in self.frames:
+            rect = C.QRectF()
+            for k in group.members:
+                rect = rect.united(self.cards[self.hidden.get(k, k)].sceneBoundingRect())
+            pad = 32 if hasattr(group, "type") else 12
+            rect = rect.adjusted(-pad, -pad * 1.5 - 12, pad, pad)
+            frame.setRect(rect)
+            caption.setPos(rect.topLeft() + C.QPointF(8, 4))
+        # Separate bundles sharing both visual anchors when several devices collapse.
+        routes = {}
+        for w in self.visible:
             edge = self.wires[w.id]
-            curve = path(
-                self.ports[w.source, w.output].scenePos(), self.ports[w.target, w.input].scenePos()
-            )
-            edge.setPath(curve)
-            middle = curve.pointAtPercent(0.5)
-            edge.caption.setPos(
-                middle.x() - edge.caption.boundingRect().width() / 2,
-                middle.y() - edge.caption.boundingRect().height() / 2,
-            )
+            start = position(edge, w.source, w.output, True)
+            end = position(edge, w.target, w.input, False)
+            routes.setdefault((start.x(), start.y(), end.x(), end.y()), []).append(edge)
+        for (x, y, u, v), edges in routes.items():
+            for i, edge in enumerate(edges):
+                bend = (i - (len(edges) - 1) / 2) * min(36, 640 / len(edges))
+                curve = path(C.QPointF(x, y), C.QPointF(u, v), bend)
+                edge.setPath(curve)
+                middle = curve.pointAtPercent(0.5)
+                edge.caption.setPos(
+                    middle.x() - edge.caption.boundingRect().width() / 2,
+                    middle.y() - edge.caption.boundingRect().height() / 2,
+                )
 
     def finish_move(self):
         data = self.panel.graph.model_dump()
         for n in data["nodes"]:
-            p = self.cards[n["id"]].pos()
+            if n["id"] in self.hidden:
+                proxy = self.cards[self.hidden[n["id"]]]
+                p = C.QPointF(n["x"], n["y"]) + proxy.pos() - proxy.origin
+            else:
+                p = self.cards[n["id"]].pos()
             n.update(x=p.x(), y=p.y())
         try:
             g = Layout.model_validate(data)
             if g != self.panel.graph:
                 self.panel.commit(g, ui_text("移动节点"), render=False)
+                for key in set(self.hidden.values()):
+                    self.cards[key].origin = self.cards[key].pos()
         except ValueError as exc:
             self.panel.message(str(exc))
             C.QTimer.singleShot(0, self.render_graph)
@@ -491,6 +649,7 @@ class Canvas(W.QWidget):
         self.host = host
         self.graph = Layout()
         self.expanded = set()
+        self.open_bundles = set()
         self.sides = {}
         self.bindings = {}
         self.dirty = False
@@ -560,8 +719,10 @@ class Canvas(W.QWidget):
         self.count.setToolTip(
             "\n".join(f"{k} · {', '.join(warning_text(x) for x in v)}" for k, v in warnings.items())
         )
+        grouped = {}
         for n in g.nodes:
-            card = self.view.cards[n.id]
+            folded = self.view.hidden.get(n.id)
+            card = self.view.cards[folded or n.id]
             status = self.status(n)
             link = self.host.service_state.get("links", {}).get(self.link_id(n), {})
             from labflow.panels import current_observation
@@ -571,6 +732,13 @@ class Canvas(W.QWidget):
             )
             out = link.get("output") or {}
             phase = out.get("phase", "")
+            if folded:
+                info = grouped.setdefault(folded, [])
+                if alarm or link.get("state") == "unknown":
+                    info.append("ALARM")
+                elif phase and phase != "off":
+                    info.append(phase.upper())
+                continue
             suffix = " · ALARM" if alarm else (" · " + phase.upper() if phase else "")
             card.state.setText(status_text(status) + suffix)
             card.state.setBrush(
@@ -583,6 +751,10 @@ class Canvas(W.QWidget):
                 )
             )
 
+        for key, info in grouped.items():
+            state = self.view.cards[key].state
+            state.setText("ALARM" if "ALARM" in info else " · ".join(sorted(set(info))))
+            state.setBrush(G.QColor("#ba3030" if "ALARM" in info else "#167456"))
         self.sync_readings()
 
     def sync_readings(self):
@@ -719,7 +891,7 @@ class Canvas(W.QWidget):
                     "update": ui_text("已更新属性"),
                     "title": ui_text("实验改名"),
                     "import": ui_text("已导入仪器"),
-                }[op],
+                }.get(op, wiring.t("画布已更新", "Canvas updated")),
             )
             self.focus(key, False)
             return key
@@ -753,7 +925,11 @@ class Canvas(W.QWidget):
         return items[0].uid if len(items) == 1 else None
 
     def focus(self, key, center=True):
-        obj = self.view.cards.get(key) or self.view.wires.get(key)
+        obj = self.view.cards.get(self.view.hidden.get(key, key)) or self.view.wires.get(key)
+        if not obj:
+            cable = next((w for w in self.graph.cables if w.id == key), None)
+            if cable:
+                obj = self.view.wires.get(cable.bundle)
         if obj:
             self.view.scene().clearSelection()
             obj.setSelected(True)
@@ -846,6 +1022,16 @@ class Canvas(W.QWidget):
         uid = self.selected()
         if not uid:
             return
+        if uid in self.graph.bundles:
+            if (
+                W.QMessageBox.question(
+                    self,
+                    wiring.t("移除线束", "Remove bundle"),
+                    wiring.t("移除整条线束？", "Remove the whole bundle?"),
+                )
+                != W.QMessageBox.Yes
+            ):
+                return
         if any(uid in (w.source, w.target) for w in self.graph.cables):
             if (
                 W.QMessageBox.question(self, ui_text("删除节点"), ui_text("同时移除关联接线？"))
@@ -856,9 +1042,15 @@ class Canvas(W.QWidget):
 
     def edit(self):
         uid = self.selected()
+        if uid in self.graph.bundles:
+            return wiring.bundle(self, uid)
+        if any(row.id == uid for row in self.graph.groups):
+            return wiring.members(self, "group", uid)
         for obj in [*self.graph.nodes, *self.graph.cables]:
             if obj.id != uid:
                 continue
+            if hasattr(obj, "logical"):
+                return wiring.single(self, obj)
             name, ok = W.QInputDialog.getText(self, ui_text("属性"), ui_text("名称"), text=obj.name)
             if not ok:
                 return
@@ -1036,6 +1228,7 @@ class Canvas(W.QWidget):
             self.host.space.last = journal.latest
             self.filename = None if snapshot else path
             self.expanded.clear()
+            self.open_bundles.clear()
             self.history.clear()
             self.bindings.clear()
             self.tek_status = {"state": "idle"}
@@ -1063,8 +1256,8 @@ class Canvas(W.QWidget):
             box = W.QMessageBox(self)
             box.setWindowTitle(title)
             box.setTextFormat(Qt.PlainText)
-            if title == ui_text("确认建立实验记录") and (len(detail) > 400 or detail.count("\n") > 10):
-                box.setText(ui_text("请核对完整计划和条件。建立记录不会启动设备。"))
+            if len(detail) > 400 or detail.count("\n") > 10:
+                box.setText(title)
                 preview = W.QPlainTextEdit()
                 preview.setReadOnly(True)
                 preview.setPlainText(detail)
@@ -1103,20 +1296,43 @@ class Canvas(W.QWidget):
             self.check_edit()
             if not self.host.supervised.isChecked():
                 raise PermissionError(ui_text("需要桌面监督模式"))
-            if op not in ("add", "wire", "update", "remove", "title", "parameters", "context"):
-                raise ValueError(ui_text("不支持该编辑"))
-            graph, key = self.graph.edit(op, installed=self.models(), **params)
+            from labflow.wiring import edits
+
+            graph, keys = edits(self.graph, op, params, self.models())
+            key = keys[-1]
+            warnings = graph.warnings
+            changed = set(keys)
+            preview = []
+            for row in graph.cables:
+                if row.bundle in changed or row.id in changed:
+                    start = graph.node(row.source).name
+                    end = graph.node(row.target).name
+                    preview.append(
+                        f"{start}.{row.output} → {end}.{row.input}  [{row.logical or '—'}]"
+                        + ("  ×" if row.excluded else "")
+                        + ("  ⚠ " + " · ".join(warnings[row.id]) if row.id in warnings else "")
+                    )
             self.approve(
                 ui_text("确认 AI 编辑"),
                 ui_text("实验 {}\n{}   {}\n仅修改画布。移除节点将同时移除关联接线。").format(
                     self.graph.name, op, asjson(params)
-                ),
+                )
+                + "\n"
+                + "\n".join(preview),
             )
+            if msg["revision"] != self.revision():
+                raise ValueError(ui_text("画布已变化，请重新读取"))
             self.commit(graph, ui_text("AI · 画布已更新 · ") + op)
             self.host.show()
             self.host.raise_()
             self.focus(key)
-            return dict(id=key, revision=self.revision(), warnings=self.graph.warnings)
+            return dict(
+                id=key,
+                ids=keys,
+                revision=self.revision(),
+                warnings=dict(list(warnings.items())[:20]),
+                warning_count=len(warnings),
+            )
         node = self.graph.node(msg["node"])
         serial = self.bindings.get(node.id)
         if node.kind in self.host.disabled:

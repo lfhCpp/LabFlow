@@ -353,6 +353,24 @@ class Workspace:
         for d in ("Raw", "Analysis", "Figures", "Report", "Metadata", "Logs"):
             (folder / d).mkdir()
         save(folder / "Metadata" / "context.json", snapshot)
+        layout = snapshot["layout"]
+        if (
+            layout.get("relations")
+            or layout.get("groups")
+            or any(w.get("bundle") or w.get("logical") or w.get("excluded") for w in layout["cables"])
+        ):
+            save(
+                folder / "Metadata" / "channel_map.json",
+                dict(
+                    revision=snapshot["revision"],
+                    nodes=layout["nodes"],
+                    bindings=snapshot.get("bindings", {}),
+                    cables=layout["cables"],
+                    groups=layout.get("groups", []),
+                    relations=layout.get("relations", []),
+                    source="declared",
+                ),
+            )
         from .evidence import sha
 
         record = dict(

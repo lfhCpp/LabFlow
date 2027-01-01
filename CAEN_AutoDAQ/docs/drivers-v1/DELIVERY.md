@@ -1,5 +1,7 @@
 # 插件交付清单 / Plugin delivery checklist
 
+[端口组、线束、逻辑通道和实验关系 / Multi-channel wiring](WIRING.md)
+
 [仪器检索、实验范围与返回预算 / Catalog and scope](CATALOG.md)
 
 [持续输出、条件等待和电流告警 / Maintained outputs and alerts](SUSTAINED.md)

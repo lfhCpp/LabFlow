@@ -122,6 +122,45 @@ def test_canvas_desktop(tmp_path, monkeypatch):
             timer.timeout.connect(approve)
             timer.start(30)
             try:
+                # Exercise the production stdio + review path for metadata only.
+                info = await invoke("channel_map", node="daq")
+                assert len(info["port_groups"]["CH"]) == 32
+                changed = await invoke(
+                    "edit_experiment",
+                    revision=info["revision"],
+                    operation="batch",
+                    params=dict(
+                        steps=[
+                            dict(
+                                operation="bundle",
+                                params=dict(
+                                    source="afg",
+                                    target="daq",
+                                    outputs=["CH1", "CH2"],
+                                    inputs="CH[1:3]",
+                                    logical_start=40,
+                                ),
+                            ),
+                            dict(operation="group", params=dict(name="test", members=["det", "pre"])),
+                            dict(
+                                operation="relation",
+                                params=dict(type="monitor_only", name="observe", members=["osc"]),
+                            ),
+                        ]
+                    ),
+                )
+                assert len(changed["ids"]) == 3
+                wires = await invoke("channel_map", bundle=changed["ids"][0])
+                assert wires["rows"][1]["logical"] == "41" and wires["revision"] == changed["revision"]
+                await invoke(
+                    "edit_experiment",
+                    True,
+                    revision=info["revision"],
+                    operation="remove",
+                    params=dict(id="osc"),
+                )
+                panel.undo()
+                assert panel.revision() == rev
                 offline = await invoke("discover_connections")
                 assert "supply" in offline["instruments"]
                 doc = read_json(
