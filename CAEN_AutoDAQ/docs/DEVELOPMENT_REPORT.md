@@ -83,3 +83,8 @@ Ubuntu 离线回归 130 项通过，53 项按条件跳过。Qt 离屏桌面和�
 ## LabFlow 0.16.0
 
 实验规划和决策交给外部 Agent。移除目标关键词、问题模板、自动步骤合成及两段式规划工具。统一使用 create_run 和桌面确认，保留旧快照可读性。新增[交接、驱动检查与波形窗口](PLANNING.md)。两次独立的本地 stdio MCP 会话先后提交和查询同一桌面作业，使用历史归档验证。文件拷贝复核只检查记录与快照，不恢复设备权限。未连接硬件、未中断真实采集、未进行第三方模型或真实 Codex 对话联调。
+
+
+## Protocol 23 · Bias adjustment
+
+N1419, N1470, N1471 and MHV-4 implement supervised hv_adjust and direction-dependent ramp deadlines. Offline policy, plugin and schema checks only. Live changes, timing, firmware replies, protection and discharge remain unverified. See [contract](drivers-v1/SUSTAINED.md) and [acceptance](ACCEPTANCE.md).

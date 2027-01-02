@@ -103,8 +103,8 @@ class TekControl(C.QObject):
         from labflow.detectors import constraints, guarded
 
         if guarded(driver, op):
-            if self.host.service_state.get("protocol", 0) < 22:
-                raise PermissionError(ui_text("当前高压保护需要设备服务协议 22，请在空闲时重启服务"))
+            if self.host.service_state.get("protocol", 0) < 23:
+                raise PermissionError(ui_text("当前高压保护需要设备服务协议 23，请在空闲时重启服务"))
             constraints(self.canvas.graph, node.id, op, params, automatic=actor == "AI")
         self.canvas.approve(
             actor + ui_text(" · 访问仪器"),

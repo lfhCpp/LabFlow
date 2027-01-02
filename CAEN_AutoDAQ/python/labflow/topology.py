@@ -87,7 +87,7 @@ class N14Spec(Record):
 
 
 class ActionPolicy(Record):
-    lifecycle: Literal["single", "maintained"] = Field(
+    lifecycle: Literal["single", "maintained", "adjust"] = Field(
         default="single", exclude_if=lambda x: x == "single"
     )
     effect: Literal["read", "capture", "configure", "output"]
@@ -99,7 +99,7 @@ class ActionPolicy(Record):
 
     @model_validator(mode="after")
     def valid(self):
-        if self.lifecycle == "maintained" and (self.effect != "output" or self.settling_s):
+        if self.lifecycle in ("maintained", "adjust") and (self.effect != "output" or self.settling_s):
             raise ValueError("Maintained outputs need output policy and live stability checks")
         if not self.conditions or (self.effect in ("configure", "output") and self.readback != "verify"):
             raise ValueError("Changing operations require explicit conditions and verification")
@@ -136,6 +136,8 @@ class Operation(Record):
                     raise ValueError("Require bounded duration and stability in seconds")
         if self.policy and self.policy.effect in ("configure", "output"):
             for p in self.parameters:
+                if p.type == "text" and self.policy.lifecycle == "adjust" and p.key == "output_id":
+                    continue
                 if p.type == "text" or (
                     p.type in ("number", "integer")
                     and (not p.unit or p.minimum is None or p.maximum is None)
@@ -295,6 +297,22 @@ class Instrument(Record):
                 - {"events", "rows", "stage", "seconds", "mean_rate", "event_unit"}
             ):
                 raise ValueError("Invalid acquisition fields")
+        for key, op in self.operations.items():
+            if op.policy and op.policy.lifecycle == "adjust":
+                enable = self.operations.get("hv_enable")
+                if (
+                    key != "hv_adjust"
+                    or self.role not in ("n14xx", "mhv4")
+                    or not enable
+                    or not enable.policy
+                    or enable.policy.lifecycle != "maintained"
+                    or {a.key: a.type for a in op.parameters if a.required}
+                    != dict(channel="integer", voltage_v="number", output_id="text", step="integer")
+                    or len(op.parameters) != 4
+                ):
+                    raise ValueError(
+                        "Adjustment requires a maintained HV owner and exact step parameters"
+                    )
         if any(op.policy and op.policy.lifecycle == "maintained" for op in self.operations.values()):
             if (
                 not self.monitor

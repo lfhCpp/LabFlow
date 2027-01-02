@@ -25,6 +25,8 @@ def reviewed(
 
         check_readback(action, params, review["channels"], before)
         plan["detector_review"] = review
+    if action == "hv_enable":
+        cancel.expected_settings = deepcopy(before)
     if policy:
         plan["policy"] = policy.model_dump()
     _check_cancel(cancel)
@@ -46,7 +48,8 @@ def reviewed(
                         raise InterruptedError("Cancelled during settling")
                     observed = snapshot()
                     _log(log, "readback", settings=observed)
-                    if module.verify(action, deepcopy(params), deepcopy(before), observed) is not True:
+                    expected = cancel.expected_settings if action == "hv_enable" else before
+                    if module.verify(action, deepcopy(params), deepcopy(expected), observed) is not True:
                         raise RuntimeError("Action readback mismatch")
             finally:
                 try:

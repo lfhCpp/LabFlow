@@ -286,7 +286,7 @@ def summary(scope=None):
         supervised_outputs={
             k: {
                 field: v["output"].get(field)
-                for field in ("id", "phase", "channel", "remaining_s", "last_warning")
+                for field in ("id", "phase", "channel", "step", "target_v", "remaining_s", "last_warning")
             }
             for k, v in service["links"].items()
             if v["root"] == str(folder)
@@ -327,7 +327,11 @@ def wait(cursor="", timeout_s=20, device="", include_changes=False, condition=No
         kind = condition.get("state")
         if kind in ("stable", "off"):
             if (
-                set(condition) != {"state", "output_id"}
+                set(condition) - {"step"} != {"state", "output_id"}
+                or (
+                    "step" in condition
+                    and (kind != "stable" or type(condition["step"]) is not int or condition["step"] < 0)
+                )
                 or not device
                 or not isinstance(condition["output_id"], str)
                 or not condition["output_id"]
@@ -374,7 +378,13 @@ def wait(cursor="", timeout_s=20, device="", include_changes=False, condition=No
                     return dict(page, matched=False, reason="output_unavailable")
                 if row["phase"] == "off":
                     return dict(page, matched=kind == "off", reason="off", output=row)
-                if row["phase"] == "stable" and kind == "stable":
+                if kind == "stable" and row.get("step", 0) > condition.get("step", 0):
+                    return dict(page, matched=False, reason="step_changed", output=row)
+                if (
+                    row["phase"] == "stable"
+                    and kind == "stable"
+                    and row.get("step", 0) == condition.get("step", 0)
+                ):
                     from .panels import current_observation
 
                     if current_observation(link):

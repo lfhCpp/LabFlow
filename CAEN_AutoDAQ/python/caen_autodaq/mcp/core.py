@@ -252,7 +252,7 @@ async def wait_for_event(
     condition: dict | None = None,
     workspace: bool = False,
 ) -> dict:
-    """Wait 0..60s from a fresh cursor. Default canvas or explicit device/workspace. Conditions {state:stable|off, output_id} with device, {state:events, minimum} DT5740 raw counts or {state:alert}. Any device alert interrupts. Check reason and matched."""
+    """Wait 0..60s from a fresh cursor. Default canvas or explicit device/workspace. Conditions {state:stable, output_id, step} (initial step 0), {state:off, output_id} with device, {state:events, minimum} DT5740 raw counts or {state:alert}. Any device alert interrupts. Check reason and matched."""
     scope = (
         set()
         if condition == {"state": "alert"}

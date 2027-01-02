@@ -2,7 +2,7 @@
   "version": 1,
   "id": "n1470",
   "name": "CAEN N1470",
-  "revision": 4,
+  "revision": 5,
   "adapter": "plugin",
   "capabilities": [
     "identify",
@@ -48,7 +48,7 @@
   ],
   "unknowns": [
     "Verify board address, firmware and load limits / 核实板址、固件与负载限制",
-    "missing: No latched ON, live setpoint changes, interlock edits or alarm clear"
+    "missing: No latched ON, interlock edits or alarm clear. Verify live adjustment and PDWN RAMP on hardware."
   ],
   "n14xx": {
     "channels": 4,
@@ -370,6 +370,51 @@
         "recovery": "off",
         "retry": "never",
         "lifecycle": "maintained"
+      }
+    },
+    "hv_adjust": {
+      "label": "带电调压 / Adjust live bias",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 0,
+          "maximum": 3,
+          "required": true
+        },
+        {
+          "key": "voltage_v",
+          "type": "number",
+          "label": "voltage_v",
+          "unit": "V",
+          "minimum": 0.1,
+          "maximum": 8000,
+          "required": true
+        },
+        {
+          "key": "output_id",
+          "label": "Output ID",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "step",
+          "label": "Current step",
+          "type": "integer",
+          "unit": "index",
+          "minimum": 0,
+          "maximum": 1000000,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "output",
+        "lifecycle": "adjust",
+        "readback": "verify",
+        "recovery": "off",
+        "conditions": "仅限本次稳定输出，停止采集，逐点确认，不续期。Stable session only. Stop capture. Approve each step. No extension."
       }
     }
   }

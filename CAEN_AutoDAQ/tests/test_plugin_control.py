@@ -15,7 +15,7 @@ from labflow.topology import LIBRARY, SEEDS
 def test_bias_operations(key):
     model = LIBRARY[key]
     plugin, _ = plugins.load_reviewed(SEEDS.parent, model)
-    assert capability_report(model)["by_effect"]["output"] == ["hv_hold", "hv_enable"]
+    assert capability_report(model)["by_effect"]["output"] == ["hv_hold", "hv_enable", "hv_adjust"]
     assert model.operations["hv_hold"].policy.recovery == "off"
     assert callable(plugin.cleanup) and callable(plugin.verify_off)
     for name, op in model.operations.items():
@@ -106,3 +106,18 @@ def test_digitizer_bounds():
                 m.operations["enable_channel"].check(dict(channel=64, value=True))
     with pytest.raises(ValueError):
         LIBRARY["dt5740"].operations["set_group_mask"].check(dict(value=0))
+
+
+def test_live_adjustment_policy_math():
+    # Input bounds only. No transport, simulated board or measurement.
+    p = SimpleNamespace(model="N1470")
+    bounds = dict(limits=dict(voltage_v=201), MAXV=200, RUP=1, RDW=2)
+    assert hv.adjustment_plan(p, bounds, 100, 200, 150, 3) == 125
+    assert hv.adjustment_plan(p, bounds, 200, 100, 150, 3) == 65
+    for target in (100.1, 200.2, 0):
+        with pytest.raises(PermissionError):
+            hv.adjustment_plan(p, bounds, 100, target, 150, 3)
+    limits = dict(limits=dict(voltage_v=200), limit_v=201, speed=5)
+    assert mhv.adjustment_plan(None, limits, 50, 200, 40, 3) == 41
+    with pytest.raises(PermissionError):
+        mhv.adjustment_plan(None, limits, 50, 201, 40, 3)

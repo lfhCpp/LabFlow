@@ -95,8 +95,8 @@ def link(key, connect, plan=None):
         plan = plan or connection_plan(key)
 
         state = ensure()
-        if plan["model"].get("interface") in ("n14xx", "mhv4") and state.get("protocol", 0) < 22:
-            raise RuntimeError("Restart idle service for detector protection (protocol 22)")
+        if plan["model"].get("interface") in ("n14xx", "mhv4") and state.get("protocol", 0) < 23:
+            raise RuntimeError("Restart idle service for detector protection (protocol 23)")
         if (
             any(
                 op.get("policy", {}).get("lifecycle") == "maintained"

@@ -438,7 +438,8 @@
           "default": "single",
           "enum": [
             "single",
-            "maintained"
+            "maintained",
+            "adjust"
           ],
           "title": "Lifecycle",
           "type": "string"

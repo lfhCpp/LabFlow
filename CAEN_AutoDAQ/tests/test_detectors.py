@@ -184,3 +184,20 @@ def test_preset_discovery(tmp_path, monkeypatch):
     link.symlink_to(link.parent / "Si-01.json")
     with pytest.raises(ValueError):
         d.presets(ws.path, "linked")
+
+
+@pytest.mark.parametrize("board", ["n1419", "n1470", "n1471", "mhv4"])
+def test_live_bias_requires_original_limits(board):
+    g, src, _ = wiring(board=board)
+    old = d.constraints(
+        g, src, "hv_enable", dict(channel=0, seconds=30, stable_s=3, voltage_v=1, current_ua=1)
+    )
+    point = dict(channel=0, voltage_v=4, step=0, output_id="a" * 32)
+    assert d.constraints(g, src, "hv_adjust", point) == old
+    for change in (dict(voltage_v=4.01), dict(voltage_v=0), dict(channel=1)):
+        with pytest.raises(PermissionError):
+            d.constraints(g, src, "hv_adjust", dict(point, **change))
+    empty, uid = Layout().edit("add", kind=board, x=0, y=0)
+    for automatic in (False, True):
+        with pytest.raises(PermissionError):
+            d.constraints(empty, uid, "hv_adjust", point, automatic=automatic)

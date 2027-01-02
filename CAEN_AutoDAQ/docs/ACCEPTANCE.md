@@ -54,3 +54,10 @@ Copy this form locally per device, firmware and setup. Define limits and toleran
 - [ ] A6–A7 Check cancellation, loss of communication and recovery only under approved safe conditions. Never disconnect energized equipment to induce faults. Verify alerts, no blind retries, physical output state and final stop receipts independently.
 - [ ] B1 Compare generator settings with scope frames against agreed limits. B2 Correlate confirmed stable HV readings with each acquisition, spectrum and fit uncertainty. B3 Require independent DAQ timing evidence, offsets, drift and missing or duplicate counts. B4 Reopen the archive and verify provenance, mapping and agent handoff without replay.
 - [ ] C Sign off only the tested scope. Record exclusions, unresolved issues, retest conditions, final physical state and handoff owner. Keep private evidence outside Git.
+
+
+## 受管偏压逐点调整 / Supervised bias acceptance · 23
+
+- [ ] 逐型号记录序列号、固件、适用手册、硬件限压和独立关断。由具备资质的人员按实验室批准流程使用合适测试负载和独立测量设备，先确认 ON 改压与实际斜率。未完成前不接探测器。
+- [ ] 核对首点、上调、下调和最终关断，记录实测斜率、稳定等待、两次采集间隔、关断回读和日志。验证超过原 15 秒行程及降压途中正常释放。确认 CAEN 的 PDWN 和状态位或 MHV-4 的显式 ON/OFF、工程单位和温补状态。
+- [ ] 离线核对越界、过期点号、错误通道、取消和授权不足被拒绝。确认调压不延长会话，采集期间不调压，稳定后才可申请新采集。禁止人为制造带电故障。

@@ -130,7 +130,7 @@ def test_core_desktop(tmp_path, monkeypatch, archive):
                 "contract"
             ]["readback"] == "verify"
             hv = await call("get_capabilities", dict(instrument="n1419"))
-            assert hv["capability_report"]["by_effect"]["output"] == ["hv_hold", "hv_enable"]
+            assert hv["capability_report"]["by_effect"]["output"] == ["hv_hold", "hv_enable", "hv_adjust"]
             assert hv["actions"]["hv_voltage"]["approval"] == "operator"
             state = await call("get_state", {})
             page = await call(

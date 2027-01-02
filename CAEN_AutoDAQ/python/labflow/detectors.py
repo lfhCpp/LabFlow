@@ -186,7 +186,7 @@ def guarded(role, action):
 def constraints(graph, uid, action, params, *, automatic=True):
     # Preserve manual, supervised operation on benches with no detector.
     if not any(n.kind in KINDS or n.kind == "detector" for n in graph.nodes):
-        if automatic and action in ("hv_hold", "hv_enable"):
+        if action == "hv_adjust" or (automatic and action in ("hv_hold", "hv_enable")):
             raise PermissionError("自动加压需直接连接探测器 / Automatic bias requires a wired detector")
         return {}
     if action == "hv_ramp":
@@ -197,7 +197,9 @@ def constraints(graph, uid, action, params, *, automatic=True):
         channels = [params["channel"]]
     limits = {str(ch): channel_guard(graph, uid, ch) for ch in channels}
     for lim in limits.values():
-        if action in FIELDS:
+        if action == "hv_adjust":
+            ok = 0 < params["voltage_v"] <= lim["max_voltage_v"]
+        elif action in FIELDS:
             ok = params["value"] <= lim[FIELDS[action]]
         elif action == "hv_ramp":
             ok = params["speed"] <= min(lim["ramp_up_v_s"], lim["ramp_down_v_s"])

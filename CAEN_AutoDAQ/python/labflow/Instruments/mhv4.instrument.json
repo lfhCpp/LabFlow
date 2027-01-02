@@ -2,7 +2,7 @@
   "version": 1,
   "id": "mhv4",
   "name": "mesytec MHV-4",
-  "revision": 3,
+  "revision": 4,
   "adapter": "plugin",
   "capabilities": [
     "identify",
@@ -372,6 +372,51 @@
         "recovery": "off",
         "retry": "never",
         "lifecycle": "maintained"
+      }
+    },
+    "hv_adjust": {
+      "label": "带电调压 / Adjust live bias",
+      "parameters": [
+        {
+          "key": "channel",
+          "type": "integer",
+          "label": "channel",
+          "unit": "CH",
+          "minimum": 0,
+          "maximum": 3,
+          "required": true
+        },
+        {
+          "key": "voltage_v",
+          "type": "number",
+          "label": "voltage_v",
+          "unit": "V",
+          "minimum": 0.1,
+          "maximum": 800,
+          "required": true
+        },
+        {
+          "key": "output_id",
+          "label": "Output ID",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "step",
+          "label": "Current step",
+          "type": "integer",
+          "unit": "index",
+          "minimum": 0,
+          "maximum": 1000000,
+          "required": true
+        }
+      ],
+      "policy": {
+        "effect": "output",
+        "lifecycle": "adjust",
+        "readback": "verify",
+        "recovery": "off",
+        "conditions": "仅限本次稳定输出，停止采集，逐点确认，不续期。Stable session only. Stop capture. Approve each step. No extension."
       }
     }
   }

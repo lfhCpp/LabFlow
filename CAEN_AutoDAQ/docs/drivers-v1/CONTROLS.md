@@ -1,4 +1,4 @@
-# 插件控制交付报告 / Plugin controls · protocol 21
+# 插件控制交付报告 / Plugin controls · protocol 23
 
 [持续输出、条件等待和电流告警 / Maintained outputs and alerts](SUSTAINED.md)
 
@@ -7,7 +7,7 @@
 ## 使用和验收
 
 - Ubuntu 在仓库根目录运行 `./LabFlow`。DT5740 新设置需重新运行 `bash CAEN_AutoDAQ/scripts/build.sh`，要求安装厂商 SDK 与开发依赖。老服务须先确认无任务、无连接再停止。首次打开根目录会按程序内置摘要升级未修改的上一版脚本与定义，已改文件、删除项和旧画布保留。修改过的驱动需重新审查。旧节点如与新版不同，请重新添加和绑定。
-- 在连接管理中保存实际型号、端点、序列号、固件和限值。连接时只识别。双击节点，在控制页选择动作。每次变更需桌面监督与现场确认。后台只监测，画布示数来自原有通道读数。画布接线警告和可编辑参数没有保护作用。
+- 在连接管理中保存实际型号、端点、序列号、固件和限值。连接时只识别。双击节点，在控制页选择动作。每次变更需桌面监督与现场确认。后台只监测，画布示数来自原有通道读数。普通接线警告不代替保护。高压写入另受[探测器保护](DETECTORS.md)约束。
 - MCP 先读 get_context 与 get_capabilities(instrument=型号ID)，再用 execute 传入 node、revision、action、params。通过 get_state(task=true) 查询结果。返回 running 仅表示受理。按动作查看 contract、limits、capability_report 和 unknowns。现场批准后再次检查身份与设置，操作记录保存于本次 Raw 动作目录的 audit.jsonl。参数修改保留，部分写入失败不自动恢复。超时不重发，核对现场、待处理记录和读回。权限、绑定、脚本信任与实测验收分别判断。
 - 以下范围是软件输入边界。实际可用值还受通道数、量程、固件、硬件步进和用户限值限制。人工核对独立保护、联锁、负载与通道极性。旧 hv_hold 的保持计时不含爬升、串口延迟与关断时间。异常或取消时程序尝试关断已开启的受控输出，失联、进程退出或硬件故障可能使输出保持。务必现场值守并具备独立断电手段。GUI 取消不等于急停。
 
@@ -17,11 +17,11 @@
 
 | 型号、脚本及依据 | 已实现 | 限制与缺口 |
 |---|---|---|
-| CAEN N1419、N1470、N1471 · caen_n14xx.py · USB VCP · [N1419 rev.5 pp.32–34](https://www2.ph.ed.ac.uk/~td/DSSD/Information/N1419_rev5.pdf#page=32)、[N1470 rev.18 pp.31–33](https://mobydick.mib.infn.it/brofferio/didattica/datasheet/caen_N1470_rev18.pdf#page=31)、[N1471 rev.25](https://www.cns.s.u-tokyo.ac.jp/gitlab/mitimasa/sharaq13/uploads/e94dfbb5ec71d6ba188d92adab0bf96c/N1471_rev25.pdf#page=32) | identify、monitor、hv_settings、hv_voltage、hv_current、hv_ramp_up、hv_ramp_down、hv_hold、hv_enable、hv_off。分别限制在 500/8000/5500 V、200/3000/300 µA、1–50/500/50 V/s 范围内。写入上限同时受本机通道配置和 MAXV 约束 | 固定固件，按 [NIM](NIM.md) 完成四路只读验收。断态调参，电压按正幅值、最多一位小数，限流最多两位。未提供带电改压、无限保持、联锁修改、清告警或自动极性切换 |
+| CAEN N1419、N1470、N1471 · caen_n14xx.py · USB VCP · [N1419 rev.5 pp.32–34](https://www2.ph.ed.ac.uk/~td/DSSD/Information/N1419_rev5.pdf#page=32)、[N1470 rev.18 pp.31–33](https://mobydick.mib.infn.it/brofferio/didattica/datasheet/caen_N1470_rev18.pdf#page=31)、[N1471 rev.25](https://www.cns.s.u-tokyo.ac.jp/gitlab/mitimasa/sharaq13/uploads/e94dfbb5ec71d6ba188d92adab0bf96c/N1471_rev25.pdf#page=32) | identify、monitor、hv_settings、hv_voltage、hv_current、hv_ramp_up、hv_ramp_down、hv_hold、hv_enable、hv_adjust、hv_off。分别限制在 500/8000/5500 V、200/3000/300 µA、1–50/500/50 V/s 范围内。写入上限同时受本机通道配置和 MAXV 约束 | 固定固件，按 [NIM](NIM.md) 完成四路只读验收。断态调参，电压按正幅值、最多一位小数，限流最多两位。带电调压仅限已批准的受管输出，未提供无限保持、联锁修改、清告警或自动极性切换 |
 | N1410、N1471H · 同一驱动 | 识别、四路电压、电流、极性、状态、联锁和告警 | family_pending。缺各自可核对的写协议及实物回包，不开放 SET |
-| mesytec MHV-4 · mesytec_mhv4.py · [USB ASCII v4.0_02 p.6](https://www.mesytec.com/products/datasheets/MHV-4.pdf#page=6) | 原始 RU/RI/RP、hv_settings、hv_voltage（0–800 V，0.1 V 步进）、hv_current（0.001–20 µA，转换为 nA）、hv_limit、hv_ramp（全板 5/25/100/500 V/s）、hv_off、条件式 hv_hold 和 hv_enable | 仅核验 USB 序列号，firmware 留空。须核实回显、结束符、显式工程单位和 RP 正负号。调参须 RU 明示 OFF 及近零电压，全板速率须四路均关且均有限值。限时开启还要求 RTC 明示 OFF，RUL 不高于现场限值，运行中 RU 明示 ON。手册未保证这些字符串，未确认前视为不可用。不得把零电压当作已关断。未提供极性、温补、自动关断策略或 MRC 总线配置 |
+| mesytec MHV-4 · mesytec_mhv4.py · [USB ASCII v4.0_02 p.6](https://www.mesytec.com/products/datasheets/MHV-4.pdf#page=6) | 原始 RU/RI/RP、hv_settings、hv_voltage（0–800 V，0.1 V 步进）、hv_current（0.001–20 µA，转换为 nA）、hv_limit、hv_ramp（全板 5/25/100/500 V/s）、hv_off、条件式 hv_hold、hv_enable 和 hv_adjust | 仅核验 USB 序列号，firmware 留空。须核实回显、结束符、显式工程单位和 RP 正负号。除 hv_adjust 外调参须 RU 明示 OFF 及近零电压，全板速率须四路均关且均有限值。限时开启还要求 RTC 明示 OFF，RUL 不高于现场限值，运行中 RU 明示 ON。手册未保证这些字符串，未确认前视为不可用。不得把零电压当作已关断。未提供极性、温补、自动关断策略或 MRC 总线配置 |
 
-设值动作使用 channel 和 value，电压 V、电流 µA、斜率 V/s。全板 hv_ramp 仅传 speed。hv_hold 传 channel、voltage_v、current_ua、seconds，参数须与预设一致。只接受预计升降各不超过 15 秒的设置，稳定后保持 1–30 秒。监视状态和电压电流，结束时发 OFF 并检查状态与近零读数。hv_off 是监督操作，在设备未知或服务正忙时不能替代硬件关断。
+设值动作使用 channel 和 value，电压 V、电流 µA、斜率 V/s。全板 hv_ramp 仅传 speed。hv_hold 传 channel、voltage_v、current_ua、seconds，参数须与预设一致。按电压差和实际斜率计算超时，详见[逐点调压协议](SUSTAINED.md)，稳定后保持 1–30 秒。监视状态和电压电流，结束时发 OFF 并检查状态与近零读数。hv_off 是监督操作，在设备未知或服务正忙时不能替代硬件关断。
 
 ## 其余插件
 
@@ -38,4 +38,4 @@ VISA 依据见型号 JSON 的 sources，含 [Tek MDO 触发页](https://download
 
 ## English
 
-Protocol 21 exposes model-specific controls through the same supervised desktop, CLI and MCP path. The table above lists action names, units and bounds. All physical acceptance is pending. N1410 and N1471H remain read-only. MHV-4 writes require explicit OFF status and engineering units that may not be supplied by the actual firmware. Confirm its exact replies before use. Bind the device, pin firmware where supported, set per-channel voltage, current, ramp and polarity limits in Connections and verify independent protection on site. Use get_capabilities for exact per-model contracts. Use hv_enable or signal_enable and wait for stable readback before starting acquisition on another device. Software shutdown is best effort. Always attend the bench with independent shutdown available. On interruption, inspect the hardware and audit log before further action.
+Protocol 23 exposes model-specific controls through the same supervised desktop, CLI and MCP path. The table above lists action names, units and bounds. All physical acceptance is pending. N1410 and N1471H remain read-only. Except for supervised hv_adjust, MHV-4 setup writes require explicit OFF status and engineering units that may not be supplied by the actual firmware. Confirm its exact replies before use. Bind the device, pin firmware where supported, set per-channel voltage, current, ramp and polarity limits in Connections and verify independent protection on site. Use get_capabilities for exact per-model contracts. Use hv_enable or signal_enable and wait for stable readback before starting acquisition on another device. Software shutdown is best effort. Always attend the bench with independent shutdown available. On interruption, inspect the hardware and audit log before further action.

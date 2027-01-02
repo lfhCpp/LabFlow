@@ -8,9 +8,11 @@
 
 新增或修改插件后，按[插件交付清单 / Required capability report](DELIVERY.md)向用户报告可读、可控制、缺失功能与实测范围。
 
-设备服务协议 20 · [型号 Schema](instrument.schema.json) · [示例](examples/ds1054z_read.instrument.json) · [驱动入口](README.md) · [精简 MCP](../CORE.md)
+设备服务协议 23 · [型号 Schema](instrument.schema.json) · [示例](examples/ds1054z_read.instrument.json) · [驱动入口](README.md) · [精简 MCP](../CORE.md)
 
 [控制与验收清单](CONTROLS.md) · 控制动作使用独立验证快照。跨通道操作必须显式标明影响范围。
+
+受管高压的 hv_adjust 使用 lifecycle=adjust，作为现有输出的逐次审批动作。它沿用原会话的互斥、到期和关断验证。禁止通过单次 configure 绕开输出保护。详见[持续输出协议](SUSTAINED.md)。
 
 ## 给生成插件的 AI
 

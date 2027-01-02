@@ -4,9 +4,24 @@ import math
 import statistics
 import threading
 import time
+from copy import deepcopy
+from pathlib import Path
 from uuid import uuid4
 
+from labflow.tek import _log
 from labflow.workspace import now
+
+from ..storage import unique
+
+
+def match_point(params, output_id, step, channel, target):
+    if (
+        params["output_id"] != output_id
+        or params["step"] != step
+        or params["channel"] != channel
+        or params["voltage_v"] == target
+    ):
+        raise PermissionError("Wrong session, point, channel or unchanged target")
 
 
 class CurrentWatch:
@@ -70,6 +85,10 @@ class Output(threading.Event):
         self.watch = CurrentWatch(params.get("warn_delta_ua"), params.get("warn_seconds", 5))
         self.reason = None
         self.triggered = False
+        self.adjust_lock = threading.Lock()
+        self.pending = None
+        self.step = 0
+        self.target = params.get("voltage_v")
 
     def run(self, msg, confirm):
         try:
@@ -89,6 +108,171 @@ class Output(threading.Event):
         if self.error:
             raise self.error
         return self.reply
+
+    def adjustment_ready(self, params):
+        from labflow.panels import current_observation
+
+        h = self.hub
+        link = h.links[self.key]
+        row = link.get("output") or {}
+        match_point(params, self.id, self.step, self.params["channel"], self.target)
+        self.check_deadline(time.monotonic())
+        if (
+            self.is_set()
+            or h.tasks.get(self.key) is not self
+            or not getattr(self, "detector_review", None)
+            or not self.detector_review["channels"]
+            or row.get("id") != self.id
+            or row.get("phase") != "stable"
+            or row.get("step") != self.step
+            or not current_observation(link)
+            or h.board.state.get("active")
+            or any(getattr(t, "capture", False) for t in h.tasks.copy().values())
+            or any(v.get("alert") or v.get("monitor", {}).get("alarm") for v in h.links.copy().values())
+        ):
+            raise PermissionError("Check stable output, point, channel, alarms and stopped acquisition")
+
+    def adjust(self, msg, params, confirm):
+        """Review off the I/O thread. Only the current owner may consume a request."""
+        from ..mcp.bridge import request
+
+        if not self.adjust_lock.acquire(False):
+            raise PermissionError("Adjustment already pending")
+        try:
+            h = self.hub
+            p, m, root, device, _ = h.handles[self.key]
+            link = h.links[self.key]
+            base = Path(msg["base"]).resolve()
+            if (
+                not root
+                or not base.is_relative_to(Path(root) / "Experiments")
+                or not msg.get("lease")
+                or msg["lease"] != link["lease"]
+                or msg.get("serial") != p.serial
+                or not hasattr(self, "expected_settings")
+            ):
+                raise PermissionError("Check device lease and experiment")
+
+            def review():
+                self.adjustment_ready(params)
+                device.module.adjustment_plan(
+                    p,
+                    deepcopy(self.expected_settings),
+                    h.links[self.key]["output"]["values"]["voltage_v"],
+                    params["voltage_v"],
+                    self.end - time.monotonic(),
+                    self.params["stable_s"],
+                )
+                if (
+                    h.profile(self.key) != (p, m, root)
+                    or request(
+                        "detector_review",
+                        ipc_timeout=5,
+                        key=self.key,
+                        serial=p.serial,
+                        lease=msg["lease"],
+                        root=str(root),
+                        operation="hv_adjust",
+                        params=params,
+                    )
+                    != self.detector_review
+                ):
+                    raise PermissionError("Detector, limits or binding changed")
+
+            review()
+            plan = dict(
+                action="hv_adjust",
+                serial=p.serial,
+                identity=link["identity"],
+                approved_preset=self.expected_settings,
+                live=h.links[self.key]["output"],
+                proposed=params,
+                detector_review=self.detector_review,
+                policy=m.operations["hv_adjust"].policy.model_dump(),
+            )
+            if not callable(confirm) or confirm(deepcopy(plan)) is not True:
+                raise PermissionError("Operator approval required")
+            review()
+            if not h.gate.acquire(blocking=False):
+                raise PermissionError("Acquisition backend busy")
+            try:
+                self.adjustment_ready(params)
+                h.grant = None
+                folder = unique(base, "hv_adjust")
+                log = folder / "audit.jsonl"
+                _log(log, "approved", **plan)
+                job = dict(params=params, log=log, done=threading.Event())
+                self.pending = job
+                deadline = time.monotonic() + self.ttl
+                while not job["done"].wait(0.1):
+                    if time.monotonic() > deadline:
+                        self.trip("adjust_timeout")
+                        raise RuntimeError("Adjustment unconfirmed. Verify shutdown.")
+                    if self.is_set() or h.tasks.get(self.key) is not self:
+                        raise RuntimeError("Output interrupted. Check readback, never replay.")
+                if "error" in job:
+                    raise RuntimeError(job["error"])
+                return dict(directory=str(folder), output=job["result"])
+            finally:
+                h.gate.release()
+        finally:
+            self.adjust_lock.release()
+
+    def consume_adjustment(self, settings, live, apply):
+        job = self.pending
+        if job is None:
+            return False
+        self.pending = None
+        try:
+            params = job["params"]
+            h = self.hub
+            p, m, root, device, _ = h.handles[self.key]
+            if (
+                settings != self.expected_settings
+                or h.profile(self.key) != (p, m, root)
+                or device.identity(p) != h.links[self.key]["identity"]
+            ):
+                raise PermissionError("Identity or settings changed")
+            self.adjustment_ready(params)
+            target = params["voltage_v"]
+            _log(job["log"], "before", settings=live)
+            result, readback = apply(target)
+            _log(job["log"], "readback", settings=readback)
+            self.check_deadline(time.monotonic())
+            if self.is_set():
+                raise InterruptedError("Output ended during adjustment")
+            self.expected_settings = result
+            self.step += 1
+            self.target = target
+            self.stable_since = None
+            self.recheck = 0
+            self.watch.reset()
+            self.warning = None
+            link = h.links[self.key]
+            row = dict(
+                id=self.id,
+                channel=params["channel"],
+                phase="settling",
+                step=self.step,
+                target_v=target,
+                at=now(),
+                detector=link["output"]["detector"],
+                remaining_s=max(0, self.end - time.monotonic()),
+                stable_s=0,
+            )
+            h.links[self.key] = dict(link, output=row)
+            h.monitor.event(self.key, "output_settling", output=row)
+            h.note(f"{self.key} · CH{params['channel']} → {target} V")
+            _log(job["log"], "complete", output=row)
+            job["result"] = row
+            return True
+        except Exception as exc:
+            self.trip("adjustment_failed")
+            job["error"] = str(exc)
+            _log(job["log"], "failed", error=str(exc))
+            raise
+        finally:
+            job["done"].set()
 
     def arm(self):
         if self.is_set() or self.end is not None:
@@ -200,6 +384,8 @@ class Output(threading.Event):
             else "tracking",
             last_warning=self.warning,
         )
+        if self.target is not None:
+            row.update(step=self.step, target_v=self.target)
         if review and review["channels"]:
             row["detector"] = limits["id"]
         hub.links[key] = dict(hub.links[key], state="ready", output=row)

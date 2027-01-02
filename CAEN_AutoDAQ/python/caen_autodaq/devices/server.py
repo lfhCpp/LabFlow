@@ -100,7 +100,7 @@ class Hub:
             }
         return dict(
             running=True,
-            protocol=22,
+            protocol=23,
             history_error=self.monitor.error,
             pid=os.getpid(),
             instance=self.boot,
@@ -143,6 +143,7 @@ class Hub:
                 outputs.add(token.id)
                 if (
                     token.is_set()
+                    or token.adjust_lock.locked()
                     or not current_observation(link)
                     or (link.get("output") or {}).get("phase") != "stable"
                 ):
@@ -511,6 +512,18 @@ class Hub:
             raise ValueError("Device not connected")
         if op == "call" and handle:
             spec = handle[1].operations.get(msg["action"])
+            if msg["action"] == "hv_adjust":
+                token = self.tasks.get(key)
+                if not (
+                    independent
+                    and spec
+                    and spec.policy
+                    and spec.policy.lifecycle == "adjust"
+                    and isinstance(token, Output)
+                    and not output
+                ):
+                    raise PermissionError("Requires a stable supervised bias session")
+                return token.adjust(msg, spec.check(msg.get("params", {})), confirm)
             maintained = bool(spec and spec.policy and spec.policy.lifecycle == "maintained")
             if maintained and not output:
                 if not independent or not msg.get("lease"):

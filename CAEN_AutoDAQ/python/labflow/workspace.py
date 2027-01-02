@@ -108,6 +108,16 @@ _PRE_SUSTAIN = {
     "mhv4": "9a41557c2e75ca1ee950fef232737480e72af187adb1dc2048f2b805c121a68d",
     "dg1000z": "975ccc4f79fb6325e27f5d2d2cbd072c4b2bb4b0318e0cd7aa35d434dae60bcc",
 }
+_PRE_ADJUST = {
+    "n1419": "a24a480de562b0158ed9207168ce23b9f1898b00deb80b1134e39256d59b1748",
+    "n1470": "f79d308a87a25b3dd95aa0e59d182527779ce95871045688573fe97b5dc3fefa",
+    "n1471": "226a9c3389b82bbde0abb259db0b4d5b6703e12ce319c0ed16e315c51cf80e08",
+    "mhv4": "62d21691b5076ce02a77fecaaeee475ce33f99eb6e7352688ae4ddc83d752910",
+}
+_PRE_ADJUST_DRIVERS = {
+    "caen_n14xx.py": "2b41e83e281ab01658309b21d68db43a1ff4d0d877f497100b2aa9efcf18d488",
+    "mesytec_mhv4.py": "6d44f1b49f3879c062559f4529c7b3388cba5de49ba4795cf0a31cf5a59ebab9",
+}
 _PRE_DETECTOR_DRIVERS = {
     "caen_n14xx.py": "7a65d546374f26ea1218076b7c2e074d6d75be6f3d004441af818cf95054b61d",
     "mesytec_mhv4.py": "140c6a40f6eaab877fa6744e437c7458a203fda6780bff390794b32e4fe0ff74",
@@ -139,6 +149,7 @@ def seed_drivers(path, previous):
                 _PRE_CONTROL_DRIVERS.get(src.name),
                 _PRE_SUSTAIN_DRIVERS.get(src.name),
                 _PRE_DETECTOR_DRIVERS.get(src.name),
+                _PRE_ADJUST_DRIVERS.get(src.name),
             )
         ):
             temp = dst.with_name(dst.name + "." + uuid4().hex + ".tmp")
@@ -271,6 +282,7 @@ class Workspace:
             *_PRE_MONITOR.items(),
             *_PRE_CONTROL.items(),
             *_PRE_SUSTAIN.items(),
+            *_PRE_ADJUST.items(),
         ]:
             dst = folder / (key + ".instrument.json")
             if (

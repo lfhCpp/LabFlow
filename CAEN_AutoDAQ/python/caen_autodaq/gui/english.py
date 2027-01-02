@@ -50,7 +50,7 @@ EN = {
     "塑料闪烁体": "Plastic scintillator",
     "实例已存在，确认覆盖？": "Replace the existing instance?",
     "探测器实例名称": "Detector instance name",
-    "当前高压保护需要设备服务协议 22，请在空闲时重启服务": "Detector limits require service protocol 22. Restart when idle.",
+    "当前高压保护需要设备服务协议 23，请在空闲时重启服务": "Detector limits require service protocol 23. Restart when idle.",
     "插件依赖": "Plugin dependencies",
     "分析插件": "Analysis plugin",
     "依赖项": "Dependency",

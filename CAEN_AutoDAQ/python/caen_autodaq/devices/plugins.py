@@ -112,6 +112,8 @@ def load_reviewed(root, m):
             policy = op.policy
             if not policy:
                 continue
+            if policy.lifecycle == "adjust":
+                hooks.append("adjustment_plan")
             if policy.lifecycle == "maintained":
                 hooks.append("sustain")
             if policy.readback == "verify":

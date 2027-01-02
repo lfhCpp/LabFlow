@@ -693,11 +693,34 @@ class InstrumentPanel(W.QWidget):
                     )
             out = (link or {}).get("output") or {}
             running = out.get("phase") in ("stable", "settling", "stopping")
+            if not running and "hv_adjust" in self.buttons:
+                self.buttons["hv_adjust"].setEnabled(False)
             self.release.setVisible(running)
             if running:
                 self.release_target = (g.link_id(n), out["id"])
-                for b in self.buttons.values():
-                    b.setEnabled(False)
+                for name, b in self.buttons.items():
+                    if (
+                        name != "hv_adjust"
+                        or out["phase"] != "stable"
+                        or not out.get("detector")
+                        or not observation
+                        or "step" not in out
+                    ):
+                        b.setEnabled(False)
+                if (
+                    "hv_adjust" in self.custom
+                    and "step" in out
+                    and self.model.operations["hv_adjust"].policy
+                    and self.model.operations["hv_adjust"].policy.lifecycle == "adjust"
+                ):
+                    for field, value in (
+                        ("channel", out["channel"]),
+                        ("output_id", out["id"]),
+                        ("step", out["step"]),
+                    ):
+                        widget = self.custom["hv_adjust"][field]
+                        widget.setReadOnly(True)
+                        widget.setText(str(value))
                 if hasattr(self, "refresh_status"):
                     self.refresh_status.setEnabled(False)
             if out or (link or {}).get("alert"):

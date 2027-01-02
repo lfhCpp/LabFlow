@@ -89,3 +89,63 @@ def test_cross_device_interrupt(tmp_path, monkeypatch):
     with pytest.raises(PermissionError):
         monkeypatch.setenv("AUTODAQ_PERMISSION", "read-only")
         core.stop("release_output", dict(device="test", output_id="invalid"))
+
+
+def test_live_bias_contract_and_closed_gate():
+    from labflow.bias import ramp_plan, ramp_timeout
+
+    assert ramp_timeout(1, 101, 1, 2) == 125
+    assert ramp_timeout(101, 1, 1, 2) == 65
+    assert ramp_timeout(101, 100, 1, 2) == 20
+    assert ramp_plan(1, 101, 101, 1, 2, 104, 3) == 125
+    for change in ((1, 101, 101, 1, 2, 103, 3), (1, 101, 100, 1, 2, 500, 3), (1, 1.01, 100, 1, 2, 40, 3)):
+        with pytest.raises(PermissionError):
+            ramp_plan(*change)
+    for x in (0, -1, float("nan"), float("inf"), True):
+        with pytest.raises(ValueError):
+            ramp_timeout(1, 2, x, 1)
+    for name in ("n1410", "n1471h", "dg1000z"):
+        assert "hv_adjust" not in LIBRARY[name].actions
+    for name in ("n1419", "n1470", "n1471", "mhv4"):
+        op = LIBRARY[name].operations["hv_adjust"]
+        assert op.policy.lifecycle == "adjust"
+        params = dict(channel=1, step=0, output_id="a" * 32, voltage_v=1)
+        op.check(params)
+        for change in (
+            dict(output_id=""),
+            dict(step=-1),
+            dict(step=True),
+            dict(channel=4),
+            dict(voltage_v=0),
+            dict(current_ua=1),
+            dict(seconds=20),
+            dict(polarity="+"),
+        ):
+            with pytest.raises(ValueError):
+                op.check(dict(params, **change))
+        with pytest.raises(ValueError):
+            Hub().dispatch(dict(op="call", action="hv_adjust", key="none", params=params), None)
+
+
+def test_point_wait_schema(tmp_path, monkeypatch):
+    monkeypatch.setenv("LABFLOW_SETTINGS", str(tmp_path / "Settings.json"))
+    Workspace().select(tmp_path / "workspace")
+    for state, step in (("off", 0), ("stable", -1), ("stable", False), ("stable", "1")):
+        with pytest.raises(ValueError):
+            wait(device="none", timeout_s=0, condition=dict(state=state, output_id="a" * 32, step=step))
+
+
+def test_point_is_bound_to_output_and_channel():
+    from caen_autodaq.devices.outputs import match_point
+
+    params = dict(channel=1, step=3, output_id="a" * 32, voltage_v=2)
+    match_point(params, "a" * 32, 3, 1, 1)
+    for invalid in (
+        dict(step=2),
+        dict(step=4),
+        dict(output_id="b" * 32),
+        dict(channel=0),
+        dict(voltage_v=1),
+    ):
+        with pytest.raises(PermissionError):
+            match_point(dict(params, **invalid), "a" * 32, 3, 1, 1)

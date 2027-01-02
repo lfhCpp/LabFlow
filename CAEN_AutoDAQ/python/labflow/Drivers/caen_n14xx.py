@@ -4,6 +4,8 @@ import re
 import time
 from decimal import Decimal
 
+from labflow.bias import check_write, ramp_plan, ramp_timeout
+
 BOARD = ("BDNAME", "BDNCH", "BDSNUM", "BDFREL", "BDILK", "BDALARM")
 CHANNEL = ("VMON", "IMON", "POL", "STAT")
 
@@ -76,7 +78,7 @@ def _query(dev, p, ch, field):
     if (
         type(ch) is not int
         or ch not in range(4)
-        or field not in (*_FIELDS.values(), "MAXV", "POL", "STAT", "VMON", "IMON")
+        or field not in (*_FIELDS.values(), "PDWN", "MAXV", "POL", "STAT", "VMON", "IMON")
     ):
         raise ValueError("Invalid channel or field")
     prefix = f"#BD:{p.board_address:02},CMD:OK,VAL:"
@@ -84,6 +86,10 @@ def _query(dev, p, ch, field):
     if len(reply) > 128 or not reply.startswith(prefix):
         raise OSError("Invalid channel response")
     raw = reply[len(prefix) :].strip()
+    if field == "PDWN":
+        if raw not in ("RAMP", "KILL"):
+            raise OSError("Unknown shutdown mode")
+        return raw
     if field == "POL":
         if raw not in ("+", "-"):
             raise OSError("Bad polarity")
@@ -114,6 +120,8 @@ def action_snapshot(dev, p, info, action, params):
     if action == "hv_off":
         return dict(channel=ch, STAT=_query(dev, p, ch, "STAT"))
     state = {k: _query(dev, p, ch, k) for k in ("STAT", "POL", "VSET", "ISET", "MAXV", "RUP", "RDW")}
+    if action in ("hv_enable", "hv_hold"):
+        state["PDWN"] = _query(dev, p, ch, "PDWN")
     limit = p.bias_limits.get(str(ch))
     return dict(
         state,
@@ -134,12 +142,21 @@ def _zero(dev, p, ch):
 
 def _shutdown(dev, p, ch):
     _write(dev, p, ch, "OFF")
-    end = time.monotonic() + 20
+    remaining = abs(_query(dev, p, ch, "VMON"))
+    rate = _query(dev, p, ch, "RDW")
+    end = time.monotonic() + ramp_timeout(remaining, 0, rate, rate)
     while time.monotonic() < end:
         if _zero(dev, p, ch):
             return
         time.sleep(0.2)
     raise RuntimeError("OFF or discharge not verified. Check panel immediately")
+
+
+def adjustment_plan(p, s, start, target, remaining, stable):
+    cap = min(_RATINGS[p.model][0], s["limits"]["voltage_v"], s["MAXV"])
+    if p.model == "N1470" and Decimal(str(target)) % Decimal("0.2"):
+        raise PermissionError("N1470 requires 0.2 V increments")
+    return ramp_plan(start, target, cap, s["RUP"], s["RDW"], remaining, stable)
 
 
 def execute(dev, p, action, params, folder, cancel):
@@ -174,6 +191,7 @@ def execute(dev, p, action, params, folder, cancel):
             not 0 <= target <= Decimal(str(cap))
             or (field != "VSET" and not target)
             or round(target, places) != target
+            or (field == "VSET" and p.model == "N1470" and target % Decimal("0.2"))
         ):
             raise ValueError("Out of limits or unsupported precision")
         _write(dev, p, ch, field, params["value"])
@@ -184,20 +202,25 @@ def execute(dev, p, action, params, folder, cancel):
         or not 0 < s["ISET"] <= imax
         or not 0 < s["RUP"] <= ramp
         or not 0 < s["RDW"] <= ramp
-        or s["VSET"] / s["RDW"] > 15
-        or s["VSET"] / s["RUP"] > 15
+        or s["PDWN"] != "RAMP"
+        or min(s["RUP"], s["RDW"]) < 1
         or params["voltage_v"] != s["VSET"]
         or params["current_ua"] != s["ISET"]
         or not 1 <= params["seconds"] <= (3600 if hasattr(cancel, "arm") else 30)
     ):
         raise PermissionError("Check setpoints and bounded ramp times")
     maintained = hasattr(cancel, "arm")
+    timeout = adjustment_plan(
+        p, s, 0, s["VSET"], params["seconds"] if maintained else None, params.get("stable_s", 0)
+    )
+    ramp_state = 3
     if maintained:
         cancel.arm()
     _armed = ch
     _write(dev, p, ch, "ON")
     start = time.monotonic()
     stable = None
+    settled_once = False
     while True:
         if cancel.wait(0.2):
             if maintained:
@@ -211,7 +234,12 @@ def execute(dev, p, action, params, folder, cancel):
             raise RuntimeError("Current reached hardware setpoint")
         live = action_snapshot(dev, p, None, action, params)
         now = time.monotonic()
-        if live["STAT"] not in (1, 3) or dict(live, STAT=0) != s or u > vmax or current >= s["ISET"]:
+        if (
+            live["STAT"] not in (1, ramp_state)
+            or dict(live, STAT=0) != s
+            or u > vmax
+            or current >= s["ISET"]
+        ):
             if maintained:
                 cancel.trip(
                     "overcurrent" if current >= s["ISET"] else "hv_fault",
@@ -239,13 +267,44 @@ def execute(dev, p, action, params, folder, cancel):
                 ],
             )
             cancel.sample(values, settled, voltage_v=u, current_ua=current)
+
+            def apply(target, u=u, settled=settled, live=live):
+                nonlocal timeout, ramp_state
+                timeout = adjustment_plan(
+                    p, s, u, target, cancel.end - time.monotonic(), params["stable_s"]
+                )
+                ramp_state = 3 if target > s["VSET"] else 5
+                if not settled or action_snapshot(dev, p, None, action, params) != live:
+                    raise PermissionError("Settings changed before adjustment")
+                fresh = abs(_query(dev, p, ch, "VMON"))
+                if (
+                    not 0 < fresh <= vmax
+                    or abs(fresh - s["VSET"]) > 0.5
+                    or abs(_query(dev, p, ch, "IMON")) >= s["ISET"]
+                ):
+                    raise PermissionError("Bias no longer stable or current limit reached")
+                check_write(cancel)
+                _write(dev, p, ch, "VSET", target)
+                read = action_snapshot(dev, p, None, action, params)
+                expected = dict(s, VSET=target)
+                if read["STAT"] not in (1, ramp_state) or dict(read, STAT=0) != expected:
+                    raise RuntimeError("Live bias readback mismatch")
+                s.update(expected)
+                return expected, read
+
+            if cancel.consume_adjustment(s, live, apply):
+                start = time.monotonic()
+                stable = None
+                settled_once = False
+                continue
         if settled:
+            settled_once = True
             if stable is None:
                 stable = now
             if not maintained and now - stable >= params["seconds"]:
                 cleanup(dev, p, action)
                 return dict(channel=ch, measured_v=u, measured_ua=current, hold_s=now - stable)
-        elif (not maintained and stable is not None) or now - start > 20:
+        elif settled_once or now - start > timeout:
             raise RuntimeError("Voltage not stable")
 
 

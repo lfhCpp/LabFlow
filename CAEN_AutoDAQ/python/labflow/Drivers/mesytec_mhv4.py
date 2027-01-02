@@ -5,6 +5,8 @@ import time
 from decimal import Decimal
 from pathlib import Path
 
+from labflow.bias import check_write, ramp_plan, ramp_timeout
+
 
 def usb_identity(p):
     from serial.tools.list_ports import comports
@@ -114,6 +116,13 @@ def _number(reply, unit):
     return float(Decimal(match[1]) / (1000 if match[2].lower() == "na" else 1))
 
 
+def _on(raw):
+    match = re.fullmatch(r"(?:ON\s*[:=]?\s*(.+)|(.+?)\s+ON)", raw, re.I)
+    if not match:
+        raise RuntimeError("Missing explicit ON status")
+    return abs(_number(match[1] or match[2], "V"))
+
+
 def _off(dev, ch):
     # A zero reading alone does not prove that the output is disabled.
     raw = dev("RU", ch)
@@ -203,12 +212,29 @@ def verify(action, params, before, observed):
 
 def _shutdown(dev, ch):
     dev("OFF", ch)
-    end = time.monotonic() + 20
+    rate = _number(dev("RRA"), "V/s")
+    # An interrupted downward step can leave the actual voltage above the preset.
+    raw = dev("RU", ch)
+    off = re.fullmatch(r"(?:OFF\s*[:=]?\s*(.+)|(.+?)\s+OFF)", raw, re.I)
+    remaining = abs(_number(off[1] or off[2], "V")) if off else _on(raw)
+    end = time.monotonic() + ramp_timeout(remaining, 0, rate, rate)
     while time.monotonic() < end:
         if _off(dev, ch):
             return
         time.sleep(0.2)
     raise RuntimeError("OFF not confirmed, check front panel")
+
+
+def adjustment_plan(p, s, start, target, remaining, stable):
+    return ramp_plan(
+        start,
+        target,
+        min(800, s["limit_v"], s["limits"]["voltage_v"]),
+        s["speed"],
+        s["speed"],
+        remaining,
+        stable,
+    )
 
 
 def _hold(dev, p, ch, s, lim, params, cancel):
@@ -220,7 +246,6 @@ def _hold(dev, p, ch, s, lim, params, cancel):
         or not 0 < s["current_ua"] <= min(lim.current_ua, 20)
         or s["speed"] not in _RATES
         or s["speed"] > lim.ramp_v_s
-        or s["preset_v"] / s["speed"] > 15
         or s["preset_v"] != params["voltage_v"]
         or s["current_ua"] != params["current_ua"]
         or not 1 <= params["seconds"] <= (3600 if hasattr(cancel, "arm") else 30)
@@ -230,12 +255,16 @@ def _hold(dev, p, ch, s, lim, params, cancel):
             "Check preset, current, hardware limit, ramp and temperature compensation OFF"
         )
     maintained = hasattr(cancel, "arm")
+    timeout = adjustment_plan(
+        p, s, 0, s["preset_v"], params["seconds"] if maintained else None, params.get("stable_s", 0)
+    )
     if maintained:
         cancel.arm()
     _armed = ch
     dev("ON", ch)
     start = time.monotonic()
     stable = None
+    settled_once = False
     while True:
         if cancel.wait(0.2):
             if maintained:
@@ -243,10 +272,7 @@ def _hold(dev, p, ch, s, lim, params, cancel):
                 return dict(channel=ch, reason=cancel.reason)
             raise InterruptedError()
         raw = dev("RU", ch)
-        match = re.fullmatch(r"(?:ON\s*[:=]?\s*(.+)|(.+?)\s+ON)", raw, re.I)
-        if not match:
-            raise RuntimeError("Missing explicit ON status")
-        volts = abs(_number(match[1] or match[2], "V"))
+        volts = _on(raw)
         raw_i = dev("RI", ch)
         amps = abs(_number(raw_i, "nA|uA"))
         if maintained and amps >= s["current_ua"]:
@@ -271,13 +297,44 @@ def _hold(dev, p, ch, s, lim, params, cancel):
                 ]
             )
             cancel.sample(values, settled, voltage_v=volts, current_ua=amps)
+
+            def apply(target, volts=volts, settled=settled, live=live):
+                nonlocal timeout
+                timeout = adjustment_plan(
+                    p, s, volts, target, cancel.end - time.monotonic(), params["stable_s"]
+                )
+                if not settled or action_snapshot(dev, p, None, "hv_hold", params) != live:
+                    raise PermissionError("Settings changed before adjustment")
+                fresh = _on(dev("RU", ch))
+                if (
+                    not 0 < fresh <= s["limit_v"]
+                    or abs(fresh - s["preset_v"]) > 0.5
+                    or abs(_number(dev("RI", ch), "nA|uA")) >= s["current_ua"]
+                ):
+                    raise PermissionError("Bias no longer stable or current limit reached")
+                check_write(cancel)
+                dev("SU", ch, int(Decimal(str(target)) * 10))
+                read = action_snapshot(dev, p, None, "hv_hold", params)
+                expected = dict(s, preset_v=target)
+                _on(dev("RU", ch))
+                if read != dict(expected, off=False):
+                    raise RuntimeError("Live bias readback mismatch")
+                s.update(expected)
+                return expected, read
+
+            if cancel.consume_adjustment(s, live, apply):
+                start = time.monotonic()
+                stable = None
+                settled_once = False
+                continue
         if settled:
+            settled_once = True
             if stable is None:
                 stable = now
             if not maintained and now - stable >= params["seconds"]:
                 cleanup(dev, p, "hv_hold")
                 return dict(channel=ch, measured_v=volts, measured_ua=amps, hold_s=now - stable)
-        elif (not maintained and stable is not None) or now - start > 20:
+        elif settled_once or now - start > timeout:
             raise RuntimeError("Voltage not stable")
 
 
