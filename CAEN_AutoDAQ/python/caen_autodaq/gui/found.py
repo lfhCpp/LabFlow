@@ -141,7 +141,7 @@ class Found:
         buttons = W.QHBoxLayout()
         buttons.addWidget(action(ui_text("复制 Agent 请求"), dlg.accept, True))
         open_thread = action(ui_text("打开实验会话"), lambda: dlg.done(2))
-        open_thread.setToolTip(ui_text("在 Codex 桌面端继续本实验"))
+        open_thread.setToolTip(ui_text("打开 Agent"))
         buttons.addWidget(open_thread)
         f.addRow(buttons)
         choice = dlg.exec()

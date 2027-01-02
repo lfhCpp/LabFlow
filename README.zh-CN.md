@@ -6,6 +6,8 @@
 
 LabFlow 是面向探测器实验的 Ubuntu 桌面工作台。在画布上描述接线、绑定实物，看设备状态和关键操作。Codex 或其他智能体通过 MCP 读取同一份实验上下文，规划实验并申请执行。
 
+在「实验 → … → 选择 Agent」切换 [Codex 桌面端与 DSH ACP](CAEN_AutoDAQ/docs/TASKS.md)。每个实验分别保存两者的会话关联。
+
 **1.0 候选版已冻结核心架构，实机验收待完成。** [冻结范围](CAEN_AutoDAQ/docs/RC1.md) · [插件接入](CAEN_AutoDAQ/docs/drivers-v1/README.md) · [现场验收清单](CAEN_AutoDAQ/docs/ACCEPTANCE.md)
 
 ![前放测试接线示例，包含探测器、信号发生器、前放、分路器、采集卡与示波器](CAEN_AutoDAQ/docs/canvas-zh.png)

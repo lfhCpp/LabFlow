@@ -249,6 +249,10 @@ class Desktop(Projects, W.QMainWindow):
             from ..devices.client import rpc
             from ..storage import asjson
 
+            if "_agent_session" in msg:
+                from labflow.agents import check_scope
+
+                check_scope(self.space.journal.meta, msg["_agent_session"])
             tasks = self.canvas.tasks
             run = self.space.run
             analysis = tasks.analysis

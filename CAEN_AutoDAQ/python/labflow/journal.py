@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 from uuid import UUID, uuid4
 
+from . import agents
 from .topology import read_json
 from .workspace import now, save
 
@@ -263,15 +264,31 @@ class Journal:
             fresh.append("Plan.md", draft["plan"])
         return fresh, copy
 
-    def bind(self, thread):
+    def set_session(self, name, key=None, pending=False):
+        if name not in agents.adapters():
+            raise ValueError("Unknown agent")
+        if name == agents.DEFAULT:
+            self.commit(thread=key, pending=pending)
+        else:
+            sessions = dict(self.meta.get("agent_sessions", {}))
+            sessions[name] = dict(thread=key, pending=pending)
+            self.commit(agent_sessions=sessions)
+
+    def bind(self, thread, name=agents.DEFAULT):
         key = str(UUID(thread))
-        if self.meta.get("thread") and self.meta["thread"] != key:
+        prior, _ = agents.session(self.meta, name)
+        if prior and prior != key:
             raise ValueError("已绑定其他会话，请先解除")
         for f in self.folder.parent.glob("*/Sessions/experiment.json"):
-            if f.parents[1] != self.folder and read_json(f).get("thread") == key:
+            if (
+                f.parents[1] != self.folder
+                and not f.is_symlink()
+                and f.resolve().is_relative_to(self.folder.parent.resolve())
+                and agents.session(read_json(f), name)[0] == key
+            ):
                 raise ValueError("该会话已关联另一实验")
-        self.commit(thread=key, pending=False)
-        self.append("Notebook.md", "绑定 Codex " + key)
+        self.set_session(name, key)
+        self.append("Notebook.md", "绑定 " + agents.adapters()[name].label + " " + key)
 
     def append(self, file, text):
         if file not in ("Notebook.md", "MEMORY.md", "Plan.md") or not text.strip() or len(text) > 6000:
@@ -288,6 +305,8 @@ class Journal:
         d = dict(
             id=self.meta["id"],
             directory=str(self.folder),
+            agent=self.meta.get("agent", agents.DEFAULT),
+            agent_sessions={name: agents.session(self.meta, name)[0] for name in agents.adapters()},
             thread=self.meta.get("thread"),
             pending=self.meta.get("pending", False),
             last_run=self.latest,

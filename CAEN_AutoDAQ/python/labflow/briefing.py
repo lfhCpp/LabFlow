@@ -135,6 +135,7 @@ def brief(snapshot, state):
     return dict(
         observed=now(),
         experiment_id=experiment.get("id"),
+        agent=experiment.get("agent","codex"),
         name=graph["name"],
         revision=snapshot["revision"],
         directory=experiment.get("directory"),

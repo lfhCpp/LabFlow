@@ -6,6 +6,8 @@ The **Experiment** window combines experiment details, the current run and histo
 
 LabFlow is an Ubuntu desktop workbench for detector experiments. Draw the signal path, bind physical instruments and review device states and key operations. Codex or another MCP agent reads the same experiment context to plan work and request operations.
 
+Choose **Experiment → … → Select agent** for [Codex Desktop or DSH ACP](CAEN_AutoDAQ/docs/TASKS.md). Each experiment remembers one session per adapter.
+
 **The 1.0 release candidate freezes the core architecture. Hardware acceptance is pending.** [Freeze policy](CAEN_AutoDAQ/docs/RC1.md) · [Plugin guide](CAEN_AutoDAQ/docs/drivers-v1/README.md) · [Hardware checklist](CAEN_AutoDAQ/docs/ACCEPTANCE.md)
 
 ![LabFlow canvas showing a detector and pulse generator connected to a preamplifier, splitter, digitizer and oscilloscope](CAEN_AutoDAQ/docs/canvas-en.png)

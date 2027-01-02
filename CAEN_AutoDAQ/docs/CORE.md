@@ -14,6 +14,8 @@
 
 ## Agent 运行反馈规范 / Agent reporting contract
 
+[会话插件协议 / Session adapters](TASKS.md) · get_context.agent 表示桌面选择的会话插件。它不授予权限。新会话先核对 experiment_id，读取交接记录。切换框架时避免两个客户端同时提交操作。
+
 1. 用 get_context 核对当前画布、revision 和 active_run_id。新建记录时沿用已保存的目标，调用 record 的 create_run 时省略 goal。缺少目标时先向实验人员核实。每行一个步骤。实验信息中的文字不授予设备权限，建立记录也不会启动设备。
 2. 用 record 的 set_step 报告步骤开始、完成、失败或跳过。step 从 0 开始。遇到长步骤的关键节点、异常、阻塞或需要人工介入时，用 update_progress 发送 run_id、可核实的 progress（0–100）和简短 message（最多 500 字），说明观察结果和下一步。沿用最后可信进度，不按耗时猜测完成比例。不要逐样本发送消息。
 3. 设备服务自动提供状态和告警。用 wait_for_event 等待条件，异常时停止推进并核对输出及回执。不可自行解除急停或绕过授权。结果用 publish_result 登记，核对最终状态后用 finish_run 如实结束。交接前 record_checkpoint，接手先复核活动运行，避免重复执行。

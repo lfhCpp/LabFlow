@@ -3,7 +3,7 @@
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from labflow import desktop_chat as chat
+from labflow import agents
 from labflow.run_analysis import RunAnalysis
 from PySide6 import QtCore as C
 from PySide6 import QtWidgets as W
@@ -38,12 +38,21 @@ class Tasks(ExperimentDialog):
         extra = button("more", ui_text("会话与实验记录"), lambda: None)
         menu = W.QMenu(extra)
         self.plan = menu.addAction(ui_text("手写计划"), self.safe(self.create))
-        self.chat_action = menu.addAction(ui_text("打开 Codex"), self.safe(self.chat))
+        self.chat_action = menu.addAction(ui_text("打开 Agent"), self.safe(self.chat))
+        self.providers = menu.addMenu(ui_text("选择 Agent"))
+        self.choices = {}
+        for name, adapter in agents.adapters().items():
+            choice = self.providers.addAction(
+                adapter.label, self.safe(lambda name=name: self.choose_agent(name))
+            )
+            choice.setCheckable(True)
+            self.choices[name] = choice
+        self.bind_action = menu.addAction(ui_text("绑定已有会话…"), self.safe(self.bind))
+        self.unlink_action = menu.addAction(ui_text("解除会话关联"), self.safe(self.unbind))
+        self.reopen_action = menu.addAction(ui_text("重开发送提示"), self.safe(self.reopen))
+        menu.addSeparator()
         for caption, fn in [
             (ui_text("实验交接摘要…"), self.briefing),
-            (ui_text("绑定已有 Codex 会话…"), self.bind),
-            (ui_text("解除会话关联"), self.unbind),
-            (ui_text("重开发送提示"), self.reopen),
             (ui_text("记录实验事实…"), self.remember),
             (ui_text("现场核对接线…"), self.review_wiring),
             (ui_text("核对设备状态…"), self.review_devices),
@@ -302,47 +311,62 @@ class Tasks(ExperimentDialog):
     def open_folder(self):
         self.host.open_directory(str(self.prepare().folder))
 
+    def choose_agent(self, name):
+        if name not in agents.adapters():
+            raise ValueError(ui_text("请选择可用的 Agent"))
+        if self.pending or self.space.run:
+            self.last = None
+            raise ValueError(ui_text("请先结束运行并等待会话操作完成"))
+        j = self.prepare()
+        j.commit(agent=name)
+        self.retry = 0
+        self.last = None
+        self.sync()
+
     def submit_chat(self, work, done):
         if self.pending:
-            raise RuntimeError(ui_text("正在核对 Codex 会话"))
-        self.pending = (self.pool.submit(work), self.space.journal, done)
+            raise RuntimeError(ui_text("正在核对 Agent 会话"))
+        j = self.space.journal
+        self.pending = (self.pool.submit(work), j, agents.selected(j.meta), done)
 
     def chat(self, task=""):
         j = self.prepare()
-        if j.meta.get("pending") and not j.meta.get("thread"):
+        name = agents.selected(j.meta)
+        thread, pending = agents.session(j.meta, name)
+        if pending and not thread:
             self.retry = 0
             if task:
                 W.QApplication.clipboard().setText(task)
                 raise RuntimeError(ui_text("首条消息尚未关联，已复制驱动请求，请粘贴到实验会话。"))
-            self.host.note(ui_text("等待 Codex 首条消息。已发送但未匹配时可从更多菜单绑定会话链接。"))
+            self.host.note(ui_text("请发送首条消息或手动绑定已有会话"))
             return
         self.open_chat(j, task)
 
     def open_chat(self, j, task):
-        if self.pending:
-            raise RuntimeError(ui_text("正在核对 Codex 会话"))
-        link = chat.url(j.folder, j.meta, task)
-        if not j.meta.get("thread"):
-            j.commit(pending=True)
+        name = agents.selected(j.meta)
+        adapter = agents.adapters()[name]
+        thread, _ = agents.session(j.meta, name)
+        folder, experiment = j.folder, j.meta["id"]
 
-        def work():
-            if j.meta.get("thread"):
-                chat.verify(j.meta["thread"])
-            chat.launch(link)
-
-        def opened(_):
-            if not j.meta.get("thread"):
-                self.retry = 0
-                self.host.note(ui_text("在 Codex 发送预填首条消息后将自动关联"))
+        def opened(key):
+            if not thread:
+                if key:
+                    self.bound(key)
+                elif adapter.locate:
+                    j.set_session(name, pending=True)
+                    self.retry = 0
+                    self.host.note(ui_text("请发送首条消息或手动绑定已有会话"))
+                    return
+            if task and getattr(adapter, "clipboard", False):
+                W.QApplication.clipboard().setText(" ".join(task.splitlines()))
+                self.host.note(ui_text("已复制驱动请求，请粘贴到 Agent 对话中。"))
             else:
                 self.host.note(ui_text("已请求打开实验会话"))
 
-        self.submit_chat(work, opened)
+        self.submit_chat(lambda: adapter.launch(folder, experiment, thread, task), opened)
 
     def reopen(self):
         j = self.prepare()
-        if j.meta.get("thread"):
-            return self.chat()
         if (
             W.QMessageBox.question(
                 self,
@@ -356,28 +380,35 @@ class Tasks(ExperimentDialog):
             self.open_chat(j, "")
 
     def bind(self):
-        self.prepare()
-        value, ok = W.QInputDialog.getText(
-            self, ui_text("绑定本机对话"), ui_text("粘贴 Codex 会话 ID 或 codex://threads/ 链接")
-        )
-        if ok:
-            self.submit_chat(lambda: chat.verify(value), self.bound)
+        if self.space.run or self.pending:
+            raise ValueError(ui_text("请先结束运行并等待会话操作完成"))
+        j = self.prepare()
+        adapter = agents.adapters()[agents.selected(j.meta)]
+        value, ok = W.QInputDialog.getText(self, ui_text("绑定本机对话"), adapter.hint)
+        if ok and j is self.space.journal:
+            self.submit_chat(lambda: adapter.verify(j.folder, value), self.bound)
 
     def bound(self, uid):
         if uid:
-            self.space.journal.bind(uid)
-            self.host.note(ui_text("已绑定 Codex · ") + uid)
+            j = self.space.journal
+            name = agents.selected(j.meta)
+            j.bind(uid, name)
+            self.host.note(agents.adapters()[name].label + " · " + uid)
 
     def unbind(self):
         if self.pending or self.space.run:
             raise ValueError(ui_text("请先结束运行并等待会话操作完成"))
+        j = self.prepare()
+        name = agents.selected(j.meta)
         if (
             W.QMessageBox.question(
-                self, ui_text("解除关联"), ui_text("保留 Codex 对话和实验文件，仅移除关联？")
+                self, ui_text("解除关联"), ui_text("仅解除当前 Agent 关联，保留对话和实验文件？")
             )
             == W.QMessageBox.Yes
+            and j is self.space.journal
+            and not self.space.run
         ):
-            self.prepare().commit(thread=None, pending=False)
+            j.set_session(name)
 
     def remember(self):
         text, ok = W.QInputDialog.getMultiLineText(
@@ -755,16 +786,19 @@ class Tasks(ExperimentDialog):
     def sync(self):
         j = self.space.journal
         if self.pending and self.pending[0].done():
-            future, prior, done = self.pending
+            future, prior, provider, done = self.pending
             self.pending = None
-            if prior is j:
+            if prior is j and provider == j.meta.get("agent", agents.DEFAULT):
                 try:
                     done(future.result())
                 except Exception as exc:
                     self.error(exc)
-        if not self.pending and j.meta.get("pending") and time.monotonic() > self.retry:
+        name = j.meta.get("agent", agents.DEFAULT)
+        adapter = agents.adapters().get(name) if isinstance(name, str) else None
+        thread, waiting = agents.session(j.meta, name) if adapter else (None, False)
+        if not self.pending and waiting and adapter.locate and time.monotonic() > self.retry:
             self.retry = time.monotonic() + 15
-            self.submit_chat(lambda: chat.locate(j.meta["id"]), self.bound)
+            self.submit_chat(lambda: adapter.locate(j.meta["id"]), self.bound)
         r = self.space.run
         if self.token and (
             not r
@@ -798,18 +832,27 @@ class Tasks(ExperimentDialog):
             return
         self.last = signature
         self.source_action.setVisible(bool(j.meta.get("reused_from")))
-        self.chat_action.setText(
+        for key, choice in self.choices.items():
+            choice.setChecked(name == key)
+        idle = not self.pending and not r
+        self.providers.setEnabled(idle)
+        self.bind_action.setEnabled(bool(adapter and idle and not thread))
+        self.unlink_action.setEnabled(bool(adapter and idle and (thread or waiting)))
+        self.reopen_action.setVisible(waiting)
+        self.chat_action.setEnabled(bool(adapter and not self.pending))
+        caption = (
             ui_text("核对中…")
             if self.pending
             else ui_text("继续对话")
-            if j.meta.get("thread")
+            if thread
             else ui_text("等待首条消息")
-            if j.meta.get("pending")
-            else ui_text("打开 Codex")
+            if waiting
+            else ui_text("打开 Agent")
         )
-        self.chat_action.setToolTip(
-            j.meta.get("thread") or ui_text("首次请在 Codex 发送预填消息，之后自动关联")
+        self.chat_action.setText(
+            caption + " · " + adapter.label if adapter else ui_text("请选择可用的 Agent")
         )
+        self.chat_action.setToolTip(thread or "")
         self.header.setText(last["goal"][:80] if last else ui_text("暂无运行中的实验"))
         self.header.setToolTip(last["goal"] if last else "")
         self.list.clear()

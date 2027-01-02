@@ -24,6 +24,12 @@ def request(action, *, ipc_timeout=95, **kw):
             c.connect(address())
         except (FileNotFoundError, ConnectionRefusedError) as exc:
             raise RuntimeError("请先打开 Linux AutoDAQ GUI，设备未连接") from exc
+        if os.getenv("LABFLOW_SESSION_AGENT"):
+            kw["_agent_session"] = [
+                os.environ["LABFLOW_SESSION_AGENT"],
+                os.environ["LABFLOW_SESSION_EXPERIMENT"],
+                os.environ["LABFLOW_SESSION_ID"],
+            ]
         c.sendall((asjson(dict(action=action, **kw)) + "\n").encode())
         reply = json.loads(c.makefile("rb").readline(4 * 1024 * 1024))
         if "failure" in reply:
