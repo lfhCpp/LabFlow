@@ -54,6 +54,11 @@ class Desktop(Projects, W.QMainWindow):
         from .workspace_ui import header
 
         header(self, outer)
+        self.emergency_review = None
+        self.emergency_pool = ThreadPoolExecutor(1)
+        self.emergency_shortcut = G.QShortcut(G.QKeySequence("F12"), self)
+        self.emergency_shortcut.setContext(C.Qt.ApplicationShortcut)
+        self.emergency_shortcut.activated.connect(lambda: self.emergency_action(True))
         self.discovery = Discovery(self)
         self.tabs = W.QStackedWidget()
         outer.addWidget(self.tabs, 1)
@@ -128,7 +133,7 @@ class Desktop(Projects, W.QMainWindow):
         checks = {}
         items = W.QTreeWidget()
         items.setRootIsDecorated(False)
-        items.setHeaderLabels([ui_text("型号"), "Drivers/", ui_text("状态")])
+        items.setHeaderLabels([ui_text("型号"), "Drivers/", ui_text("状态"), ui_text("急停能力")])
         items.setColumnWidth(0, 245)
         items.setColumnWidth(1, 185)
         dlg.resize(730, 560)
@@ -143,7 +148,14 @@ class Desktop(Projects, W.QMainWindow):
                         status = ui_text("已信任")
                 except Exception as exc:
                     status = str(exc)
-            item = W.QTreeWidgetItem(items, [model_text(m, m.name), m.driver + ".py", status])
+            stop_label = {
+                "ramp_off": ui_text("受管高压关断"),
+                "stop_capture": ui_text("停止采集"),
+                "output_off": ui_text("关闭受管输出"),
+                "cancel_task": ui_text("仅取消任务"),
+                "none": ui_text("不支持急停"),
+            }.get(m.emergency_stop, ui_text("未声明"))
+            item = W.QTreeWidgetItem(items, [model_text(m, m.name), m.driver + ".py", status, stop_label])
             item.setToolTip(0, key + " · " + ", ".join(m.actions))
             item.setToolTip(2, status)
             item.setCheckState(0, C.Qt.Unchecked if key in self.disabled else C.Qt.Checked)
@@ -278,6 +290,7 @@ class Desktop(Projects, W.QMainWindow):
                     active_run_id=run["id"] if run else None,
                     version=version(run) if run else None,
                     supervised=self.supervised.isChecked(),
+                    emergency=self.service_state.get("emergency"),
                     authorization=tasks.public_permit(),
                     missing_parameters=snapshot["missing_parameters"],
                     detectors=snapshot["detectors"],
@@ -415,6 +428,7 @@ class Desktop(Projects, W.QMainWindow):
                     experiment=self.space.journal.snapshot(True),
                     run=run,
                     planning=recorded(record),
+                    emergency=self.service_state.get("emergency"),
                     authorization=tasks.public_permit(),
                     acceptance=evaluate(record),
                     wiring_review=review_status(tasks),
@@ -645,6 +659,8 @@ class Desktop(Projects, W.QMainWindow):
             self.link.setText("MCP    " + detail + "      " + status)
         self.link.setToolTip(self.service_error or "")
         self.project_status()
+        if svc.get("emergency", {}).get("latched"):
+            self.link.setText(self.emergency_summary(svc))
         self.canvas.tasks.sync()
         for key, p in list(self.panels.items()):
             if not p.sync():
@@ -701,7 +717,49 @@ class Desktop(Projects, W.QMainWindow):
         except Exception as exc:
             self.note(key + " · " + str(exc))
 
+    @staticmethod
+    def emergency_summary(svc):
+        parts = [ui_text("急停已锁存，请核对关断状态")]
+        if svc["emergency"].get("error"):
+            parts.append(ui_text("锁存写盘失败"))
+        if svc.get("caen", {}).get("connected"):
+            parts.append("DAQ " + str(svc["caen"].get("stage", "?")))
+        for key, v in svc["emergency"]["devices"].items():
+            status = "?" if v["state"] == "unknown" else ("…" if v["pending"] else v["phase"])
+            if status:
+                parts.append(key + " " + status)
+        return " · ".join(parts)
+
+    def emergency_action(self, force=False):
+        from ..devices.client import rpc
+
+        try:
+            if not force and self.service_state.get("emergency", {}).get("latched"):
+                if not self.emergency_review:
+                    self.emergency_review = self.emergency_pool.submit(rpc, "local_review", timeout=95)
+                return
+            self.link.setText(ui_text("急停请求中，核实现场输出"))
+            api.emergency_stop()
+            self.canvas.tasks.revoke()
+            self.canvas.tek.cancel_tek()
+            self.poll_devices()
+        except Exception as exc:
+            self.note(str(exc))
+            self.link.setText(ui_text("急停未确认，请现场关断"))
+            W.QMessageBox.critical(
+                self, ui_text("急停"), ui_text("急停未确认，请现场关断") + "\n" + str(exc)
+            )
+
     def poll_devices(self):
+        if self.emergency_review and self.emergency_review.done():
+            done, self.emergency_review = self.emergency_review, None
+            try:
+                done.result()
+            except Exception as exc:
+                self.note(str(exc))
+                self.link.setText(str(exc))
+                W.QMessageBox.warning(self, ui_text("解除急停"), str(exc))
+
         try:
             current = api.status()
         except Exception as exc:
@@ -714,6 +772,16 @@ class Desktop(Projects, W.QMainWindow):
         old = self.service_state
         previous_error = self.service_error
         self.service_state = current
+        locked = current.get("emergency", {}).get("latched")
+        self.emergency.setText(ui_text("解除急停") if locked else ui_text("急停"))
+        self.emergency.setToolTip(
+            self.emergency_summary(current)
+            if locked
+            else ui_text("停止受管输出与采集，锁存至人工解除") + " · F12"
+        )
+        if locked and self.canvas.tasks.token:
+            self.canvas.tasks.revoke()
+        self.canvas.tasks.heartbeat()
         self.service_error = current.get("guard_error")
         if current.get("unconfirmed"):
             self.service_error = ui_text("操作结果未知，请在任务菜单核对设备状态")
@@ -808,6 +876,7 @@ class Desktop(Projects, W.QMainWindow):
         self.canvas.tasks.revoke()
         self.space.raw_tracker.close()
         self.canvas.tasks.analysis.pool.shutdown(wait=False, cancel_futures=True)
+        self.emergency_pool.shutdown(wait=False, cancel_futures=True)
         self.canvas.tasks.pool.shutdown(wait=False, cancel_futures=True)
         self.discovery.close()
         self.timer.stop()

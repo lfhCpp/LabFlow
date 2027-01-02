@@ -2,7 +2,7 @@
   "version": 1,
   "id": "n1410",
   "name": "CAEN N1410",
-  "revision": 3,
+  "revision": 4,
   "adapter": "plugin",
   "capabilities": [
     "identify",
@@ -79,5 +79,6 @@
       "status": "status",
       "polarity": "status"
     }
-  }
+  },
+  "emergency_stop": "none"
 }

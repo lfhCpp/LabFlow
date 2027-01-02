@@ -618,15 +618,36 @@ class Tasks(W.QFrame):
                 return
             limits = Limits(**{k: w.value() for k, w in fields.items()})
 
+        bias = None
+        if limits.scan:
+            from ..devices.scan import binding
+
+            if self.host.service_state.get("protocol", 0) < 24:
+                raise PermissionError("Restart idle device service for protocol 24")
+            bias = binding(self.canvas, limits.scan)
+
         def approve(detail):
             if detail["limits"] != limits.model_dump():
                 return False
             title = (
                 ui_text("允许限定范围内的阈值写入和采集") if limits.threshold else ui_text("授权重复采集")
             )
-            self.canvas.approve(
-                title, ui_text("整包停止，可能超额。结束后保留末次配置。") + "\n" + asjson(detail)
-            )
+            summary = ui_text("整包停止，可能超额。结束后保留末次配置。")
+            if limits.scan:
+                spec = limits.scan
+                title = ui_text("批准本次高压扫描和采集")
+                bounds = (
+                    str(spec.points)
+                    if spec.points
+                    else f"{spec.min_v}–{spec.max_v} V · Δ ≤ {spec.max_step_v} V"
+                )
+                summary = (
+                    ui_text("本次范围内不再逐点确认。请现场值守。")
+                    + "\n"
+                    + f"{bias['key']} CH{spec.channel} → {key}   ·   {bounds}   ·   {spec.count} pts\n{spec.current_ua} µA   ·   {spec.output_s} s   ·   {limits.starts} runs   ·   {limits.targets} events\n"
+                    + summary
+                )
+            self.canvas.approve(title, summary + "\n" + asjson(detail))
             if (
                 revision != self.canvas.revision()
                 or self.host.service_error
@@ -642,6 +663,7 @@ class Tasks(W.QFrame):
             run_id=r["id"],
             folder=r["directory"],
             limits=limits.model_dump(),
+            bias=bias,
             confirm=approve,
             timeout=100,
         )
@@ -650,7 +672,24 @@ class Tasks(W.QFrame):
         self.permit = dict(
             **grant["limits"], node=node.id, key=key, lease=lease, revision=self.canvas.revision()
         )
+        self.next_heartbeat = 0
         self.host.note(ui_text("授权重复采集") + " · " + asjson(self.public_permit()))
+
+    def heartbeat(self):
+        if not self.token or not self.permit.get("scan") or time.monotonic() < self.next_heartbeat:
+            return
+        self.next_heartbeat = time.monotonic() + 1
+        try:
+            if (
+                self.host.service_state.get("emergency", {}).get("latched")
+                or self.permit["revision"] != self.canvas.revision()
+                or not self.host.supervised.isChecked()
+            ):
+                raise PermissionError("Scan supervision changed")
+            self.permit["progress"] = rpc("supervisor_alive", token=self.token, timeout=1)
+        except Exception as exc:
+            self.revoke()
+            self.host.note(str(exc))
 
     def acquire(self, params, operation="start"):
         r = self.space.run
@@ -850,6 +889,10 @@ class Tasks(W.QFrame):
             info += ui_text(" · 剩余 {} 次 / 目标 {}").format(
                 self.permit["starts"], self.permit["targets"]
             )
+        if self.permit and self.permit.get("progress"):
+            state = self.permit["progress"]
+            spec = self.permit["scan"]
+            info += f"  ·  {state['point'] + 1}/{len(spec['points'] or []) or spec['max_points']}  ·  {state['remaining_s']} s"
         if analysis:
             progress = analysis["progress"]
             info = (

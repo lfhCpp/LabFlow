@@ -1,4 +1,6 @@
-# 插件控制交付报告 / Plugin controls · protocol 23
+# 插件控制交付报告 / Plugin controls · protocol 24
+
+[协议 24 · 联合扫描授权、软件急停与插件停止能力 / Scan grants and software stop](SCAN.md)
 
 [持续输出、条件等待和电流告警 / Maintained outputs and alerts](SUSTAINED.md)
 
@@ -7,7 +9,7 @@
 ## 使用和验收
 
 - Ubuntu 在仓库根目录运行 `./LabFlow`。DT5740 新设置需重新运行 `bash CAEN_AutoDAQ/scripts/build.sh`，要求安装厂商 SDK 与开发依赖。老服务须先确认无任务、无连接再停止。首次打开根目录会按程序内置摘要升级未修改的上一版脚本与定义，已改文件、删除项和旧画布保留。修改过的驱动需重新审查。旧节点如与新版不同，请重新添加和绑定。
-- 在连接管理中保存实际型号、端点、序列号、固件和限值。连接时只识别。双击节点，在控制页选择动作。每次变更需桌面监督与现场确认。后台只监测，画布示数来自原有通道读数。普通接线警告不代替保护。高压写入另受[探测器保护](DETECTORS.md)约束。
+- 在连接管理中保存实际型号、端点、序列号、固件和限值。连接时只识别。双击节点，在控制页选择动作。每次变更需现场逐次确认或已批准的联合扫描授权。后台只监测，画布示数来自原有通道读数。普通接线警告不代替保护。高压写入另受[探测器保护](DETECTORS.md)约束。
 - MCP 先读 get_context 与 get_capabilities(instrument=型号ID)，再用 execute 传入 node、revision、action、params。通过 get_state(task=true) 查询结果。返回 running 仅表示受理。按动作查看 contract、limits、capability_report 和 unknowns。现场批准后再次检查身份与设置，操作记录保存于本次 Raw 动作目录的 audit.jsonl。参数修改保留，部分写入失败不自动恢复。超时不重发，核对现场、待处理记录和读回。权限、绑定、脚本信任与实测验收分别判断。
 - 以下范围是软件输入边界。实际可用值还受通道数、量程、固件、硬件步进和用户限值限制。人工核对独立保护、联锁、负载与通道极性。旧 hv_hold 的保持计时不含爬升、串口延迟与关断时间。异常或取消时程序尝试关断已开启的受控输出，失联、进程退出或硬件故障可能使输出保持。务必现场值守并具备独立断电手段。GUI 取消不等于急停。
 
@@ -38,4 +40,4 @@ VISA 依据见型号 JSON 的 sources，含 [Tek MDO 触发页](https://download
 
 ## English
 
-Protocol 23 exposes model-specific controls through the same supervised desktop, CLI and MCP path. The table above lists action names, units and bounds. All physical acceptance is pending. N1410 and N1471H remain read-only. Except for supervised hv_adjust, MHV-4 setup writes require explicit OFF status and engineering units that may not be supplied by the actual firmware. Confirm its exact replies before use. Bind the device, pin firmware where supported, set per-channel voltage, current, ramp and polarity limits in Connections and verify independent protection on site. Use get_capabilities for exact per-model contracts. Use hv_enable or signal_enable and wait for stable readback before starting acquisition on another device. Software shutdown is best effort. Always attend the bench with independent shutdown available. On interruption, inspect the hardware and audit log before further action.
+Protocol 24 exposes model-specific controls through the same supervised desktop, CLI and MCP path. The table above lists action names, units and bounds. All physical acceptance is pending. N1410 and N1471H remain read-only. Except for supervised hv_adjust, MHV-4 setup writes require explicit OFF status and engineering units that may not be supplied by the actual firmware. Confirm its exact replies before use. Bind the device, pin firmware where supported, set per-channel voltage, current, ramp and polarity limits in Connections and verify independent protection on site. Use get_capabilities for exact per-model contracts. Use hv_enable or signal_enable and wait for stable readback before starting acquisition on another device. Software shutdown is best effort. Always attend the bench with independent shutdown available. On interruption, inspect the hardware and audit log before further action.

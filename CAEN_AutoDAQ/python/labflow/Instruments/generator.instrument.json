@@ -23,7 +23,7 @@
   "note": "按实物核对单双通道",
   "version": 1,
   "id": "generator",
-  "revision": 3,
+  "revision": 4,
   "adapter": "plugin",
   "capabilities": [
     "identify",
@@ -150,5 +150,6 @@
         "retry": "never"
       }
     }
-  }
+  },
+  "emergency_stop": "output_off"
 }

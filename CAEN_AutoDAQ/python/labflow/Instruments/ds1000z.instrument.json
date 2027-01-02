@@ -2,7 +2,7 @@
   "version": 1,
   "id": "ds1000z",
   "name": "RIGOL DS1000Z",
-  "revision": 2,
+  "revision": 3,
   "adapter": "plugin",
   "capabilities": [
     "identify",
@@ -158,5 +158,6 @@
         "retry": "never"
       }
     }
-  }
+  },
+  "emergency_stop": "cancel_task"
 }

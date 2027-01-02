@@ -2,7 +2,7 @@
   "version": 1,
   "id": "n1081b",
   "name": "CAEN N1081B",
-  "revision": 2,
+  "revision": 3,
   "adapter": "plugin",
   "capabilities": [
     "identify",
@@ -336,5 +336,6 @@
         "retry": "never"
       }
     }
-  }
+  },
+  "emergency_stop": "none"
 }

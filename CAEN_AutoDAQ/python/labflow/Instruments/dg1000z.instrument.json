@@ -2,7 +2,7 @@
   "version": 1,
   "id": "dg1000z",
   "name": "RIGOL DG1000Z",
-  "revision": 3,
+  "revision": 4,
   "adapter": "plugin",
   "capabilities": [
     "identify",
@@ -206,5 +206,6 @@
         "lifecycle": "maintained"
       }
     }
-  }
+  },
+  "emergency_stop": "output_off"
 }

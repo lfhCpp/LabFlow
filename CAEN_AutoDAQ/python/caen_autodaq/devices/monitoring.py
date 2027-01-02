@@ -247,7 +247,15 @@ class Monitoring:
         with ThreadPoolExecutor(max_workers=4, thread_name_prefix="readback") as pool:
             while not self.stop.wait(0.25):
                 try:
+                    from . import scan
                     from .outputs import Output
+
+                    scan.watch(self.hub)
+                    if self.hub.latch.active:
+                        self.hub.interrupt_capture()
+                        for key, job in self.hub.tasks.copy().items():
+                            if self.hub.links.get(key, {}).get("operation") != "hv_off":
+                                job.set()
 
                     for token in self.hub.tasks.copy().values():
                         if isinstance(token, Output):

@@ -12,6 +12,7 @@ from labflow.tek import _log
 from labflow.workspace import now
 
 from ..storage import unique
+from . import scan
 
 
 def match_point(params, output_id, step, channel, target):
@@ -132,7 +133,7 @@ class Output(threading.Event):
         ):
             raise PermissionError("Check stable output, point, channel, alarms and stopped acquisition")
 
-    def adjust(self, msg, params, confirm):
+    def adjust(self, msg, params, confirm, grant=None):
         """Review off the I/O thread. Only the current owner may consume a request."""
         from ..mcp.bridge import request
 
@@ -154,6 +155,8 @@ class Output(threading.Event):
                 raise PermissionError("Check device lease and experiment")
 
             def review():
+                if grant:
+                    scan.authorize(h, grant, self.key, "hv_adjust", params, self.detector_review)
                 self.adjustment_ready(params)
                 device.module.adjustment_plan(
                     p,
@@ -173,6 +176,7 @@ class Output(threading.Event):
                         lease=msg["lease"],
                         root=str(root),
                         operation="hv_adjust",
+                        scan_token=grant["token"] if grant else None,
                         params=params,
                     )
                     != self.detector_review
@@ -190,18 +194,19 @@ class Output(threading.Event):
                 detector_review=self.detector_review,
                 policy=m.operations["hv_adjust"].policy.model_dump(),
             )
-            if not callable(confirm) or confirm(deepcopy(plan)) is not True:
+            if not grant and (not callable(confirm) or confirm(deepcopy(plan)) is not True):
                 raise PermissionError("Operator approval required")
             review()
             if not h.gate.acquire(blocking=False):
                 raise PermissionError("Acquisition backend busy")
             try:
                 self.adjustment_ready(params)
-                h.grant = None
+                if not grant:
+                    h.grant = None
                 folder = unique(base, "hv_adjust")
                 log = folder / "audit.jsonl"
                 _log(log, "approved", **plan)
-                job = dict(params=params, log=log, done=threading.Event())
+                job = dict(params=params, log=log, done=threading.Event(), grant=grant)
                 self.pending = job
                 deadline = time.monotonic() + self.ttl
                 while not job["done"].wait(0.1):
@@ -236,7 +241,12 @@ class Output(threading.Event):
             self.adjustment_ready(params)
             target = params["voltage_v"]
             _log(job["log"], "before", settings=live)
+            grant = job["grant"]
+            if grant:
+                scan.authorize(h, grant, self.key, "hv_adjust", params, self.detector_review)
             result, readback = apply(target)
+            if grant:
+                scan.used(grant, "hv_adjust", params, self.id)
             _log(job["log"], "readback", settings=readback)
             self.check_deadline(time.monotonic())
             if self.is_set():
@@ -277,8 +287,13 @@ class Output(threading.Event):
     def arm(self):
         if self.is_set() or self.end is not None:
             raise InterruptedError("Output cancelled or already armed")
+        self.hub.latch.check()
+        if getattr(self, "scan_grant", None):
+            scan.validate(self.hub, self.scan_grant)
         self.last = time.monotonic()
         self.end = self.last + self.params["seconds"]
+        if getattr(self, "scan_grant", None):
+            self.end = min(self.end, self.scan_grant["deadline"])
 
     def release(self, reason):
         if not self.reason:
@@ -303,6 +318,12 @@ class Output(threading.Event):
         )
 
     def check_deadline(self, t):
+        if self.hub.latch.active or (
+            getattr(self, "scan_grant", None) and self.hub.grant is not self.scan_grant
+        ):
+            if not self.reason:
+                self.release("emergency" if self.hub.latch.active else "revoked")
+            return
         if self.end is None or self.is_set():
             return
         if t - self.last > self.ttl:

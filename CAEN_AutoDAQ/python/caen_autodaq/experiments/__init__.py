@@ -347,6 +347,9 @@ class Session:
                 meta["topology_sha256"] = hashlib.sha256(blob).hexdigest()
             _record(dest.parent, "request", metadata=meta)
             self.cancel.clear()
+            guard = getattr(self, "start_guard", None)
+            if guard:
+                guard.check()
             self.preview = []
             counts = _Counts(info["firmware"] == "non-DPP")
             self._state = dict(

@@ -151,6 +151,7 @@ def get_capabilities(
                 revision=m.revision,
                 operation=operation,
                 verification=m.verification,
+                emergency_stop=m.emergency_stop or "undeclared",
                 scope="definition_only",
                 hardware_test="not_assessed",
                 unknowns=m.unknowns,
@@ -166,6 +167,7 @@ def get_capabilities(
             interface=m.role,
             verification=m.verification,
             access=report["access"],
+            emergency_stop=m.emergency_stop or "undeclared",
             action_count=len(m.actions),
             scope="definition_only",
         )
@@ -190,6 +192,7 @@ def get_capabilities(
                 run_id="current run ID", revision="canvas revision", limits=Limits.model_json_schema()
             ),
             approval="operator only",
+            scan="Optional limits.scan. Bind one monitored detector HV node and DT5740. Set first hv_voltage if needed, hv_enable once, then hv_adjust per allowed step. Wait for matching stable step before each start. Revoke to end. No reset via MCP.",
         )
     if topic not in ROUTES:
         raise ValueError("Unknown capability topic")

@@ -1,4 +1,6 @@
-# 持续输出与异常反馈 / Maintained outputs · 23
+# 持续输出与异常反馈 / Maintained outputs · 24
+
+[协议 24 · 联合扫描授权、软件急停与插件停止能力 / Scan grants and software stop](SCAN.md)
 
 [通用探测器与通道保护 / Detector instances and bias guards](DETECTORS.md) · 高压写入须核对实际接线、探测器和实物限值。
 
@@ -7,7 +9,7 @@
 ## 操作者与 Agent
 
 1. 在现场核对负载、极性、远程模式、限值、联锁、独立保护与关断手段。启用自动监测，核对序列号、固件与接线。先看 [型号限制](CONTROLS.md)。N1419、N1470、N1471 和有明确单位、开关状态及 RTC OFF 回复的 MHV-4 提供 hv_enable。N1410 和 N1471H 仍只读。DG1000Z 提供 signal_enable，核验设置及输出开关，实际波形须另测。AFG31000 仍仅支持 burst。
-2. 断态设置。用 get_state 保存 cursor。通过监督桌面或 execute 发起动作，现场逐次确认。传 channel、seconds（2–3600 秒，开启前开始计时，含爬升）和 stable_s（1–120 秒且小于 seconds）。高压另传与预设一致的 voltage_v 和 current_ua。按手册和现场限值选择。升压、采集、关断需留足时间。首次有效读回只代表启动，任务返回不代表稳定或关断。
+2. 断态设置。用 get_state 保存 cursor。通过监督桌面或 execute 发起动作，默认逐次确认，已批准的联合扫描按其范围执行。传 channel、seconds（2–3600 秒，开启前开始计时，含爬升）和 stable_s（1–120 秒且小于 seconds）。高压另传与预设一致的 voltage_v 和 current_ua。按手册和现场限值选择。升压、采集、关断需留足时间。首次有效读回只代表启动，任务返回不代表稳定或关断。
 3. 从 get_state().devices[设备ID].output 核对本次 id、phase、values 与 remaining_s。用 wait_for_event 传 device、cursor、timeout_s（0–60）和 condition。每次保存返回的 cursor。只有 matched 为真且 id 相同才采用稳定或关断结论。高压要求正幅值、距设定不超过 0.5 V 且状态正常，连续达到 stable_s。等待超时不续期也不关断。
 4. 稳定后按原权限独立启动采集。检查采集路径和运行标识，计数条件读取 DT5740 当前或最后一次采集的原始计数，不能代替有效事件筛选。先结束采集，再用 stop(operation="release_output", params={"device":"设备ID","output_id":"本次ID"}) 提前结束。监督权限下才可调用。请求受理后仍须等 off 回执。仅已声明 hv_adjust 的插件可按下节在同一次输出内改变目标偏压。其他情形必须先验证关断。所有输出禁止自动续期。
 
@@ -28,11 +30,11 @@
 
 ## 带电逐点调压 / Supervised bias steps
 
-协议 23。仅限 N1419、N1470、N1471 和满足回读条件的 MHV-4。尚未实机验收。现场先确认具体固件支持在 ON 状态改设定值且遵守硬件斜率。禁止以探测器作为首次验证负载。未确认时沿用关断后设定的方式。N1410、N1471H 不开放写入。
+协议 24。仅限 N1419、N1470、N1471 和满足回读条件的 MHV-4。尚未实机验收。现场先确认具体固件支持在 ON 状态改设定值且遵守硬件斜率。禁止以探测器作为首次验证负载。未确认时沿用关断后设定的方式。N1410、N1471H 不开放写入。
 
 1. 首点按上文使用 hv_enable，读取 output.id、step（从 0 开始）、target_v、values、remaining_s。target_v 是设定幅值，values.voltage_v 才是实测幅值。桌面选择“带电调压”时自动填入只读的通道、输出 ID 和当前序号。只有绑定至唯一探测器且已稳定的受管输出可用。手动面板开启的电源无法接管。
-2. 停止采集并核实回执。保存事件游标。调用 execute，传当前节点、画布 revision、action=hv_adjust，params 仅传 channel、output_id、step（**当前**序号）、voltage_v（新目标正幅值，V）。不允许同值、换通道、改极性、改速率、改限流、改稳定时间、续期或排队。每点单独监督批准。拒绝确认不会改变原输出时限。不要把拒绝当作已关断。
-3. 先查 get_state(task=true) 确认操作完成。写入并核对预设后，原 id 保持不变，step 增加 1，phase 回到 settling。使用 wait_for_event 指定原设备和条件 `{"state":"stable","output_id":"<id>","step":1}` 等待第二点。省略 step 只匹配首点。过期序号返回 step_changed。核对 matched、id、step、目标、实际回读和剩余时间后，按原权限重新申请采集。每次调整撤销旧批量采集许可。调压期间禁止采集，电流漂移基线按点重新学习，过流和电压上限保护全程保留。
+2. 停止采集并核实回执。保存事件游标。调用 execute，传当前节点、画布 revision、action=hv_adjust，params 仅传 channel、output_id、step（**当前**序号）、voltage_v（新目标正幅值，V）。不允许同值、换通道、改极性、改速率、改限流、改稳定时间、续期或排队。默认每点单独监督批准。已批准的联合扫描可按原授权逐点执行。拒绝确认不会改变原输出时限。不要把拒绝当作已关断。
+3. 先查 get_state(task=true) 确认操作完成。写入并核对预设后，原 id 保持不变，step 增加 1，phase 回到 settling。使用 wait_for_event 指定原设备和条件 `{"state":"stable","output_id":"<id>","step":1}` 等待第二点。省略 step 只匹配首点。过期序号返回 step_changed。核对 matched、id、step、目标、实际回读和剩余时间后，按原权限重新申请采集。每次调整撤销独立的旧批量采集许可。联合授权保留已批准的剩余额度。调压期间禁止采集，电流漂移基线按点重新学习，过流和电压上限保护全程保留。
 4. 提前结束或到期时按最后设定关断并验证 OFF 和近零读数。关断后保留最后预设，下次开启须重新审批。到期是开始请求关断的时刻，放电和确认还需要时间。调压命令失败、回读不符或超时不可重放，核对告警、现场输出和 audit.jsonl。不能确认关断时按现场应急程序处理。
 5. 预计行程秒数为电压幅值差的绝对值除以对应方向的实际速率。等待上限取 20 秒与「预计行程乘 1.2 后向上取整再加 5 秒」的较大值。单程预计超过 3600 秒或剩余授权时间无法覆盖预计变压和稳定等待时拒绝。不会延长原授权。CAEN 开启要求 PDWN 回读 RAMP，禁止自动切换。N1470 按 0.2 V 步进，其余目前保守使用 0.1 V。只接受硬件可用的斜率，不模拟低于硬件下限的速度。
 

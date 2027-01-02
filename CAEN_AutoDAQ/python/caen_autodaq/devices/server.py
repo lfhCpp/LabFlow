@@ -18,8 +18,9 @@ from labflow.instruments import REQUESTS
 from labflow.topology import MONITORS
 
 from ..storage import asjson, now
-from . import n14xx, plugins
+from . import n14xx, plugins, scan
 from .client import endpoint
+from .emergency import Latch
 from .monitoring import Monitoring
 from .outputs import Output
 from .transports import transport
@@ -58,6 +59,7 @@ class Hub:
         self.board = plugins.Acquisition()
         self.links = {}
         self.handles = {}
+        self.latch = Latch()
         self.grant = None
         self.gate = threading.Lock()
         self.tasks = {}
@@ -100,7 +102,9 @@ class Hub:
             }
         return dict(
             running=True,
-            protocol=23,
+            protocol=24,
+            emergency=self.latch.status(self),
+            scan=scan.progress(self),
             history_error=self.monitor.error,
             pid=os.getpid(),
             instance=self.boot,
@@ -117,6 +121,7 @@ class Hub:
         info = dict(at=now(), reason=reason, severity="critical", **fields)
         self.links[key] = dict(self.links[key], alert=info)
         self.note(f"ALARM · {key} · {reason} · check hardware / 核对现场")
+        scan.revoke(self, "alarm")
         self.interrupt_capture()
         self.monitor.event(key, "protection", **info)
 
@@ -130,6 +135,7 @@ class Hub:
             board.cancel.set()
 
     def check_capture(self):
+        self.latch.check()
         from labflow.panels import current_observation
 
         outputs = set()
@@ -190,6 +196,7 @@ class Hub:
                 lease=uuid4().hex,
                 id=key,
                 instrument=p.instrument,
+                emergency_stop=m.emergency_stop,
                 fingerprint=assisted.digest(dict(profile=p.model_dump(), model=m.model_dump())),
                 serial=p.serial,
                 driver=driver,
@@ -235,13 +242,18 @@ class Hub:
             board = self.board.checked()
             if action == "start":
                 expected = self.check_capture()
+                # The backend must re-check after clearing its per-run cancel event.
+                board.start_guard = self.latch
 
                 def approve(plan):
                     return (
                         callable(confirm) and confirm(plan) is True and self.check_capture() == expected
                     )
 
-                result = self.board.module.command(board, action, kw, approve)
+                try:
+                    result = self.board.module.command(board, action, kw, approve)
+                finally:
+                    board.start_guard = None
                 try:
                     if self.check_capture() != expected:
                         raise RuntimeError("Output changed during acquisition start")
@@ -253,7 +265,7 @@ class Hub:
         self.note("CAEN · " + action)
         return result
 
-    def perform(self, key, action, params, base, confirm, output=None):
+    def perform(self, key, action, params, base, confirm, output=None, grant=None):
         p, m, folder, dev, _ = self.handles[key]
         if folder and self.profile(key) != (p, m, folder):
             raise ValueError("配置变化，需断开并重连")
@@ -294,6 +306,7 @@ class Hub:
                 root=str(folder),
                 operation=action,
                 params=params,
+                scan_token=grant["token"] if grant else None,
             )
 
         bias = review_bias() if detectors.guarded(m.role, action) else None
@@ -335,7 +348,8 @@ class Hub:
                     ):
                         raise PermissionError("Use a saved device and the current experiment directory")
                 if action in m.operations:
-                    self.grant = None
+                    if not grant and not scan.live(self):
+                        self.grant = None
                     spec = m.operations[action].check(params)
                 elif action in REQUESTS:
                     spec = REQUESTS[action].model_validate(params)
@@ -367,7 +381,16 @@ class Hub:
                     self.check_capture()
 
                 def approve(plan):
-                    if not callable(confirm) or confirm(plan) is not True:
+                    if grant:
+                        scan.authorize(self, grant, key, action, params, bias)
+                        if (
+                            action == "hv_enable"
+                            and plan.get("before") != grant["bias"]["enable_settings"]
+                        ):
+                            raise PermissionError("HV settings changed after approval")
+                        if plan.get("proposed") != params or plan.get("detector_review") != bias:
+                            raise PermissionError("Action differs from scan proposal")
+                    elif not callable(confirm) or confirm(plan) is not True:
                         return False
                     if bias and review_bias() != bias:
                         raise PermissionError("Detector wiring changed during review")
@@ -380,6 +403,13 @@ class Hub:
                         raise PermissionError("Acquisition active or alarm during review")
                     if folder and self.profile(key) != (p, m, folder):
                         raise PermissionError("Device profile or limits changed during review")
+                    if grant:
+                        scan.authorize(self, grant, key, action, params, bias)
+                        if output:
+                            output.scan_grant = grant
+                        scan.used(grant, action, params, output.id if output else None)
+                    if action != "hv_off":
+                        self.latch.check()
                     return True
 
                 result = dev.run(effective, info, action, spec, base, approve, token)
@@ -434,10 +464,30 @@ class Hub:
             self.note(key + " · 操作未完成，请核对现场")
             raise
         finally:
+            if grant and output and self.grant is grant:
+                scan.revoke(self, "output ended")
             self.tasks.pop(key, None)
 
     def dispatch(self, msg, confirm, output=None):
         op = msg.pop("op")
+        if op == "emergency_stop":
+            return self.latch.stop(self)
+        if op == "local_review":
+            if msg:
+                raise PermissionError("Only the local operator dialog may authorize reset")
+            return self.latch.request_local_review(self)
+        if op == "supervisor_alive":
+            import time
+
+            g = scan.live(self)
+            if (
+                not g
+                or msg.get("token") != g["token"]
+                or time.monotonic() >= min(g["heartbeat"], g["deadline"], g["idle_deadline"])
+            ):
+                raise PermissionError("Scan supervision expired")
+            g["heartbeat"] = time.monotonic() + 10
+            return scan.progress(self)
         if op == "status":
             return self.snapshot()
         if op == "live":
@@ -460,7 +510,7 @@ class Hub:
             )
         if op == "revoke":
             if self.grant and msg.get("token") == self.grant["token"]:
-                self.grant = None
+                scan.revoke(self, "revoked")
                 self.note("已撤销批量采集授权")
             return dict(revoked=True)
         if op == "preview":
@@ -502,6 +552,36 @@ class Hub:
             else:
                 token.set()
             return {"cancel_requested": True}
+        action = msg.get("action")
+        guarded = (
+            op in ("grant", "budget_start", "budget_configure", "screenshot")
+            or (op == "caen" and action in ("threshold", "start"))
+            or (op == "call" and action not in ("hv_off", "identify", "monitor", "hv_settings"))
+        )
+        epoch = self.latch.epoch
+        grant = None
+        if guarded:
+            self.latch.check(epoch)
+            original = confirm
+
+            def confirm(plan):
+                self.latch.check(epoch)
+                ok = callable(original) and original(plan) is True
+                self.latch.check(epoch)
+                return ok
+
+            if msg.get("scan_token") is not None:
+                grant = scan.live(self)
+                if (
+                    not grant
+                    or grant["token"] != msg["scan_token"]
+                    or op != "call"
+                    or key != grant["bias"]["key"]
+                    or action not in ("hv_enable", "hv_adjust", "hv_voltage")
+                ):
+                    raise PermissionError("Invalid scan grant")
+            elif scan.live(self) and op not in ("budget_start", "budget_configure"):
+                raise PermissionError("Revoke scan before unrelated actions")
         handle = self.handles.get(key)
         independent = (
             op in ("call", "readback", "screenshot", "accept_n14xx")
@@ -511,6 +591,17 @@ class Hub:
         if op in ("call", "readback", "screenshot", "accept_n14xx") and not handle:
             raise ValueError("Device not connected")
         if op == "call" and handle:
+            if (
+                guarded
+                and handle[1].adapter == "plugin"
+                and not handle[1].emergency_stop
+                and action not in handle[1].queries
+            ):
+                raise PermissionError("Review emergency_stop capability before using this plugin")
+            if grant:
+                if not Path(msg["base"]).resolve().is_relative_to(Path(grant["folder"]) / "Raw"):
+                    raise PermissionError("Scan belongs to a different experiment")
+                scan.authorize(self, grant, key, action, msg["params"], grant["bias"]["review"])
             spec = handle[1].operations.get(msg["action"])
             if msg["action"] == "hv_adjust":
                 token = self.tasks.get(key)
@@ -523,7 +614,7 @@ class Hub:
                     and not output
                 ):
                     raise PermissionError("Requires a stable supervised bias session")
-                return token.adjust(msg, spec.check(msg.get("params", {})), confirm)
+                return token.adjust(msg, spec.check(msg.get("params", {})), confirm, grant)
             maintained = bool(spec and spec.policy and spec.policy.lifecycle == "maintained")
             if maintained and not output:
                 if not independent or not msg.get("lease"):
@@ -545,6 +636,8 @@ class Hub:
                 slot = candidate
                 if handle is not self.handles.get(key):
                     raise RuntimeError("Device lease changed")
+            if guarded:
+                self.latch.check(epoch)
             if self.quitting:
                 raise RuntimeError("服务正在退出")
             if op == "budget_start" or (op == "caen" and msg.get("action") == "start"):
@@ -558,7 +651,7 @@ class Hub:
                     msg["operation"] = "configure" if op == "budget_configure" else "start"
                     return permit.perform(self, msg)
                 except Exception:
-                    self.grant = None
+                    scan.revoke(self, "capture rejected")
                     raise
             if op == "accept_n14xx":
                 key = msg["key"]
@@ -685,7 +778,13 @@ class Hub:
                 ):
                     raise ValueError("绑定已失效")
                 return self.perform(
-                    key, msg["action"], msg.get("params", {}), msg.get("base", "data"), confirm, output
+                    key,
+                    msg["action"],
+                    msg.get("params", {}),
+                    msg.get("base", "data"),
+                    confirm,
+                    output,
+                    grant,
                 )
             raise ValueError("unknown operation")
         finally:

@@ -72,6 +72,8 @@ def test_contract_and_scope(space):
     summary = core.get_capabilities(instrument="n1419", detail="summary")
     assert "actions" not in summary and summary["scope"] == "definition_only"
     actions = core.get_capabilities(instrument="n1419", detail="actions")
+    assert actions["emergency_stop"] == "ramp_off"
+    assert core.get_capabilities(instrument="n1419")["emergency_stop"] == "ramp_off"
     assert "hv_enable" in actions["capability_report"]["by_effect"]["output"]
     single = core.get_capabilities(instrument="n1419", operation="hv_enable")
     assert single["contract"]["recovery"] == "off" and single["approval"] == "operator"

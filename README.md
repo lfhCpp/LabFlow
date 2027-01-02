@@ -80,6 +80,8 @@ Double-click a digitizer to open its control panel. Connect and bind the DT5740,
 
 ## Connect an agent
 
+[Approve a bounded bias scan once](CAEN_AutoDAQ/docs/drivers-v1/SCAN.md) with one monitored supply channel and DT5740. Use the red stop button, F12 or `./LabFlow devices emergency-stop`. Only local confirmation clears the latch. Verify shutdown on site and retain independent hardware protection.
+
 Use [the ten MCP tools](CAEN_AutoDAQ/docs/CORE.md) with the [client configuration](CAEN_AutoDAQ/configs/mcp.example.json). Keep LabFlow open. Start with `get_context` and request operation schemas via `get_capabilities`. Review [run limits](CAEN_AutoDAQ/docs/drivers-v1/ACTIONS.md) and [waveform plugins](CAEN_AutoDAQ/docs/drivers-v1/ANALYSIS.md). Permissions default to read-only. Existing clients can use `--full` or `--portable`.
 
 The repository excludes vendor binaries, local device profiles and experimental data. Detailed guides are currently in Chinese.

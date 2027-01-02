@@ -52,6 +52,7 @@ def capability_report(m):
         by_effect=groups,
         missing=missing,
         hardware_test="not_assessed",
+        emergency_stop=m.emergency_stop or "undeclared",
     )
 
 
@@ -78,6 +79,7 @@ def capabilities(m):
     }
     return dict(
         capability_report=capability_report(m),
+        emergency_stop=m.emergency_stop or "undeclared",
         monitoring=m.monitor.model_dump() if m.monitor else dict(source="undeclared"),
         adapter=m.adapter,
         interface=m.role,

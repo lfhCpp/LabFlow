@@ -1291,6 +1291,8 @@ class Canvas(W.QWidget):
         from labflow.software import BUILTINS
 
         model = Instrument.model_validate(raw)
+        if model.adapter == "plugin" and not model.emergency_stop:
+            raise ValueError("Declare emergency_stop, including none for unsupported devices")
         if model.id in BUILTINS:
             raise ValueError(ui_text("同名仪器已存在"))
         self.check_edit()
@@ -1601,6 +1603,8 @@ class Canvas(W.QWidget):
                 box.setText(detail)
             box.setStandardButtons(W.QMessageBox.Yes | W.QMessageBox.No)
             box.setDefaultButton(W.QMessageBox.No)
+            emergency = box.addButton(ui_text("急停"), W.QMessageBox.DestructiveRole)
+            emergency.clicked.connect(lambda: self.host.emergency_action(True))
             if box.exec() != W.QMessageBox.Yes or not self.host.supervised.isChecked():
                 raise PermissionError(ui_text("操作未批准"))
         finally:

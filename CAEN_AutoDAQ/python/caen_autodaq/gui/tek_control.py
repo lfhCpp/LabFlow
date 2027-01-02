@@ -40,7 +40,16 @@ class TekControl(C.QObject):
         node = g.graph.node(task["node"])
         link = self.host.service_state["links"].get(msg["key"], {})
         if not (
-            g.task
+            (
+                msg.get("scan_token") is None
+                or (
+                    self.actor == "AI"
+                    and msg["scan_token"] == g.tasks.token
+                    and g.tasks.permit.get("scan")
+                    and g.tasks.permit["revision"] == g.revision()
+                )
+            )
+            and g.task
             and not g.task.is_set()
             and self.host.supervised.isChecked()
             and not self.host.service_error
@@ -103,20 +112,38 @@ class TekControl(C.QObject):
         from labflow.detectors import constraints, guarded
 
         if guarded(driver, op):
-            if self.host.service_state.get("protocol", 0) < 23:
-                raise PermissionError(ui_text("当前高压保护需要设备服务协议 23，请在空闲时重启服务"))
+            if self.host.service_state.get("protocol", 0) < 24:
+                raise PermissionError(ui_text("当前高压保护需要设备服务协议 24，请在空闲时重启服务"))
             constraints(self.canvas.graph, node.id, op, params, automatic=actor == "AI")
-        self.canvas.approve(
-            actor + ui_text(" · 访问仪器"),
-            ui_text("{} · {}\n{} {}\n允许查询仪器？采集和输出将在读回设置后另行确认。").format(
-                node.name, serial, op, asjson(params)
-            ),
-        )
+        tasks = self.canvas.tasks
+        grant = None
+        if tasks.token and tasks.permit.get("scan") and op in ("hv_voltage", "hv_enable", "hv_adjust"):
+            if (
+                actor != "AI"
+                or tasks.permit["revision"] != self.canvas.revision()
+                or tasks.permit["scan"]["node"] != node.id
+            ):
+                raise PermissionError("Revoke scan before manual changes")
+            from ..devices.scan import Scan
+
+            progress = self.host.service_state.get("scan")
+            if progress and progress["run"] == self.host.space.run["id"]:
+                Scan.model_validate(tasks.permit["scan"]).check(
+                    op, params, progress["point"], progress["target_v"]
+                )
+            grant = tasks.token
+        else:
+            self.canvas.approve(
+                actor + ui_text(" · 访问仪器"),
+                ui_text("{} · {}\n{} {}\n允许查询仪器？采集和输出将在读回设置后另行确认。").format(
+                    node.name, serial, op, asjson(params)
+                ),
+            )
         token = threading.Event()
         topology = self.canvas.snapshot()
 
         def confirm(plan):
-            if plan["serial"] != serial:
+            if grant or plan["serial"] != serial:
                 return False
             done = threading.Event()
             packet = [plan, done, token]
@@ -135,7 +162,7 @@ class TekControl(C.QObject):
             dest = unique(self.host.space.raw(), "canvas")
             (dest / "experiment.json").write_text(asjson(topology), encoding="utf8")
             return dict(
-                tek_action(driver, op, dest, params, confirm, token, key, serial, lease),
+                tek_action(driver, op, dest, params, confirm, token, key, serial, lease, grant),
                 topology=str(dest / "experiment.json"),
             )
 

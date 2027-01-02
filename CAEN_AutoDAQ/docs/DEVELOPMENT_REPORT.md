@@ -88,3 +88,8 @@ Ubuntu 离线回归 130 项通过，53 项按条件跳过。Qt 离屏桌面和�
 ## Protocol 23 · Bias adjustment
 
 N1419, N1470, N1471 and MHV-4 implement supervised hv_adjust and direction-dependent ramp deadlines. Offline policy, plugin and schema checks only. Live changes, timing, firmware replies, protection and discharge remain unverified. See [contract](drivers-v1/SUSTAINED.md) and [acceptance](ACCEPTANCE.md).
+
+
+## Protocol 24 · Joint scan authorization and software stop
+
+Offline policy checks, schema checks, empty service restart and desktop stop dispatch only. Physical stop latency, discharge, interrupted communications, unattended behavior and board-specific capture remain unverified. The local confirmation dialog is an application control within a trusted workstation. See [scope and acceptance](drivers-v1/SCAN.md).

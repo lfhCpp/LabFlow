@@ -228,7 +228,9 @@ class RunWatch:
                 time.sleep(0.12)
 
 
-def tek_action(driver, action, base, params, confirm, cancel=None, key=None, serial=None, lease=None):
+def tek_action(
+    driver, action, base, params, confirm, cancel=None, key=None, serial=None, lease=None, scan_token=None
+):
     """Use the existing lease or lazily attach an approved legacy VISA configuration."""
     import threading
 
@@ -274,6 +276,7 @@ def tek_action(driver, action, base, params, confirm, cancel=None, key=None, ser
             serial=serial,
             params=params,
             lease=lease,
+            scan_token=scan_token,
             base=str(Path(base).resolve()),
             confirm=confirm,
             timeout=None,

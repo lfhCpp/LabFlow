@@ -278,14 +278,25 @@ def header(host, outer):
     )
     bar.addWidget(button(None, ui_text("管理插件"), host.plugins, ui_text("插件")))
     bar.addStretch()
-    host.supervised.setText(ui_text("逐次确认"))
-    host.supervised.setToolTip(ui_text("监督模式下，AI 操作须在桌面逐次确认"))
+    host.supervised.setText(ui_text("监督模式"))
+    host.supervised.setToolTip(ui_text("逐次确认或批准限定范围内的扫描"))
     bar.addWidget(host.supervised)
     bar.addSpacing(9)
     host.find_devices = button(
         "plug", ui_text("设备连接管理"), host.manage_devices, ui_text("连接管理"), "accent"
     )
     bar.addWidget(host.find_devices)
+    host.emergency = button(
+        None,
+        ui_text("停止受管输出与采集，锁存至人工解除"),
+        host.emergency_action,
+        ui_text("急停"),
+        "stop",
+    )
+    host.emergency.setStyleSheet(
+        "QPushButton {background:#b5232c;color:white;font-weight:600;border:0;border-radius:4px;padding:5px 13px;} QPushButton:hover{background:#921920;}"
+    )
+    bar.addWidget(host.emergency)
     host.stop = button(None, ui_text("停止采集"), host.stop_capture, ui_text("停止采集"), "stop")
     host.stop.hide()
     bar.addWidget(host.stop)

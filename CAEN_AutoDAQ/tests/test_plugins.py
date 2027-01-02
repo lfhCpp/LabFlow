@@ -102,7 +102,8 @@ def test_migrate_workspace(tmp_path, monkeypatch):
         obj = json.loads((SEEDS / path.name).read_text())
         obj.pop("monitor", None)
         obj.pop("operations")
-        obj["revision"] -= 3 if key == "n1419" else 1
+        obj.pop("emergency_stop")
+        obj["revision"] -= 4 if key == "n1419" else 2
         obj["unknowns"] = obj["unknowns"][:-1]
         obj["adapter"] = obj.pop("interface")
         obj.pop("driver")

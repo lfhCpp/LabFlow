@@ -20,7 +20,7 @@ def main(argv):
         for name in ("start", "status", "stop", "run"):
             sub.add_parser(name)
     elif argv[0] == "devices":
-        for name in ("list", "status", "discover", "models"):
+        for name in ("list", "status", "discover", "models", "emergency-stop"):
             sub.add_parser(name)
         search = sub.add_parser("search")
         search.add_argument("query", nargs="?", default="")
@@ -69,7 +69,9 @@ def main(argv):
     a = parser.parse_args([x for x in argv[1:] if x != "--json"])
     try:
         v = a.verb
-        if v == "summary":
+        if v == "emergency-stop":
+            result = api.emergency_stop()
+        elif v == "summary":
             from labflow.telemetry import summary
 
             result = summary()

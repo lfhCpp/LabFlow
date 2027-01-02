@@ -152,6 +152,19 @@ def _shutdown(dev, p, ch):
     raise RuntimeError("OFF or discharge not verified. Check panel immediately")
 
 
+def scan_settings(profile, snapshot, target):
+    if (
+        not profile.firmware
+        or snapshot["STAT"] != 0
+        or snapshot["PDWN"] != "RAMP"
+        or not _safe(snapshot)
+        or max(snapshot["RUP"], snapshot["RDW"])
+        > min(snapshot["limits"]["ramp_v_s"], _RATINGS[profile.model][2])
+    ):
+        raise PermissionError("Verify CAEN OFF, alarm, ramps and interlock")
+    return dict(snapshot, VSET=target)
+
+
 def adjustment_plan(p, s, start, target, remaining, stable):
     cap = min(_RATINGS[p.model][0], s["limits"]["voltage_v"], s["MAXV"])
     if p.model == "N1470" and Decimal(str(target)) % Decimal("0.2"):

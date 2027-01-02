@@ -2,7 +2,7 @@
   "version": 1,
   "id": "dt2745",
   "name": "CAEN DT2745",
-  "revision": 2,
+  "revision": 3,
   "adapter": "plugin",
   "capabilities": [
     "identify",
@@ -469,5 +469,6 @@
         "retry": "never"
       }
     }
-  }
+  },
+  "emergency_stop": "stop_capture"
 }

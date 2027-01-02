@@ -283,6 +283,8 @@ def summary(scope=None):
     if scope is not None and not any(m.role == "dt5740" for m in models.values()):
         acq = {k: v for k, v in acq.items() if k in ("active", "needs_reconnect")}
     return dict(
+        emergency=service.get("emergency"),
+        scan=service.get("scan"),
         supervised_outputs={
             k: {
                 field: v["output"].get(field)
@@ -368,6 +370,8 @@ def wait(cursor="", timeout_s=20, device="", include_changes=False, condition=No
         if kind:
             svc = status()
             links = {k: v for k, v in svc["links"].items() if v["root"] == str(folder)}
+            if svc.get("emergency", {}).get("latched") and kind != "off":
+                return dict(page, matched=False, reason="emergency_stop", emergency=svc["emergency"])
             alerts = {k: v["alert"] for k, v in links.items() if v.get("alert")}
             if alerts or svc.get("guard_error") or svc.get("unconfirmed") or svc.get("history_error"):
                 return dict(page, matched=False, reason="alert", alerts=alerts)

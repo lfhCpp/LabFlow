@@ -1,6 +1,8 @@
 # Python 驱动与波形接口 / Python drivers and waveforms
 
-[协议 23 · 持续输出、逐点调压、慢速升降压 / Maintained outputs and supervised bias adjustment](SUSTAINED.md)
+[协议 24 · 联合扫描授权、软件急停与插件停止能力 / Scan grants and software stop](SCAN.md)
+
+[协议 24 · 持续输出、逐点调压、慢速升降压 / Maintained outputs and supervised bias adjustment](SUSTAINED.md)
 
 [通用探测器与通道保护 / Detector instances and bias guards](DETECTORS.md) · 高压写入须核对实际接线、探测器和实物限值。
 

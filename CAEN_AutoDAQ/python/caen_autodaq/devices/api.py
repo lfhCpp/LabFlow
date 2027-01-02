@@ -33,6 +33,7 @@ def models():
             adapter=m.adapter,
             interface=m.role,
             driver=m.driver,
+            emergency_stop=m.emergency_stop or "undeclared",
             monitoring=m.monitor.model_dump() if m.monitor else None,
             actions=m.actions,
             verification=m.verification,
@@ -95,8 +96,8 @@ def link(key, connect, plan=None):
         plan = plan or connection_plan(key)
 
         state = ensure()
-        if plan["model"].get("interface") in ("n14xx", "mhv4") and state.get("protocol", 0) < 23:
-            raise RuntimeError("Restart idle service for detector protection (protocol 23)")
+        if state.get("protocol", 0) < 24:
+            raise RuntimeError("Restart idle service for emergency stop (protocol 24)")
         if (
             any(
                 op.get("policy", {}).get("lifecycle") == "maintained"
@@ -166,3 +167,11 @@ def release_output(device: str, output_id: str):
     if not link or link["root"] != str(root()) or (link.get("output") or {}).get("id") != output_id:
         raise PermissionError("Workspace or monitored output changed")
     return rpc("release_output", key=device, output_id=output_id, timeout=2)
+
+
+def emergency_stop():
+    try:
+        return rpc("emergency_stop", timeout=3)
+    except (ConnectionRefusedError, FileNotFoundError):
+        ensure()
+        return rpc("emergency_stop", timeout=3)

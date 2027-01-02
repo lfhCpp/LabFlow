@@ -225,6 +225,18 @@ def _shutdown(dev, ch):
     raise RuntimeError("OFF not confirmed, check front panel")
 
 
+def scan_settings(profile, snapshot, target):
+    if (
+        not snapshot["off"]
+        or snapshot["temperature"].upper() != "OFF"
+        or snapshot["speed"] not in _RATES
+        or snapshot["speed"] > snapshot["limits"]["ramp_v_s"]
+        or snapshot["limit_v"] > snapshot["limits"]["voltage_v"]
+    ):
+        raise PermissionError("Verify MHV-4 OFF, RTC OFF and limits")
+    return dict(snapshot, preset_v=target)
+
+
 def adjustment_plan(p, s, start, target, remaining, stable):
     return ramp_plan(
         start,

@@ -7,6 +7,9 @@ from uuid import uuid4
 from labflow.topology import Record, read_json
 from pydantic import Field, model_validator
 
+from . import scan
+from .scan import Scan
+
 
 class ThresholdRange(Record):
     group: int = Field(ge=0, le=3)
@@ -32,6 +35,14 @@ class ThresholdRange(Record):
 
 
 class Limits(Record):
+    scan: Scan | None = Field(default=None, exclude_if=lambda x: x is None)
+
+    @model_validator(mode="after")
+    def joint(self):
+        if self.scan and (self.threshold or self.scan.output_s > self.minutes * 60):
+            raise ValueError("Use fixed acquisition settings within the authorized duration")
+        return self
+
     threshold: ThresholdRange | None = None
     raw_mib: int | None = Field(default=None, ge=1, le=1000000)
     minutes: int = Field(ge=1, le=120)
@@ -53,6 +64,10 @@ class Limits(Record):
 def issue(hub, msg, confirm):
     from ..experiments import _preflight
 
+    epoch = hub.latch.epoch
+    hub.latch.check()
+    if hub.grant:
+        raise PermissionError("Revoke previous grant first")
     limits = Limits.model_validate(msg["limits"])
     key = msg["key"]
     link = hub.links[key]
@@ -91,9 +106,14 @@ def issue(hub, msg, confirm):
         configuration=s["configuration"],
         folder=str(folder),
     )
+    if limits.scan:
+        if hub.handles[key][1].emergency_stop != "stop_capture":
+            raise PermissionError("DAQ stop contract required")
+        detail["bias"] = scan.prepare(hub, folder, limits.scan, msg["bias"])
     if not confirm or not confirm(detail):
         raise PermissionError("未确认授权")
-    hub.grant = dict(
+    hub.latch.check(epoch)
+    grant = dict(
         **detail,
         token=uuid4().hex,
         deadline=time.monotonic() + limits.minutes * 60,
@@ -103,8 +123,23 @@ def issue(hub, msg, confirm):
         bytes_left=limits.raw_mib * 1048576 if limits.raw_mib else None,
         path=None,
     )
+    if limits.scan:
+        if detail["bias"] != scan.prepare(hub, folder, limits.scan, msg["bias"]):
+            raise PermissionError("Binding changed")
+        grant.update(
+            point=-1,
+            target_v=None,
+            output_id=None,
+            preset=False,
+            heartbeat=time.monotonic() + 10,
+            idle_deadline=time.monotonic() + limits.scan.idle_s,
+        )
+        scan.audit(grant, "approved", approval=detail)
+    with hub.latch.lock:
+        hub.latch.check(epoch)
+        hub.grant = grant
     hub.note("Approved run limits · " + key)
-    return dict(token=hub.grant["token"], limits=detail["limits"])
+    return dict(token=grant["token"], limits=detail["limits"])
 
 
 def perform(hub, msg):
@@ -172,6 +207,8 @@ def perform(hub, msg):
     if not g["starts"] or (g["bytes_left"] is not None and g["bytes_left"] <= 0):
         raise PermissionError("Start or raw data budget exhausted")
     limits.check(params, g["remaining"], g["deadline"] - time.monotonic())
+    if limits.scan:
+        scan.check_capture(hub, g, params["seconds"])
     g["starts"] -= 1
     g["remaining"] -= params["target_events"]
     kw = dict(
@@ -183,15 +220,27 @@ def perform(hub, msg):
     )
     if g["bytes_left"] is not None:
         kw["max_raw_bytes"] = g["bytes_left"]
+    if limits.scan:
+        kw["topology"]["bias_point"] = dict(
+            output_id=g["output_id"],
+            step=g["point"],
+            target_v=g["target_v"],
+            readback=hub.links[g["bias"]["key"]]["output"],
+        )
+        scan.audit(g, "capture_requested", params=params)
     result = hub.caen(
         "start",
         kw,
         lambda detail: (
             hub.grant is g
+            and (not limits.scan or scan.check_capture(hub, g, params["seconds"]) is None)
             and detail["serial"] == g["serial"]
             and detail["configuration"] == g["configuration"]
             and time.monotonic() + params["seconds"] < g["deadline"]
         ),
     )
+    if limits.scan:
+        scan.audit(g, "capture_started", path=result["path"])
+        g["idle_deadline"] = time.monotonic() + limits.scan.idle_s
     g["path"] = result["path"]
     return result

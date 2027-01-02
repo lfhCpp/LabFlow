@@ -1,5 +1,7 @@
 # 仪器动作与运行授权 / Action contracts
 
+[协议 24 · 联合扫描授权、软件急停与插件停止能力 / Scan grants and software stop](SCAN.md)
+
 [通用探测器与通道保护 / Detector instances and bias guards](DETECTORS.md) · 高压写入须核对实际接线、探测器和实物限值。
 
 [仪器检索、实验范围与返回预算 / Catalog and scope](CATALOG.md)
@@ -8,11 +10,11 @@
 
 新增或修改插件后，按[插件交付清单 / Required capability report](DELIVERY.md)向用户报告可读、可控制、缺失功能与实测范围。
 
-设备服务协议 23 · [型号 Schema](instrument.schema.json) · [示例](examples/ds1054z_read.instrument.json) · [驱动入口](README.md) · [精简 MCP](../CORE.md)
+设备服务协议 24 · [型号 Schema](instrument.schema.json) · [示例](examples/ds1054z_read.instrument.json) · [驱动入口](README.md) · [精简 MCP](../CORE.md)
 
 [控制与验收清单](CONTROLS.md) · 控制动作使用独立验证快照。跨通道操作必须显式标明影响范围。
 
-受管高压的 hv_adjust 使用 lifecycle=adjust，作为现有输出的逐次审批动作。它沿用原会话的互斥、到期和关断验证。禁止通过单次 configure 绕开输出保护。详见[持续输出协议](SUSTAINED.md)。
+受管高压的 hv_adjust 使用 lifecycle=adjust，沿用逐次审批或已批准的联合扫描范围。它沿用原会话的互斥、到期和关断验证。禁止通过单次 configure 绕开输出保护。详见[持续输出协议](SUSTAINED.md)。
 
 ## 给生成插件的 AI
 
@@ -56,9 +58,9 @@
 - limits.minutes 为有效分钟，seconds 为单次上限，starts 为最多启动次数，targets 为累计申请的原始事件数。每次 start 都要明确 seconds 和 target_events。
 - 可选 limits.raw_mib 限制本授权累计 SDK 原始包字节数。完整包读完再停止，可能超出一个包。它不限制解码文件大小或整个磁盘。目标数也可能因完整包读出而超出。有效事件另作分析。
 - 可选 limits.threshold 指定单个 group、minimum、maximum 和 writes。只有标准波形固件且能读到原始阈值时才可批准。每次 configure 复核运行、配置、授权和序列号，写后读回整个配置。遗漏 threshold 表示没有写入授权。
-- local GUI 授权按钮保留原有固定配置采集。AI 可提交有限阈值方案，授权只在现场确认后生效。授权之外的操作不自动降级重试。暂停、撤销、超时、连接变化或执行异常后重新核对。record(operation="revoke") 不会停止已经启动的采集，如需停止使用 stop。
-- 结束时保留最后一次核实的阈值。若需恢复，请在授权内预留一次写入且原值须在范围内，否则单独请求确认。不要在失联后自动写回。高压驱动保持只读。信号输出、任意波上传及其他插件动作沿用各自的人工确认。
+- local GUI 授权按钮保留原有固定配置采集。AI 可提交有限阈值方案，授权只在现场确认后生效。授权之外的操作不自动降级重试。暂停、撤销、超时、连接变化或执行异常后重新核对。单独的采集授权调用 record(operation="revoke") 不会停止已经启动的采集，如需停止使用 stop。
+- 结束时保留最后一次核实的阈值。若需恢复，请在授权内预留一次写入且原值须在范围内，否则单独请求确认。不要在失联后自动写回。联合扫描使用 limits.scan，撤销会请求停止采集和受管高压。信号输出、任意波上传及其他插件动作沿用各自的人工确认。
 
 ## English summary
 
-Declare effect, conditions, readback, settling_s, recovery and retry in operations.<name>.policy. Validate writes through verify and verify_off as applicable. Record physical prerequisites and units. Conditions are descriptive and must be enforced in the driver or checked on site. A reviewed DT5740 run may include a bounded threshold group and a cumulative raw packet budget. Raw counts differ from accepted events. Revocation prevents future use and does not stop an existing capture or restore settings. No plugin can grant itself permission.
+Declare effect, conditions, readback, settling_s, recovery and retry in operations.<name>.policy. Validate writes through verify and verify_off as applicable. Record physical prerequisites and units. Conditions are descriptive and must be enforced in the driver or checked on site. A reviewed DT5740 run may include a bounded threshold group and a cumulative raw packet budget. Raw counts differ from accepted events. Revoking a capture-only grant prevents future use. Revoking a joint scan also requests capture stop and HV release. No plugin can grant itself permission.

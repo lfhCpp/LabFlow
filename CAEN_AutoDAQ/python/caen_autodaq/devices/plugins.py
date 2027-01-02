@@ -114,6 +114,8 @@ def load_reviewed(root, m):
                 continue
             if policy.lifecycle == "adjust":
                 hooks.append("adjustment_plan")
+                if m.emergency_stop == "ramp_off":
+                    hooks.append("scan_settings")
             if policy.lifecycle == "maintained":
                 hooks.append("sustain")
             if policy.readback == "verify":

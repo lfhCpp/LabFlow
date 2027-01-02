@@ -215,6 +215,9 @@ class Monitor(Record):
 
 
 class Instrument(Record):
+    emergency_stop: Literal["none", "cancel_task", "stop_capture", "output_off", "ramp_off"] | None = (
+        Field(default=None, exclude_if=lambda v: v is None)
+    )
     port_groups: dict[Key, list[Name]] = Field(
         default_factory=dict, max_length=128, exclude_if=lambda x: not x
     )
@@ -297,6 +300,24 @@ class Instrument(Record):
                 - {"events", "rows", "stage", "seconds", "mean_rate", "event_unit"}
             ):
                 raise ValueError("Invalid acquisition fields")
+        if self.emergency_stop in ("output_off", "ramp_off") and not (
+            self.role == "generator"
+            and "burst" in self.actions
+            or any(
+                op.policy and op.policy.effect == "output" and op.policy.recovery == "off"
+                for op in self.operations.values()
+            )
+        ):
+            raise ValueError("Missing supervised output cleanup contract")
+        if self.emergency_stop == "ramp_off" and (
+            self.role not in ("n14xx", "mhv4") or "hv_off" not in self.actions
+        ):
+            raise ValueError("Missing HV shutdown")
+        if self.emergency_stop == "stop_capture" and (
+            self.role not in ("dt5740", "caen_dig2")
+            or not {"stop", "capture_events"}.intersection(self.actions)
+        ):
+            raise ValueError("Missing acquisition stop")
         for key, op in self.operations.items():
             if op.policy and op.policy.lifecycle == "adjust":
                 enable = self.operations.get("hv_enable")
@@ -415,7 +436,10 @@ def file_stamp(path):
 def load_definition(path, stamp=None):
     # Live device checks always validate the current file, independent of the index.
     stamp = stamp or file_stamp(path)
-    model = Instrument.model_validate(read_json(path))
+    raw = read_json(path)
+    model = Instrument.model_validate(raw)
+    if raw.get("adapter") == "plugin" and not model.emergency_stop:
+        raise ValueError("Missing emergency_stop capability. Declare none if unsupported.")
     if file_stamp(path) != stamp:
         raise ValueError("Definition changed during read")
     if not model.id or path.name != model.id + ".instrument.json":

@@ -203,7 +203,7 @@
   "note": "按实物核对 16/32 通道选件和启用组",
   "version": 1,
   "id": "dt5740",
-  "revision": 2,
+  "revision": 3,
   "adapter": "plugin",
   "capabilities": [
     "status",
@@ -401,5 +401,6 @@
         "retry": "never"
       }
     }
-  }
+  },
+  "emergency_stop": "stop_capture"
 }

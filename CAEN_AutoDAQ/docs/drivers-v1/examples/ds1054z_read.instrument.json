@@ -4,6 +4,7 @@
   "name": "DS1054Z · read only",
   "revision": 1,
   "adapter": "plugin",
+  "emergency_stop":"none",
   "ports": [
     {
       "name": "CH1",

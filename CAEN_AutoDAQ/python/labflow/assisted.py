@@ -76,6 +76,7 @@ def guidance():
                 driver=m.driver,
                 actions=m.actions,
                 verification=m.verification,
+                emergency_stop=m.emergency_stop or "undeclared",
             )
             for k, m in models.items()
         },
@@ -151,6 +152,7 @@ def proposal(cfg, info, selected=None):
             id=key,
             name=(vendor + " " + model).strip()[:64],
             adapter="scpi",
+            emergency_stop="none",
             idn=dict(manufacturer=vendor, model=model),
             sources=["*IDN?", *(base.sources[:31] if base else [])],
             ports=base.ports if base else [],

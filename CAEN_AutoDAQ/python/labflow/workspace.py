@@ -108,6 +108,31 @@ _PRE_SUSTAIN = {
     "mhv4": "9a41557c2e75ca1ee950fef232737480e72af187adb1dc2048f2b805c121a68d",
     "dg1000z": "975ccc4f79fb6325e27f5d2d2cbd072c4b2bb4b0318e0cd7aa35d434dae60bcc",
 }
+_PRE_STOP_DRIVERS = {
+    "caen_n14xx.py": "ad78c2f0fb503747dc23930046d2df0f5fcf23782e3e5205c5eed388e21486a2",
+    "mesytec_mhv4.py": "72d89b52a8c94490560ca1adff4509de5f59a496a0de5e9b2ceebc381f46fbd2",
+}
+_PRE_STOP = {
+    "dg1000z": "27b4869b1ca6da18d8ea6fb3ba8f66ce9ca5bc9ea8510f2b52f7b48ad9e1e1f1",
+    "ds1000z": "44c6918d1dc879e8fa849525f08d0393fdb4f7e3ccad7605ac6019d416f91615",
+    "dt2730": "a706ff6445594c384774ddbad4a2b6a48dd041f282aece649eb303c0b5690485",
+    "dt2740": "2b3637daea598dfb4e3b1f3a007084ed2cd21eb72c48f8d3e8cc61e9bce2ff80",
+    "dt2745": "be668b79e8af929292fb576490be3fcd12170fb13b89a6b178a2bb5cd4a8b79d",
+    "dt5740": "b0d966c311cd4a8e9bef9fc9780f1fa9f4051f979361bc112b88e3574e3c8aa8",
+    "generator": "6ee4743df4e0033e3cfb56a2d87d17cb7a7c9c515e164e07181b4cad7e6bb766",
+    "infiniivision3000t": "f0bf9033c97dbeac47dc00521fc2d479b34b70abc96da90e7fa80b3de3ebf388",
+    "mhv4": "b13d4d00fffec0043ff1e7a4097377fb756215185993e8e7bd641c991d4eb016",
+    "n1081b": "07c3b4712663198e4bc15a1a51af3d20fd799349ef169f5af460c200c88aa411",
+    "n1410": "dac834be37d79aae7e47ab47059176ff775edd91c3aadbb050a0f5cf53d0ce7f",
+    "n1419": "ec620f0ff7abd6d85b7e0c1a1e917c430438e634580155503228c9fb475714eb",
+    "n1470": "f1b905614c1a16508084e74fecacbb01cc4b30e4d974115e96966606ff09bec1",
+    "n1471": "acf4d95d997dacfe3352684d2a00d628422b2d61ee70671a7262c6d0b0c247db",
+    "n1471h": "2a8400e3705612361032c1e5419c6b4002e14b5c6f576d10113d574cef6625e4",
+    "scope": "0a2a5f237f5da6dabf2ffa53ca42f5fad6f83c1b84c2f158df2983fec6c3c32b",
+    "vx2730": "8f5b43cbc9985be45de3c7252701ce548f35132e3e60b27da7833acae32626c4",
+    "vx2740": "1cacf411fd19e359c0e4c9844877e9a7b6571bb201e54a4a46c1f2f0edfbb542",
+    "vx2745": "ecf73193625386871af243ef85879a86eb4d7c64443fa3a762e6b24e29ce284a",
+}
 _PRE_ADJUST = {
     "n1419": "a24a480de562b0158ed9207168ce23b9f1898b00deb80b1134e39256d59b1748",
     "n1470": "f79d308a87a25b3dd95aa0e59d182527779ce95871045688573fe97b5dc3fefa",
@@ -150,6 +175,7 @@ def seed_drivers(path, previous):
                 _PRE_SUSTAIN_DRIVERS.get(src.name),
                 _PRE_DETECTOR_DRIVERS.get(src.name),
                 _PRE_ADJUST_DRIVERS.get(src.name),
+                _PRE_STOP_DRIVERS.get(src.name),
             )
         ):
             temp = dst.with_name(dst.name + "." + uuid4().hex + ".tmp")
@@ -283,6 +309,7 @@ class Workspace:
             *_PRE_CONTROL.items(),
             *_PRE_SUSTAIN.items(),
             *_PRE_ADJUST.items(),
+            *_PRE_STOP.items(),
         ]:
             dst = folder / (key + ".instrument.json")
             if (

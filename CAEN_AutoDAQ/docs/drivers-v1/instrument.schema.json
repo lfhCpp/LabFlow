@@ -665,6 +665,16 @@
       },
       "title": "Port Groups",
       "type": "object"
+    },
+    "emergency_stop": {
+      "enum": [
+        "none",
+        "cancel_task",
+        "stop_capture",
+        "output_off",
+        "ramp_off"
+      ],
+      "title": "Managed emergency stop capability"
     }
   },
   "required": [
@@ -753,6 +763,23 @@
             }
           ]
         }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "adapter": {
+            "const": "plugin"
+          }
+        },
+        "required": [
+          "adapter"
+        ]
+      },
+      "then": {
+        "required": [
+          "emergency_stop"
+        ]
       }
     }
   ]
