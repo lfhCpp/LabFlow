@@ -383,7 +383,7 @@ def create_run(
     requirements: dict | None = None,
     conditions: dict[str, str] | None = None,
 ) -> dict:
-    """Submit your own goal and plan (one step per line) for operator review. Optional conditions are short free-form key/value strings, never permissions. No hardware starts. Optional requirements: min_valid, channel, trace, verification (holdout, replicate or separate_archive), min_roi_entries, require_interval. Applied per validation cohort, irrespective of improvement."""
+    """Submit a plan (one step per line) for operator review. Omit goal to reuse the canvas goal. Report milestones and issues via set_step / update_progress. Optional conditions are short free-form key/value strings, never permissions. No hardware starts. Optional requirements: min_valid, channel, trace, verification (holdout, replicate or separate_archive), min_roi_entries, require_interval. Applied per validation cohort, irrespective of improvement."""
     return change(
         "create_run",
         revision=revision,

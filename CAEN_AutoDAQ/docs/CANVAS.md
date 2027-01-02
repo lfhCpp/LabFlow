@@ -1,6 +1,6 @@
 # LabFlow 0.12.0 · 从接线到 AI 操作
 
-[打开实验任务，继续 Codex 会话](TASKS.md)
+[打开实验窗口，继续 Codex 会话](TASKS.md)
 
 ## 0.11.0 桌面操作
 

@@ -137,27 +137,6 @@ class Projects:
         except OSError as exc:
             self.location.setText(str(exc))
 
-    def edit_context(self):
-        ctx = self.canvas.graph.context
-        dlg = W.QDialog(self)
-        dlg.setWindowTitle(ui_text("实验信息"))
-        dlg.resize(550, 390)
-        form = W.QFormLayout(dlg)
-        fields = {}
-        for k, title in [
-            ("goal", ui_text("实验目标")),
-            ("valid_event", ui_text("有效事件定义")),
-            ("limits", ui_text("允许调整范围")),
-            ("stop", ui_text("完成与停止条件")),
-        ]:
-            w = W.QPlainTextEdit(getattr(ctx, k))
-            fields[k] = w
-            form.addRow(title, w)
-        form.addRow(label(ui_text("留空表示未知。文字说明不会授予设备操作权限。")))
-        form.addRow(action(ui_text("保存到画布"), dlg.accept, True))
-        if dlg.exec():
-            self.canvas.apply("context", **{k: w.toPlainText() for k, w in fields.items()})
-
     def project_status(self):
         r = self.space.run
         self.end.setVisible(bool(r))

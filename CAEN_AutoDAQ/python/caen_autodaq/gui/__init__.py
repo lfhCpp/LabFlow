@@ -485,7 +485,7 @@ class Desktop(Projects, W.QMainWindow):
                 result = self.space.update(
                     run["id"], msg["message"], step=msg["step"], step_status=msg["status"]
                 )
-                self.note(msg["message"])
+                self.note("Agent · " + msg["message"])
                 return result
             if (
                 run

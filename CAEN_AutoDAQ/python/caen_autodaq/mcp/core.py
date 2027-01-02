@@ -283,7 +283,7 @@ def analyze(operation: str, params: dict) -> dict:
 @server.tool()
 @limit_reply
 def record(operation: str, params: dict | None = None) -> dict:
-    """Run lifecycle and checkpoints (topic=record). authorize requests local review of {revision,run_id,limits}. revoke clears a grant. topic=inspect for wiring, driver_contract and audit context."""
+    """Run lifecycle and checkpoints (topic=record). Reuse the canvas goal. Report verified milestones, exceptions and next steps to the operator with set_step / update_progress, then publish_result and finish_run. Chat is not mirrored. authorize requests local review of {revision,run_id,limits}. revoke clears a grant. topic=inspect for wiring, driver_contract and audit context."""
     if operation == "authorize" and (not params or not isinstance(params.get("limits"), dict)):
         raise ValueError("Provide explicit limits, run_id and revision")
     if operation in ("authorize", "revoke"):

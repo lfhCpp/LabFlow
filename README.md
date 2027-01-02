@@ -1,5 +1,7 @@
 # LabFlow 1.0 RC1
 
+The **Experiment** window combines experiment details, the current run and history. Closing it leaves the run active. See the [Agent reporting contract](CAEN_AutoDAQ/docs/CORE.md).
+
 **English** · [简体中文](README.zh-CN.md)
 
 LabFlow is an Ubuntu desktop workbench for detector experiments. Draw the signal path, bind physical instruments and review device states and key operations. Codex or another MCP agent reads the same experiment context to plan work and request operations.

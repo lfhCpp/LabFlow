@@ -58,6 +58,8 @@ w.show()
 app.processEvents()
 en=language()=='en'
 assert w.canvas.tasks.plan.text()==('Write plan' if en else '手写计划')
+tabs=w.canvas.tasks.tabs
+assert [tabs.tabText(i) for i in range(3)]==(['Experiment details','Current run','History'] if en else ['实验信息','当前运行','历史记录'])
 assert ('Untitled experiment' if en else '未命名实验') in w.windowTitle()
 assert any(a.text()=='Language / 语言…' for menu in w.findChildren(W.QMenu) for a in menu.actions())
 assert ('Experiment goal' if en else '实验目标') in view(w.dispatch({'action':'brief'}))

@@ -95,13 +95,59 @@ def test_task_panel(tmp_path, monkeypatch):
     assert panel.isHidden()
     panel.toggle_button.click()
     assert panel.isVisible()
+    app.processEvents()
+    assert panel.isWindow() and not panel.isModal()
+    assert not panel.list.isVisible()
+    assert panel.chat_action.text()
+    panel.close()
+    assert panel.isHidden()
+    panel.toggle_button.click()
+    assert not w.canvas.canvas_tools.isVisible()
+    rows = [b for b in w.canvas.view.welcome.findChildren(W.QPushButton, "startRow") if b.isVisible()]
+    assert len(rows) == 3
+    assert len({b.findChildren(W.QLabel)[1].x() for b in rows}) == 1
+    assert min(b.height() for b in rows) >= 36
+    assert rows[-1].menu() is not None
+    assert panel.tabs.currentWidget() is panel.info
+    assert panel.tabs.count() == 3
+    panel.tabs.setCurrentWidget(panel.history_page)
+    assert panel.empty.isVisible()
+    panel.tabs.setCurrentWidget(panel.info)
+    panel.fields["goal"].insertPlainText("离线联调")
+    assert panel.save_info.isEnabled()
+    panel.save_info.click()
+    assert w.canvas.graph.context.goal == "离线联调"
+    assert not panel.save_info.isEnabled()
+    w.canvas.dirty = False
     panel.prepare()
     w.space.start(w.canvas.snapshot(), "离线联调", "编辑\n归档")
     w.sync()
-    assert panel.list.count() == 2
+    assert panel.list.isVisible() and panel.list.count() == 2
+    panel.close()
+    assert w.space.run["state"] == "running"
+    w.dispatch(
+        dict(action="update_progress", run_id=w.space.run["id"], progress=25, message="正在整理记录")
+    )
+    w.sync()
+    assert "25%" in panel.toggle_button.text()
+    assert "正在整理记录" in w.canvas.activity.text() or "正在整理记录" in w.canvas.activity.toolTip()
+    panel.toggle_button.click()
+    assert panel.tabs.currentWidget() is panel.current
+    assert panel.fields["goal"].isReadOnly()
+    assert "正在整理记录" in panel.status.text()
+    assert w.emergency.isVisible()
     panel.control("pause")
     with pytest.raises(PermissionError):
         w.dispatch(dict(action="start", seconds=1))
     panel.control("resume")
     assert panel.control("stop")["state"] == "cancelled"
+    w.sync()
+    panel.tabs.setCurrentWidget(panel.history_page)
+    assert panel.records.topLevelItemCount() == 1
+    assert panel.records.topLevelItem(0).text(2) == "离线联调"
+    opened = []
+    monkeypatch.setattr(w, "open_directory", opened.append)
+    panel.open_report.click()
+    assert len(opened) == 1 and opened[0].startswith(w.space.last["directory"])
+    assert not panel.fields["goal"].isReadOnly()
     assert w.close()

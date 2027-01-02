@@ -177,6 +177,7 @@ STYLE = """
 #desk QPushButton#secondary{border-color:#d8dfe9;padding:6px 9px}
 #desk QPushButton#accent{background:#285ed7;color:white;padding:6px 12px;font-weight:bold}
 #desk QPushButton#accent:hover{background:#174fc2}
+#desk QPushButton#accent:disabled{background:#edf1f6;color:#65768b}
 #desk QPushButton#stop{background:#b82035;color:white}
 #desk QPushButton:disabled{color:#a5adbb}
 #desk QLineEdit{background:#f6f8fb;border:1px solid #e2e7ee;padding:6px 4px;border-radius:5px;selection-background-color:#285ed7}
@@ -249,7 +250,6 @@ def header(host, outer):
                 (ui_text("编辑属性"), lambda: host.canvas.edit()),
                 (ui_text("删除所选"), lambda: host.canvas.remove()),
                 None,
-                (ui_text("实验目标…"), host.edit_context),
             ],
         )
     )
@@ -277,7 +277,23 @@ def header(host, outer):
         )
     )
     bar.addWidget(button(None, ui_text("管理插件"), host.plugins, ui_text("插件")))
+    bar.addWidget(
+        button(
+            "library",
+            ui_text("切换模块库 · Ctrl+1"),
+            lambda: host.canvas.left.setVisible(host.canvas.left.isHidden()),
+            ui_text("模块库"),
+        )
+    )
     bar.addStretch()
+    host.task_toggle = button(
+        None,
+        ui_text("实验"),
+        lambda: host.canvas.tasks.setVisible(host.canvas.tasks.isHidden()),
+        ui_text("实验"),
+    )
+    bar.addWidget(host.task_toggle)
+    bar.addSpacing(9)
     host.supervised.setText(ui_text("监督模式"))
     host.supervised.setToolTip(ui_text("逐次确认或批准限定范围内的扫描"))
     bar.addWidget(host.supervised)
@@ -376,9 +392,7 @@ def layout(p, library):
     mid.setSpacing(0)
     body.addLayout(mid, 1)
     line = strip(mid, "bar")
-    line.addWidget(
-        button("library", ui_text("切换模块库 · Ctrl+1"), lambda: p.left.setVisible(p.left.isHidden()))
-    )
+    p.canvas_tools = line.parentWidget()
     line.addWidget(button("plus", ui_text("快速添加 · A"), lambda: shortcuts.quick_add(p)))
     p.title = title("")
     p.title.setMinimumWidth(60)
@@ -391,7 +405,6 @@ def layout(p, library):
     from .wiring_ui import toolbar
 
     line.addWidget(toolbar(p))
-    line.addWidget(button("target", ui_text("实验目标"), host.edit_context))
     line.addSpacing(9)
     line.addWidget(button("minus", ui_text("缩小"), lambda: p.view.zoom(0.8)))
     p.zoom_value = button(
@@ -407,57 +420,59 @@ def layout(p, library):
     from .tasks import Tasks
 
     p.tasks = Tasks(p)
-    p.tasks.toggle_button = button(
-        None,
-        ui_text("展开或收起实验任务"),
-        lambda: p.tasks.setVisible(p.tasks.isHidden()),
-        ui_text("实验任务"),
-        "secondary",
-    )
-    line.addWidget(p.tasks.toggle_button)
+    p.tasks.toggle_button = host.task_toggle
     mid.addWidget(p.view, 1)
     from . import local_state
     from .wiring_ui import t
 
     welcome = p.view.welcome = W.QWidget(p.view)
-    welcome.setStyleSheet(
-        "QWidget {background:transparent} QPushButton {text-align:left; padding:7px 14px; color:#4b5c72} QPushButton:hover {background:#e4edfb;color:#204fa8}"
-    )
+    welcome.setObjectName("welcome")
+    welcome.setStyleSheet("""
+        QWidget#welcome {background:#f5f7fa}
+        QPushButton#startRow {background:#f5f7fa;border:none;padding:0;min-height:42px}
+        QPushButton#startRow:hover {background:#e4edfb}
+        QPushButton#startRow::menu-indicator {width:0}
+        QLabel {background:transparent;color:#334761;font-size:14px}
+        QLabel#keyHint {font-size:12px;color:#65758b}
+    """)
     intro = W.QVBoxLayout(welcome)
-    intro.addWidget(
-        button(
-            "plus",
-            ui_text("快速添加 · A"),
-            lambda: shortcuts.quick_add(p),
-            t("添加仪器    A", "Add instrument    A"),
-        )
-    )
-    intro.addWidget(
-        button(
-            "folder",
-            ui_text("打开实验"),
-            p.open_file,
-            t("打开实验    Ctrl+O", "Open experiment    Ctrl+O"),
-        )
-    )
-    recent = menu(t("最近实验与复用", "Recent and reuse"), [])
-    recent.setIcon(icon("log"))
-    recent.setIconSize(C.QSize(17, 17))
-    recent.menu().aboutToShow.connect(lambda: shortcuts.populate(recent.menu(), p))
-    intro.addWidget(recent)
-    p.recover_btn = button(
-        "undo",
-        t("恢复草稿", "Recover draft"),
-        lambda: local_state.recover(p),
-        t("恢复草稿", "Recover draft"),
-        "secondary",
-    )
-    intro.addWidget(p.recover_btn)
+    intro.setContentsMargins(0, 0, 0, 0)
+    intro.setSpacing(2)
+
+    def start_row(key, caption, callback=None, hint=""):
+        b = W.QPushButton(welcome)
+        b.setObjectName("startRow")
+        b.setAccessibleName(caption)
+        b.setFocusPolicy(Qt.NoFocus)
+        b.setMinimumWidth(244)
+        b.setCursor(Qt.PointingHandCursor)
+        if callback:
+            b.clicked.connect(callback)
+        row = W.QHBoxLayout(b)
+        row.setContentsMargins(14, 0, 14, 0)
+        row.setSpacing(12)
+        glyph = W.QLabel()
+        glyph.setPixmap(icon(key).pixmap(18, 18))
+        label = W.QLabel(caption)
+        key_hint = W.QLabel(hint)
+        key_hint.setObjectName("keyHint")
+        key_hint.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        for item in (glyph, label, key_hint):
+            item.setAttribute(Qt.WA_TransparentForMouseEvents)
+            row.addWidget(item, int(item is label))
+        intro.addWidget(b)
+        return b
+
+    start_row("plus", t("添加仪器", "Add instrument"), lambda: shortcuts.quick_add(p), "A")
+    start_row("folder", ui_text("打开实验"), p.open_file, "Ctrl+O")
+    recent = start_row("log", t("最近实验与复用", "Recent and reuse"), hint="›")
+    popup = W.QMenu(recent)
+    popup.setObjectName("commands")
+    recent.setMenu(popup)
+    popup.aboutToShow.connect(lambda: shortcuts.populate(popup, p))
+    p.recover_btn = start_row("undo", t("恢复草稿", "Recover draft"), lambda: local_state.recover(p))
     p.recover_btn.setVisible(bool(local_state.drafts(p)))
-    for i in range(intro.count()):
-        intro.itemAt(i).widget().setFocusPolicy(Qt.NoFocus)
     welcome.adjustSize()
-    mid.addWidget(p.tasks)
     p.right, col = panel(body, "right")
     p.right.setFixedWidth(264)
     p.right.hide()

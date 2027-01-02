@@ -418,7 +418,9 @@ def test_panels(tmp_path, monkeypatch):
         app.processEvents()
 
     try:
-        assert w.daq is None and not w.findChildren(W.QTabWidget)
+        assert w.daq is None
+        assert w.findChildren(W.QTabWidget) == [g.tasks.tabs]
+        assert g.tasks.tabs.window() is g.tasks and g.tasks.isHidden()
         double("daq")
         w.panels["daq"].go.click()
         d = w.daq

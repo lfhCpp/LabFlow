@@ -763,6 +763,7 @@ class Canvas(W.QWidget):
     def update_activity(self):
         alert = getattr(self, "alert", "")
         value = alert or getattr(self, "latest", ui_text("暂无操作"))
+        self.activity.setVisible(bool(alert or getattr(self, "latest", "") or self.events))
         self.activity.setText(
             self.activity.fontMetrics()
             .elidedText(value, Qt.ElideRight, max(40, self.activity.width() - 40))
@@ -803,10 +804,14 @@ class Canvas(W.QWidget):
         ui.library_items(self)
         self.view.render_graph()
         self.selection()
-        self.hint.setText(ui_text("拖动端口接线，双击模块打开面板"))
+        self.hint.setText(ui_text("拖动端口接线，双击模块打开面板") if self.graph.nodes else "")
 
     def sync(self):
         g = self.graph
+        self.canvas_tools.setVisible(
+            bool(g.nodes or self.filename or self.dirty or self.history or self.future)
+        )
+        self.count.setVisible(bool(g.nodes))
         self.undo_btn.setEnabled(bool(self.history))
         self.zoom_value.setText(f"{self.view.transform().m11():.0%}")
         self.title.setToolTip(g.name)
