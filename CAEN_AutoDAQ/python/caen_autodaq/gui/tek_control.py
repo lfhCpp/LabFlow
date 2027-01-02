@@ -32,6 +32,38 @@ class TekControl(C.QObject):
         finally:
             done.set()
 
+    def detector_review(self, msg):
+        from labflow.detectors import constraints, guarded
+
+        g = self.canvas
+        task = g.tek_status
+        node = g.graph.node(task["node"])
+        link = self.host.service_state["links"].get(msg["key"], {})
+        if not (
+            g.task
+            and not g.task.is_set()
+            and self.host.supervised.isChecked()
+            and not self.host.service_error
+            and task["state"] == "running"
+            and task["operation"] == msg["operation"]
+            and task["params"] == msg["params"]
+            and task["revision"] == g.revision()
+            and guarded(g.adapter(node), task["operation"])
+            and g.link_id(node) == msg["key"]
+            and link.get("lease") == msg["lease"]
+            and link.get("serial") == msg["serial"]
+            and str(self.host.space.path) == msg["root"]
+            and sum(g.link_id(n) == msg["key"] for n in g.graph.nodes) == 1
+        ):
+            raise PermissionError("Review the active channel, binding and wiring")
+        return dict(
+            revision=g.revision(),
+            node=node.id,
+            channels=constraints(
+                g.graph, node.id, msg["operation"], msg["params"], automatic=self.actor == "AI"
+            ),
+        )
+
     def tek_request(self, node, op, params, serial, actor="AI"):
 
         from labflow import tek
@@ -68,6 +100,12 @@ class TekControl(C.QObject):
             tek._burst_plan(**params, offset_v=0)
         elif params:
             raise ValueError(ui_text("无需参数"))
+        from labflow.detectors import constraints, guarded
+
+        if guarded(driver, op):
+            if self.host.service_state.get("protocol", 0) < 22:
+                raise PermissionError(ui_text("当前高压保护需要设备服务协议 22，请在空闲时重启服务"))
+            constraints(self.canvas.graph, node.id, op, params, automatic=actor == "AI")
         self.canvas.approve(
             actor + ui_text(" · 访问仪器"),
             ui_text("{} · {}\n{} {}\n允许查询仪器？采集和输出将在读回设置后另行确认。").format(
@@ -126,7 +164,12 @@ class TekControl(C.QObject):
         self.canvas.abort.setEnabled(True)
         self.canvas.abort.show()
         self.canvas.tek_status = dict(
-            node=node.id, operation=op, state="running", params=params, actor=actor
+            node=node.id,
+            operation=op,
+            state="running",
+            params=params,
+            actor=actor,
+            revision=topology["revision"],
         )
         self.canvas.operation(node.id, op + " …", actor)
         self.host.note(ui_text("{} · {} · {} 已提交").format(actor, node.name, op))

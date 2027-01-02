@@ -2,7 +2,7 @@
   "version":1,
   "name":"Preamplifier test",
   "nodes":[
-    {"id":"det","kind":"detector","name":"Detector","x":0,"y":0},
+    {"id":"det","kind":"detector_semiconductor","name":"Generic semiconductor detector","x":0,"y":0},
     {"id":"afg","kind":"generator","name":"Tek AFG31000","x":0,"y":195},
     {"id":"pre","kind":"csa","name":"CSA · Preamplifier","x":345,"y":54},
     {"id":"split","kind":"splitter","name":"Active splitter","x":683,"y":54},

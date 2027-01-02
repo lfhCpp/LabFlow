@@ -241,6 +241,8 @@ class Desktop(Projects, W.QMainWindow):
             run = self.space.run
             analysis = tasks.analysis
             record = run or self.space.last
+            if op == "detector_review":
+                return self.canvas.tek.detector_review(msg)
             if op == "core_scope":
                 self.poll_devices()
                 return dict(
@@ -278,6 +280,7 @@ class Desktop(Projects, W.QMainWindow):
                     supervised=self.supervised.isChecked(),
                     authorization=tasks.public_permit(),
                     missing_parameters=snapshot["missing_parameters"],
+                    detectors=snapshot["detectors"],
                     warnings=dict(list(snapshot["warnings"].items())[:20]),
                     warning_count=len(snapshot["warnings"]),
                     nodes=[

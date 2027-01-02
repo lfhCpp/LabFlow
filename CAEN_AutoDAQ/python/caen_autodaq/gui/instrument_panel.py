@@ -1,5 +1,6 @@
 """One declarative editor for all instruments. Drivers alone supply live controls."""
 
+from labflow import detectors
 from labflow.topology import LIBRARY, MONITORS
 from PySide6 import QtWidgets as W
 
@@ -36,9 +37,28 @@ class InstrumentPanel(W.QWidget):
         form.setVerticalSpacing(13)
         self.tabs.addTab(scroll, ui_text("参数与备注"))
         self.fields = {}
-        form.addRow(label(model_text(m, m.name) + "  ·  v" + str(m.revision)))
+        self.detector = self.kind in detectors.KINDS
+        if not self.detector:
+            form.addRow(label(model_text(m, m.name) + "  ·  v" + str(m.revision)))
         if m.note:
             form.addRow(label(model_text(m, m.note)))
+        if self.detector:
+            self.resize(530, min(755, self.screen().availableGeometry().height() - 60))
+            self.tabs.setTabText(0, ui_text("实例与偏压"))
+            form.setVerticalSpacing(7)
+            controls = W.QHBoxLayout()
+            controls.addWidget(action(ui_text("载入实例"), self.load_instance))
+            controls.addWidget(action(ui_text("保存实例"), self.save_instance))
+            form.addRow(controls)
+            self.instance_name = W.QLineEdit()
+            self.instance_name.setMaxLength(64)
+            form.addRow(ui_text("实例名称"), self.instance_name)
+            work = W.QWidget()
+            conditions = W.QFormLayout(work)
+            extra = W.QScrollArea()
+            extra.setWidgetResizable(True)
+            extra.setWidget(work)
+            self.tabs.addTab(extra, ui_text("工作条件与信号"))
         for f in m.parameters:
             if f.type in ("boolean", "choice"):
                 w = W.QComboBox()
@@ -59,15 +79,36 @@ class InstrumentPanel(W.QWidget):
                         "text": ui_text("未填写"),
                     }[f.type]
                 )
-            form.addRow(label(model_text(m, f.label) + (" *" if f.required else "") + "  " + f.unit), w)
+            target = form
+            if self.detector:
+                if f.key == "subtype":
+                    terms = [ui_text(t) for t in m.search_terms]
+                    w.setPlaceholderText(" / ".join(terms))
+                    w.setCompleter(W.QCompleter(terms, w))
+                if f.key == "polarity":
+                    form.addRow(label(ui_text("偏压与保护"), True))
+                if f.key not in (*detectors.SAFETY, "working_v", "subtype", "model", "serial"):
+                    target = conditions
+            target.addRow(label(model_text(m, f.label) + (" *" if f.required else "") + "  " + f.unit), w)
             self.fields[f.key] = w
         self.memo = W.QPlainTextEdit()
         self.memo.setMaximumHeight(94)
-        form.addRow(ui_text("备注"), self.memo)
+        (conditions if self.detector else form).addRow(ui_text("备注"), self.memo)
         self.save = action(ui_text("保存到当前画布"), self.apply, True)
-        form.addRow(self.save)
-        self.feedback = label(ui_text("参数仅用于实验记录，留空表示未知。"))
-        form.addRow(self.feedback)
+        self.feedback = label(
+            ui_text(
+                "未填安全限制时禁止自动加压。载入后请核对实物并保存到画布。"
+                if self.detector
+                else "参数仅用于实验记录，留空表示未知。"
+            )
+        )
+        if self.detector:
+            self.feedback.setWordWrap(True)
+            outer.addWidget(self.feedback)
+            outer.addWidget(self.save)
+        else:
+            form.addRow(self.save)
+            form.addRow(self.feedback)
         self.info = W.QPlainTextEdit()
         self.info.setReadOnly(True)
         self.tabs.addTab(self.info, ui_text("接口与接线"))
@@ -408,26 +449,93 @@ class InstrumentPanel(W.QWidget):
         except Exception as exc:
             self.desktop.note(str(exc))
 
+    def field_values(self):
+        values = {}
+        for f in self.model.parameters:
+            w = self.fields[f.key]
+            if isinstance(w, W.QComboBox):
+                v = w.currentData()
+            else:
+                v = w.text().strip()
+                if not v:
+                    continue
+                if f.type == "number":
+                    v = float(v)
+                if f.type == "integer":
+                    v = int(v)
+            if v is not None:
+                values[f.key] = v
+        return values
+
+    def read_instance(self):
+        return detectors.Instance(
+            kind=self.kind,
+            name=self.instance_name.text().strip(),
+            values=self.field_values(),
+            note=self.memo.toPlainText(),
+        )
+
+    def save_instance(self):
+        try:
+            obj = self.read_instance()
+            root = self.desktop.space.path
+            replace = detectors.location(root, obj.name).exists()
+            if (
+                replace
+                and W.QMessageBox.question(
+                    self,
+                    ui_text("保存实例"),
+                    ui_text("实例已存在，确认覆盖？"),
+                    W.QMessageBox.Yes | W.QMessageBox.No,
+                    W.QMessageBox.No,
+                )
+                != W.QMessageBox.Yes
+            ):
+                return
+            detectors.store(root, obj, replace)
+            self.feedback.setText(ui_text("已保存实例，未修改画布。"))
+        except Exception as exc:
+            self.feedback.setText(str(exc)[:200])
+
+    def load_instance(self):
+        try:
+            root = self.desktop.space.path
+            if not root:
+                raise ValueError(ui_text("请先选择实验根目录"))
+            path, _ = W.QFileDialog.getOpenFileName(
+                self, ui_text("载入实例"), str(root / "Detectors"), "JSON (*.json)"
+            )
+            if not path:
+                return
+            from pathlib import Path
+
+            selected = Path(path)
+            if selected != detectors.location(root, selected.stem):
+                raise ValueError(str(root / "Detectors"))
+            obj = detectors.load(root, selected.stem, self.kind)
+            self.fill(obj)
+            self.feedback.setText(ui_text("已载入，请核对参数后保存到画布。"))
+        except Exception as exc:
+            self.feedback.setText(str(exc)[:200])
+
+    def fill(self, n):
+        if self.detector:
+            self.instance_name.setText(node_name(n, self.model))
+        self.memo.setPlainText(n.note)
+        for k, w in self.fields.items():
+            if isinstance(w, W.QComboBox):
+                w.setCurrentIndex(max(0, w.findData(n.values.get(k))))
+            else:
+                w.setText(str(n.values.get(k, "")))
+
     def apply(self):
         try:
             g = self.desktop.canvas
-            values = {}
-            for f in self.model.parameters:
-                w = self.fields[f.key]
-                if isinstance(w, W.QComboBox):
-                    v = w.currentData()
-                else:
-                    v = w.text().strip()
-                    if not v:
-                        continue
-                    if f.type == "number":
-                        v = float(v)
-                    if f.type == "integer":
-                        v = int(v)
-                if v is not None:
-                    values[f.key] = v
+            obj = self.read_instance() if self.detector else None
+            values = obj.values if obj else self.field_values()
             graph, _ = g.graph.edit("parameters", id=self.uid, values=values)
-            graph, _ = graph.edit("update", id=self.uid, note=self.memo.toPlainText())
+            update = {"name": obj.name} if obj else {}
+            graph, _ = graph.edit("update", id=self.uid, note=self.memo.toPlainText(), **update)
             g.commit(graph, ui_text("已记录参数 · ") + graph.node(self.uid).name)
             g.focus(self.uid, False)
             self.feedback.setText(ui_text("已更新，请保存画布。"))
@@ -450,17 +558,29 @@ class InstrumentPanel(W.QWidget):
             + g.bindings.get(n.id, "")
             + (ui_text("   ·   设备操作需监督确认") if self.ops else ui_text("   ·   参数记录"))
         )
+        if self.detector:
+            self.title.setText(node_name(n, self.model))
+            self.title.setToolTip(n.id)
+            self.state.setText(
+                ui_text("画布保护参数  {}/{}").format(
+                    sum(k in n.values for k in detectors.SAFETY), len(detectors.SAFETY)
+                )
+            )
         self.save.setEnabled(
-            not (self.desktop.space.run or self.desktop.active or self.desktop.busy or g.task)
+            not (
+                self.desktop.space.run
+                or self.desktop.active
+                or self.desktop.busy
+                or g.task
+                or any(
+                    (v.get("output") or {}).get("phase") not in (None, "off")
+                    for v in self.desktop.service_state["links"].values()
+                )
+            )
         )
-        if self.loaded != (n.values, n.note):
-            self.loaded = n.values, n.note
-            self.memo.setPlainText(n.note)
-            for k, w in self.fields.items():
-                if isinstance(w, W.QComboBox):
-                    w.setCurrentIndex(max(0, w.findData(n.values.get(k))))
-                else:
-                    w.setText(str(n.values.get(k, "")))
+        if self.loaded != (n.values, n.note, n.name):
+            self.loaded = n.values, n.note, n.name
+            self.fill(n)
         if self.last is not g.graph:
             self.last = g.graph
             rows = [f"{p.name}   {p.direction}   {p.signal}   {p.note}" for p in self.model.ports]

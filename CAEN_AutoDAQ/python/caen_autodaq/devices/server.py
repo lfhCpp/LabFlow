@@ -100,7 +100,7 @@ class Hub:
             }
         return dict(
             running=True,
-            protocol=21,
+            protocol=22,
             history_error=self.monitor.error,
             pid=os.getpid(),
             instance=self.boot,
@@ -279,6 +279,24 @@ class Hub:
             self.check_capture()
         if single_output and self.board.state.get("active"):
             raise PermissionError("Stop acquisition before single output")
+        from labflow import detectors
+
+        def review_bias():
+            from ..mcp.bridge import request
+
+            return request(
+                "detector_review",
+                ipc_timeout=5,
+                key=key,
+                serial=p.serial,
+                lease=self.links[key]["lease"],
+                root=str(folder),
+                operation=action,
+                params=params,
+            )
+
+        bias = review_bias() if detectors.guarded(m.role, action) else None
+        effective = detectors.restrict(p, bias["channels"]) if bias else p
         self.links[key] = dict(self.links[key], state="busy", operation=action)
         try:
             info = dev.identity(p)
@@ -336,6 +354,7 @@ class Hub:
                     if not self.links[key]["monitor"]["enabled"]:
                         raise PermissionError("Enable monitoring before maintained output")
                     output.ttl = m.monitor.ttl_s
+                token.detector_review = bias
                 token.single_output = single_output
                 self.tasks[key] = token
                 if single_output and any(
@@ -349,6 +368,8 @@ class Hub:
                 def approve(plan):
                     if not callable(confirm) or confirm(plan) is not True:
                         return False
+                    if bias and review_bias() != bias:
+                        raise PermissionError("Detector wiring changed during review")
                     if capture:
                         self.check_capture()
                     if (output or single_output) and (
@@ -360,7 +381,7 @@ class Hub:
                         raise PermissionError("Device profile or limits changed during review")
                     return True
 
-                result = dev.run(p, info, action, spec, base, approve, token)
+                result = dev.run(effective, info, action, spec, base, approve, token)
                 if output:
                     off = dict(id=output.id, phase="off", at=now(), reason=output.reason or "completed")
                     self.links[key] = dict(self.links[key], output=off, observation=None)

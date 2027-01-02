@@ -1,0 +1,21 @@
+{
+  "format": "labflow.panel.v1",
+  "instrument": "detector_scintillator",
+  "side": "front",
+  "file": "front.png",
+  "points": {
+    "HV": [
+      0.3553571,
+      0.5265589
+    ],
+    "OUT": [
+      0.6446429,
+      0.5265589
+    ]
+  },
+  "displays": [],
+  "max_age_s": 30,
+  "sources": [
+    "LabFlow · detector v1"
+  ]
+}

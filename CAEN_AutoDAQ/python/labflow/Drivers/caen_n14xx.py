@@ -149,6 +149,11 @@ def execute(dev, p, action, params, folder, cancel):
         _shutdown(dev, p, ch)
         return dict(channel=ch, off=True)
     s = action_snapshot(dev, p, None, action, params)
+    review = getattr(cancel, "detector_review", None)
+    if review and action == "hv_hold":
+        from labflow.detectors import check_readback
+
+        check_readback(action, params, review["channels"], s)
     if action == "hv_settings":
         return s
     v, i, r = _RATINGS[p.model]

@@ -1,4 +1,6 @@
-# 持续输出与异常反馈 / Maintained outputs · 21
+# 持续输出与异常反馈 / Maintained outputs · 22
+
+[通用探测器与通道保护 / Detector instances and bias guards](DETECTORS.md) · 高压写入须核对实际接线、探测器和实物限值。
 
 设备自行维持输出。服务锁住该实物连接，插件负责回读、监督和关断。没有任务队列。采集卡可另行启动。每台设备一次只允许一个持续输出通道。不同实物的动作没有同步触发或精确时序保证。
 

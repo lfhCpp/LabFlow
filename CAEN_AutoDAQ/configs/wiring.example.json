@@ -2,7 +2,7 @@
   "version":1,
   "name":"前放测试 · 接线草图",
   "nodes":[
-    {"id":"det","kind":"detector","name":"探测器","x":0,"y":0},
+    {"id":"det","kind":"detector_semiconductor","name":"通用半导体探测器","x":0,"y":0},
     {"id":"afg","kind":"generator","name":"Tek AFG31000","x":0,"y":195},
     {"id":"pre","kind":"csa","name":"CSA · 前置放大器","x":345,"y":54},
     {"id":"split","kind":"splitter","name":"有源分路器","x":683,"y":54},

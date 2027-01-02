@@ -139,6 +139,15 @@ class Output(threading.Event):
         self.check_deadline(t)
         if self.is_set():
             return
+        review = getattr(self, "detector_review", None)
+        if review and review["channels"]:
+            limits = review["channels"][str(self.params["channel"])]
+            if (
+                abs(values["current_ua"]) >= limits["max_current_ua"]
+                or abs(values["voltage_v"]) > limits["max_voltage_v"]
+            ):
+                self.trip("detector_limit", **values)
+                raise RuntimeError("Detector limit reached")
         refresh = t >= self.recheck
         if refresh:
             p, m, folder, dev, _ = self.hub.handles[self.key]
@@ -191,6 +200,8 @@ class Output(threading.Event):
             else "tracking",
             last_warning=self.warning,
         )
+        if review and review["channels"]:
+            row["detector"] = limits["id"]
         hub.links[key] = dict(hub.links[key], state="ready", output=row)
         # Keep other channels and their original timestamp until the next full read.
         if refresh:

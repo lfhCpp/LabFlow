@@ -4,6 +4,7 @@ from functools import lru_cache
 from html import escape
 from pathlib import Path
 
+from labflow.detectors import KINDS
 from PySide6 import QtCore as C
 from PySide6 import QtGui as G
 from PySide6 import QtWidgets as W
@@ -75,6 +76,8 @@ def icon(key, color=INK):
 
 
 def model_icon(key, m):
+    if key in KINDS:
+        return "detector"
     if m.role in ("n14xx", "mhv4"):
         return "supply"
     if m.role in ("caen_dig2", "visa_awg", "visa_scope"):
@@ -522,6 +525,7 @@ LIBRARY_GROUPS = {
     "scope": ("示波器", ("scope", "visa_scope")),
     "generator": ("信号发生器", ("generator", "visa_awg")),
     "logic": ("逻辑与时序", ("n1081b", "logic")),
+    "detectors": ("通用探测器", tuple(KINDS)),
     "signal": ("信号链", ()),
     "other": ("其他仪器", ()),
     "apps": ("软件与服务", ("software", "mcp")),

@@ -96,7 +96,7 @@ def test_catalog_panels():
     library = Path(__file__).resolve().parents[1]
     schema = jsonschema.Draft202012Validator(read_json(library / "docs/drivers-v1/panel.schema.json"))
     files = list((library / "python/labflow/Panels").glob("*/front.json"))
-    assert len(files) == 25
+    assert len(files) == 27
     for path in files:
         kind = path.parent.name
         schema.validate(read_json(path))

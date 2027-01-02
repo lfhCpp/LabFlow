@@ -1,0 +1,63 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "default": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "kind": {
+      "pattern": "^[A-Za-z0-9_-]{1,64}$",
+      "title": "Kind",
+      "type": "string",
+      "enum": [
+        "detector_gas",
+        "detector_scintillator",
+        "detector_semiconductor"
+      ]
+    },
+    "name": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f<>]+$",
+      "title": "Name",
+      "type": "string"
+    },
+    "values": {
+      "maxProperties": 64,
+      "patternProperties": {
+        "^[A-Za-z0-9_-]{1,64}$": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        }
+      },
+      "title": "Values",
+      "type": "object"
+    },
+    "note": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Note",
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "name"
+  ],
+  "title": "Instance",
+  "type": "object"
+}

@@ -1,5 +1,7 @@
 # 04 · 插件接入规范 v1 / Plugin integration
 
+[通用探测器与通道保护 / Detector instances and bias guards](DETECTORS.md) · 高压写入须核对实际接线、探测器和实物限值。
+
 [依赖检测、安装与离线迁移 / Plugin dependencies](DEPENDENCIES.md) · 新插件须交付同名 `.deps.json`，列明需单独获取的文件及许可。
 
 [实验复用 / Reuse](../REUSE.md) · 保持插件声明与本机连接分离。驱动、SDK、授权和实物状态不应写入可复制的节点参数。

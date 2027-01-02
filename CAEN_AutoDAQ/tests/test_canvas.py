@@ -351,7 +351,7 @@ def test_canvas_desktop(tmp_path, monkeypatch):
         model = panel.add_model(read_json(CONFIG / "csa.instrument.json"))
         assert model in panel.graph.custom
         mime = C.QMimeData()
-        mime.setData("application/x-labflow", b"detector")
+        mime.setData("application/x-labflow", b"detector_semiconductor")
         center = view.viewport().rect().center()
         pos = center - C.QPoint(160, 0)
         enter = G.QDragEnterEvent(pos, qt.CopyAction, mime, qt.LeftButton, qt.NoModifier)
@@ -502,7 +502,7 @@ def test_distant_nodes(tmp_path, monkeypatch):
 
     app = W.QApplication.instance() or W.QApplication([])
     doc = Layout.model_validate(read_json(EXAMPLE))
-    doc, _ = doc.edit("add", kind="detector", x=-35000, y=-16000)
+    doc, _ = doc.edit("add", kind="detector_semiconductor", x=-35000, y=-16000)
     path = tmp_path / "wide.json"
     path.write_text(doc.model_dump_json())
     w = Window(path)

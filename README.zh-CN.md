@@ -62,6 +62,7 @@ cd LabFlow
 
 ## 仪器与分析
 
+- [通用探测器](CAEN_AutoDAQ/docs/drivers-v1/DETECTORS.md)分气体、半导体、闪烁体三类。双击填写子类型并保存实例，跨工程复用。设备服务协议 22 核对偏压接线和通道限值。
 - 画布与离线分析无需 CAEN SDK。用 CAEN DT5740 实物采集需要安装官方 Linux SDK 并编译 C++ 扩展，采集前应核实固件兼容性。
 - 可直接打开 [32 路接线示例](CAEN_AutoDAQ/configs/wiring.multichannel.json)。[接线与分组](CAEN_AutoDAQ/docs/drivers-v1/WIRING.md) 支持端口组、CSV 映射和同步关系声明。
 - [搜索仪器与按需读取](CAEN_AutoDAQ/docs/drivers-v1/CATALOG.md)。用 `./LabFlow devices search hv_enable` 查支持该动作的型号。精简 MCP 默认只返回画布相关状态，保留跨设备告警。

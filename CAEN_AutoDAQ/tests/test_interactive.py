@@ -37,7 +37,7 @@ def test_photo_wiring(tmp_path, monkeypatch):
     p = w.canvas
     view = p.view
     try:
-        editor = Editor(p, "detector", "front")
+        editor = Editor(p, "detector_semiconductor", "front")
         editor.path = ROOT / "docs/connections.png"
         editor.image = load_image(editor.path)
         editor.ports.setCurrentText("OUT")
@@ -48,8 +48,8 @@ def test_photo_wiring(tmp_path, monkeypatch):
         )
         assert abs(editor.points["OUT"][0] - 0.5) < 0.015
         editor.commit()
-        assert face(w.space.path, "detector", "front")[2] == editor.points
-        a = p.apply("add", kind="detector", x=-245, y=-80)
+        assert face(w.space.path, "detector_semiconductor", "front")[2] == editor.points
+        a = p.apply("add", kind="detector_semiconductor", x=-245, y=-80)
         b = p.apply("add", kind="csa", x=40, y=-80)
         view.fit()
         app.processEvents()

@@ -1,0 +1,163 @@
+{
+  "version": 1,
+  "id": "detector_semiconductor",
+  "name": "通用半导体探测器",
+  "revision": 1,
+  "adapter": null,
+  "capabilities": [],
+  "sources": [
+    "LabFlow · detector v1"
+  ],
+  "search_terms": [
+    "硅微条",
+    "DSSD",
+    "PIPS",
+    "HPGe",
+    "CdTe"
+  ],
+  "ports": [
+    {
+      "name": "HV",
+      "direction": "in",
+      "signal": "power"
+    },
+    {
+      "name": "OUT",
+      "direction": "out",
+      "signal": "charge"
+    }
+  ],
+  "parameters": [
+    {
+      "key": "subtype",
+      "label": "子类型",
+      "type": "text"
+    },
+    {
+      "key": "model",
+      "label": "具体型号",
+      "type": "text"
+    },
+    {
+      "key": "serial",
+      "label": "探测器编号",
+      "type": "text"
+    },
+    {
+      "key": "polarity",
+      "label": "偏压极性",
+      "type": "choice",
+      "choices": [
+        "+",
+        "-"
+      ]
+    },
+    {
+      "key": "working_v",
+      "label": "工作电压幅值",
+      "type": "number",
+      "unit": "V",
+      "minimum": 0
+    },
+    {
+      "key": "max_voltage_v",
+      "label": "最大电压幅值",
+      "type": "number",
+      "unit": "V",
+      "minimum": 0
+    },
+    {
+      "key": "max_current_ua",
+      "label": "电流上限",
+      "type": "number",
+      "unit": "µA",
+      "minimum": 0
+    },
+    {
+      "key": "ramp_up_v_s",
+      "label": "最大升压速率",
+      "type": "number",
+      "unit": "V/s",
+      "minimum": 0
+    },
+    {
+      "key": "ramp_down_v_s",
+      "label": "最大降压速率",
+      "type": "number",
+      "unit": "V/s",
+      "minimum": 0
+    },
+    {
+      "key": "stable_s",
+      "label": "最短稳定时间",
+      "type": "number",
+      "unit": "s",
+      "minimum": 0
+    },
+    {
+      "key": "conditions",
+      "label": "其他工作条件",
+      "type": "text"
+    },
+    {
+      "key": "signal_polarity",
+      "label": "信号极性",
+      "type": "choice",
+      "choices": [
+        "+",
+        "-"
+      ]
+    },
+    {
+      "key": "channels",
+      "label": "读出通道数",
+      "type": "integer",
+      "minimum": 0
+    },
+    {
+      "key": "temperature_c",
+      "label": "工作温度",
+      "type": "number",
+      "unit": "°C"
+    },
+    {
+      "key": "material",
+      "label": "材料",
+      "type": "text"
+    },
+    {
+      "key": "thickness_um",
+      "label": "厚度",
+      "type": "number",
+      "unit": "µm",
+      "minimum": 0
+    },
+    {
+      "key": "depletion_v",
+      "label": "耗尽电压",
+      "type": "number",
+      "unit": "V",
+      "minimum": 0
+    },
+    {
+      "key": "leakage_na",
+      "label": "参考漏电流",
+      "type": "number",
+      "unit": "nA",
+      "minimum": 0
+    },
+    {
+      "key": "strips",
+      "label": "条数",
+      "type": "integer",
+      "minimum": 0
+    },
+    {
+      "key": "pitch_um",
+      "label": "条间距",
+      "type": "number",
+      "unit": "µm",
+      "minimum": 0
+    }
+  ]
+}

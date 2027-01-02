@@ -108,6 +108,10 @@ _PRE_SUSTAIN = {
     "mhv4": "9a41557c2e75ca1ee950fef232737480e72af187adb1dc2048f2b805c121a68d",
     "dg1000z": "975ccc4f79fb6325e27f5d2d2cbd072c4b2bb4b0318e0cd7aa35d434dae60bcc",
 }
+_PRE_DETECTOR_DRIVERS = {
+    "caen_n14xx.py": "7a65d546374f26ea1218076b7c2e074d6d75be6f3d004441af818cf95054b61d",
+    "mesytec_mhv4.py": "140c6a40f6eaab877fa6744e437c7458a203fda6780bff390794b32e4fe0ff74",
+}
 _PRE_SUSTAIN_DRIVERS = {
     "caen_n14xx.py": "8e2545b81dfbf0883a077eab9950d8e48f3fb84fa3ffc2ecd70ad85e185c4916",
     "mesytec_mhv4.py": "fb5209dd2639e8e6d22ae73c34dc5019c46a748829cf6481ed1153e9250fcb1f",
@@ -131,7 +135,11 @@ def seed_drivers(path, previous):
             and dst.is_file()
             and dst.stat().st_size <= 256000
             and hashlib.sha256(dst.read_bytes()).hexdigest()
-            in (_PRE_CONTROL_DRIVERS.get(src.name), _PRE_SUSTAIN_DRIVERS.get(src.name))
+            in (
+                _PRE_CONTROL_DRIVERS.get(src.name),
+                _PRE_SUSTAIN_DRIVERS.get(src.name),
+                _PRE_DETECTOR_DRIVERS.get(src.name),
+            )
         ):
             temp = dst.with_name(dst.name + "." + uuid4().hex + ".tmp")
             with temp.open("xb") as f:
@@ -216,6 +224,7 @@ class Workspace:
             raise ValueError("请先结束当前记录")
         path = Path(path).resolve()
         folder = path / "Instruments"
+        (path / "Detectors").mkdir(parents=True, exist_ok=True)
         (path / "Devices").mkdir(parents=True, exist_ok=True)
         folder.mkdir(parents=True, exist_ok=True)
         (path / "Experiments").mkdir(exist_ok=True)

@@ -652,7 +652,9 @@ function generic(model) {
     {
       amp: "AMPLIFIER",
       csa: "CHARGE PREAMP",
-      detector: "DETECTOR",
+      detector_gas: "GAS DETECTOR",
+      detector_semiconductor: "SEMICONDUCTOR DETECTOR",
+      detector_scintillator: "SCINTILLATION DETECTOR",
       splitter: "ACTIVE SPLITTER",
       supply: "HV SUPPLY",
     }[m.id],
@@ -673,6 +675,7 @@ for (const f of fs
   .readdirSync(base + "Instruments")
   .filter((s) => s.endsWith(".instrument.json"))) {
   const model = JSON.parse(fs.readFileSync(base + "Instruments/" + f));
+  if (process.argv.length > 2 && !process.argv.slice(2).includes(model.id)) continue;
   if (model.id === "mhv4") {
     execFileSync("gdk-pixbuf-thumbnailer", [
       "-s",

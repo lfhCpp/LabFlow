@@ -37,7 +37,7 @@ def test_snap_cancel_and_history(desktop):
     v = p.view
     q = C.Qt
     assert v.welcome.isVisible() and W.QApplication.focusWidget() is v
-    a = p.apply("add", kind="detector", x=-250, y=-60)
+    a = p.apply("add", kind="detector_semiconductor", x=-250, y=-60)
     b = p.apply("add", kind="csa", x=60, y=-60)
     assert not v.welcome.isVisible()
     v.fit()

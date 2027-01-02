@@ -26,4 +26,4 @@ addopts="-p no:cacheprovider"
 select = ["E4", "E7", "E9", "F", "I", "B"]
 
 [tool.setuptools.package-data]
-labflow = ["dependency-lock.json","Drivers/*.deps.json","AnalysisPlugins/*.deps.json","Instruments/*.instrument.json","Drivers/*.py","AnalysisPlugins/*.py","Panels/*/*.json","Panels/*/*.png"]
+labflow = ["legacy_detector.json","dependency-lock.json","Drivers/*.deps.json","AnalysisPlugins/*.deps.json","Instruments/*.instrument.json","Drivers/*.py","AnalysisPlugins/*.py","Panels/*/*.json","Panels/*/*.png"]

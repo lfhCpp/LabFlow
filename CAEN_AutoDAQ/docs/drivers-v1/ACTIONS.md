@@ -1,5 +1,7 @@
 # 仪器动作与运行授权 / Action contracts
 
+[通用探测器与通道保护 / Detector instances and bias guards](DETECTORS.md) · 高压写入须核对实际接线、探测器和实物限值。
+
 [仪器检索、实验范围与返回预算 / Catalog and scope](CATALOG.md)
 
 [持续输出、条件等待和电流告警 / Maintained outputs and alerts](SUSTAINED.md)

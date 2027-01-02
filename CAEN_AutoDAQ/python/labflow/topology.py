@@ -450,7 +450,8 @@ def index_entries(folder, errors):
         except Exception as exc:
             errors.append(path.name + " · " + str(exc)[:160])
         else:
-            yield entry
+            if entry[0] != LEGACY_DETECTOR:
+                yield entry
 
 
 def scan(folder, *, force=False):
@@ -491,6 +492,7 @@ def search_models(folder, query="", offset=0, limit=12):
 
 
 SEEDS = Path(__file__).with_name("Instruments")
+LEGACY_DETECTOR = Instrument.model_validate(read_json(SEEDS.parent / "legacy_detector.json"))
 LIBRARY, _errors = scan(SEEDS)
 if _errors:
     raise ValueError(_errors)
@@ -576,7 +578,7 @@ class Layout(Record):
 
     @property
     def catalog(self):
-        return LIBRARY | self.custom | self.definitions
+        return {"detector": LEGACY_DETECTOR} | LIBRARY | self.custom | self.definitions
 
     def node(self, key):
         for n in self.nodes:

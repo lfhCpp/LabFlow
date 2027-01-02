@@ -19,6 +19,12 @@ def reviewed(
     require_clear(family, serial)
     before = snapshot()
     plan = dict(action=action, serial=serial, identity=identity, before=before, proposed=params)
+    review = getattr(cancel, "detector_review", None)
+    if review:
+        from labflow.detectors import check_readback
+
+        check_readback(action, params, review["channels"], before)
+        plan["detector_review"] = review
     if policy:
         plan["policy"] = policy.model_dump()
     _check_cancel(cancel)

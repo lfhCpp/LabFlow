@@ -779,7 +779,13 @@ class Canvas(W.QWidget):
         from labflow.software import BUILTINS
 
         models = self.host.space.models | self.graph.custom | self.graph.definitions
-        return {key: model for key, model in models.items() if key not in BUILTINS}
+        from labflow.topology import LEGACY_DETECTOR
+
+        return {
+            key: model
+            for key, model in models.items()
+            if key not in BUILTINS and model != LEGACY_DETECTOR
+        }
 
     def adapter(self, node):
         model = self.graph.catalog[node.kind]
@@ -1009,6 +1015,8 @@ class Canvas(W.QWidget):
         ).hexdigest()
 
     def snapshot(self):
+        from labflow.detectors import summary
+
         missing = [
             dict(node=n.id, key=p.key, label=p.label)
             for n in self.graph.nodes
@@ -1019,6 +1027,7 @@ class Canvas(W.QWidget):
             self.graph.snapshot(),
             workspace=self.host.space.info(),
             missing_parameters=missing,
+            detectors=summary(self.graph),
             context_version=1,
             revision=self.revision(),
             bindings={
@@ -1038,6 +1047,11 @@ class Canvas(W.QWidget):
         )
 
     def check_edit(self):
+        if any(
+            (v.get("output") or {}).get("phase") not in (None, "off")
+            for v in self.host.service_state["links"].values()
+        ):
+            raise ValueError(ui_text("先停止并核实设备操作"))
         if self.host.active or self.host.busy or self.task or self.host.space.run:
             raise ValueError(ui_text("采集或确认期间画布锁定"))
 

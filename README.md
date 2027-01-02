@@ -62,6 +62,7 @@ On a machine dedicated to acquisition and analysis, use `./LabFlow --install-hea
 
 ## Instruments and analysis
 
+- [Generic detectors](CAEN_AutoDAQ/docs/drivers-v1/DETECTORS.md) cover gas, semiconductor and scintillation detectors. Double-click to edit a subtype and reuse instances under Detectors. Protocol 22 checks direct wiring and channel limits before supervised bias operations.
 - The canvas and offline analysis do not need the CAEN SDK. Physical CAEN DT5740 acquisition requires the official Linux SDK and the C++ extension. Check firmware compatibility before capture.
 - Open the [32-channel example](CAEN_AutoDAQ/configs/wiring.multichannel.json) in LabFlow. [Wiring and grouping](CAEN_AutoDAQ/docs/drivers-v1/WIRING.md) covers port banks, CSV mappings and declared synchronization.
 - [Search installed instruments](CAEN_AutoDAQ/docs/drivers-v1/CATALOG.md) with `./LabFlow devices search hv_enable`. Compact MCP scopes routine updates to canvas bindings and preserves cross-device alerts.
